@@ -5,13 +5,25 @@ The project's visual assets: logo, banners, photos and screenshots. Drop the sou
 | Folder | What goes in it | Format |
 |--------|-----------------|--------|
 | `logo/` | The CatWandConnect icon: `logo.svg` (source, used by the website and the flasher), `favicon.ico`, PNG exports at 16, 32, 180 (Apple touch icon) and 512 px | SVG first, PNG exports |
-| `banner/` | `banner-readme.svg` (source) and `banner-readme.png`: top of the README | 1200×315 |
+| `banner/` | `banner-readme.svg` (source) and `banner-readme.png` (rendered at 2×): top of the README | 1200×315 |
 | `social/` | `social-preview.svg` (source) and `social-preview.png`: the image shown when the repository link is shared (GitHub Settings → General → Social preview) | 1280×640 |
 | `discord/` | Avatars of the Discord bots (Admin, Support), kept here as sources | SVG + PNG 512 px |
 | `photos/` | Photos of the robot, of the build steps and of cats playing with it | JPEG or WebP |
 | `screenshots/` | Screenshots of the Device interface, the flasher and Home Assistant | PNG |
 | `buttons/` | Call-to-action buttons used in the README: the install button, the documentation button (`docs.svg`, indigo), the sponsor button (`sponsor.svg`, rose) the Discord button (`discord.svg`, Discord blurple, logo from Simple Icons, CC0) and the star button (`star.svg`, GitHub dark, star from Octicons, MIT), all the same shape | SVG |
 | `video/` | Short presentation and demo videos, each with a `-poster.jpg` still used as its clickable preview (GitHub does not play videos stored in the repository inline) | MP4 (H.264, `+faststart`), under about 5 MB |
+
+## Brand
+
+The icon is a wand and its feather, white on an orange-to-coral gradient (`#FFA24C` → `#FF5A5F`); the banner and the social preview put it beside the name on a cream background, in Source Sans Pro (SIL Open Font License). The website and the web flasher use the matching deep orange.
+
+The SVG files are the sources. After editing one, render every PNG (logo exports, favicon, banner, social preview, the Device interface icons in `firmware/web/`) from the repository root:
+
+```sh
+uvx --with resvg_py --with pillow --with font-source-sans-pro python media/render_brand.py [path/to/ha-catwandconnect]
+```
+
+With the path of an `ha-catwandconnect` clone, it also refreshes the integration's `brand/` images.
 
 ## Naming
 

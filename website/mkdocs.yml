@@ -25,15 +25,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: amber
+      primary: deep orange
+      accent: orange
       toggle:
         icon: material/weather-night
         name: Dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: amber
+      primary: deep orange
+      accent: orange
       toggle:
         icon: material/weather-sunny
         name: Light mode
@@ -79,15 +79,15 @@ plugins:
             palette:
               - media: "(prefers-color-scheme: light)"
                 scheme: default
-                primary: indigo
-                accent: amber
+                primary: deep orange
+                accent: orange
                 toggle:
                   icon: material/weather-night
                   name: Mode sombre
               - media: "(prefers-color-scheme: dark)"
                 scheme: slate
-                primary: indigo
-                accent: amber
+                primary: deep orange
+                accent: orange
                 toggle:
                   icon: material/weather-sunny
                   name: Mode clair
