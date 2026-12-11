@@ -6,8 +6,9 @@ and `social/social-preview.svg`. Edit them, then run from the repository root:
     uvx --with resvg_py --with pillow --with font-source-sans-pro python media/render_brand.py
 
 It writes the logo exports and favicon, the banner and social preview PNGs,
-and the Device interface icons (`firmware/web/icon*`). Pass the path of an
-`ha-catwandconnect` clone to also refresh its `brand/` images.
+the Discord bot avatars and the Device interface icons (`firmware/web/icon*`).
+Pass the path of an `ha-catwandconnect` clone to also refresh its `brand/`
+images and its README banner (`media/banner.png`).
 """
 import io
 import os
@@ -49,6 +50,10 @@ def main():
     save(render(os.path.join(MEDIA, "social", "social-preview.svg"), 1280, 640),
          os.path.join(MEDIA, "social", "social-preview.png"))
 
+    for role in ("admin", "support"):
+        base = os.path.join(MEDIA, "discord", f"discord-{role}-512")
+        save(render(base + ".svg", 512, 512), base + ".png")
+
     web = os.path.join(ROOT, "firmware", "web")
     shutil.copyfile(logo, os.path.join(web, "icon.svg"))
     for size in (180, 192, 512):
@@ -58,6 +63,10 @@ def main():
         brand = os.path.join(sys.argv[1], "custom_components", "catwandconnect", "brand")
         for name, size in (("icon.png", 256), ("icon@2x.png", 512), ("logo.png", 256), ("logo@2x.png", 512)):
             save(render(logo, size, size), os.path.join(brand, name))
+        # The integration's README shows the same banner.
+        banner = os.path.join(sys.argv[1], "media", "banner.png")
+        shutil.copyfile(os.path.join(MEDIA, "banner", "banner-readme.png"), banner)
+        print(banner)
 
 
 if __name__ == "__main__":
