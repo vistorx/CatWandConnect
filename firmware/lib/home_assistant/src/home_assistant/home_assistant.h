@@ -52,8 +52,8 @@ struct Message {
 };
 
 // Retained discovery messages: a Stow button, a position and a maximum speed
-// number per Axis, an activity sensor, a Play session switch, a Session
-// duration number, a Firmware update entity, a Play session end sensor, a
+// number per Axis, a Speed number (the main screen's speed slider), an
+// activity sensor, a Play session switch, a Session duration number, a Firmware update entity, a Play session end sensor, a
 // Play session event entity and a Sessions today sensor, all grouped under
 // one device.
 std::vector<Message> discovery(const Device& device, const std::string& prefix = kDefaultPrefix);
@@ -64,6 +64,7 @@ struct State {
   const char* activity;  // "idle", "manual", "stowing", "calibrating", "tuning_speed", "playing"
   int sessionMinutes;    // the Session duration
   int sessionsToday = -1;  // Play sessions started today; -1 while the robot has no clock
+  float playSpeed = 0.6f;  // the speed slider, kMinPlaySpeed..1; sent as whole percent
 };
 // The Play session switch reads ON exactly while the activity is "playing",
 // whatever started the session.
@@ -108,12 +109,12 @@ class PlayRemainingReporter {
 // event type; `source` and `reason` (nullptr: none) its attributes.
 std::string eventPayload(const char* what, const char* source, const char* reason);
 
-enum class CommandKind { None, Stow, Position, MaxSpeed, StartPlay, StopPlay, SessionDuration };
+enum class CommandKind { None, Stow, Position, MaxSpeed, StartPlay, StopPlay, SessionDuration, Speed };
 
 struct Command {
   CommandKind kind = CommandKind::None;
   cwc::Axis axis = cwc::Axis::Horizontal;
-  float value = 0;
+  float value = 0;  // Speed: the slider's fraction (0.75), from the percent Home Assistant sends
 };
 
 // Unknown topics and unreadable values give CommandKind::None. Ranges are

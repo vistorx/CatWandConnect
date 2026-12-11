@@ -2,7 +2,7 @@
 
 Ce guide facultatif ajoute le robot à Home Assistant, avec un tableau de bord tout prêt.
 
-CatWandConnect fonctionne sans Home Assistant. Si tu l'utilises, le robot peut y apparaître comme un appareil avec un interrupteur de session de jeu, sa durée et l'heure à laquelle elle se termine, un bouton Ranger, son activité, et la position et la vitesse maximale de chaque axe, prêt pour tes tableaux de bord et tes automatisations.
+CatWandConnect fonctionne sans Home Assistant. Si tu l'utilises, le robot peut y apparaître comme un appareil avec un interrupteur de session de jeu, sa durée et l'heure à laquelle elle se termine, un bouton Ranger, son activité, son curseur de vitesse, et la position et la vitesse maximale de chaque axe, prêt pour tes tableaux de bord et tes automatisations.
 
 Il y a deux façons de le connecter. Choisis-en une, configure-la, puis copie le [tableau de bord tout prêt](#tableaux-de-bord-tout-prêts) qui va avec.
 
@@ -82,6 +82,7 @@ Va dans **Paramètres → Appareils et services → CatWandConnect**, puis sur l
 |--------|------|------|
 | Ranger | Bouton | Range la baguette et relâche les servos. Passe avant toute autre commande. |
 | Position horizontale, Position verticale | Nombre (degrés) | Indique où se trouve chaque axe. Changer la valeur déplace l'axe à cet endroit, à la vitesse du pilotage manuel, dans les limites de course. |
+| Vitesse | Nombre (10–100 %) | Le curseur de vitesse de l'écran principal du robot : la vitesse de la baguette en pilotage manuel, carte joystick comprise. Le bouger dans Home Assistant le bouge sur toutes les pages ouvertes du robot, et inversement. Demande un firmware plus récent que 0.2.1 (MQTT) ou une intégration plus récente que 0.2.0. |
 | Vitesse maximale horizontale, Vitesse maximale verticale | Nombre (10–360 °/s) | Le même réglage que dans les Réglages du robot. Une vitesse maximale inférieure ou égale à la vitesse minimale ramène la minimale au dixième de la nouvelle maximale. |
 | Activité | Capteur | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` ou `playing` (affichés *Au repos*, *Pilotage manuel*… à l'écran). |
 | Session de jeu | Interrupteur | Allumé, il lance une session de jeu pour la durée de session ; éteint, il l'arrête et range la baguette. Il est allumé tant qu'une session tourne, qu'elle ait été lancée depuis Home Assistant ou depuis l'interface du robot, et s'éteint tout seul à la fin de la session. Refusé, avec un message qui dit pourquoi, tant que le robot n'est pas calibré, et pendant un rangement, une calibration ou un réglage de vitesse. |
@@ -177,7 +178,7 @@ Le robot se reconnecte tout seul après une coupure de courant ou un redémarrag
 
 ### 6. Le retrouver dans Home Assistant
 
-Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les mêmes entités qu'avec l'intégration native ([listées plus haut](#3-vérifier-ses-entités)), mais nommées en anglais : Stow, Horizontal position, Vertical position, Horizontal maximum speed, Vertical maximum speed, Activity, Play session (interrupteur et événement), Session duration, Sessions today, Firmware et Play session end. Les différences :
+Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les mêmes entités qu'avec l'intégration native ([listées plus haut](#3-vérifier-ses-entités)), mais nommées en anglais : Stow, Speed, Horizontal position, Vertical position, Horizontal maximum speed, Vertical maximum speed, Activity, Play session (interrupteur et événement), Session duration, Sessions today, Firmware et Play session end. Les différences :
 
 - Horizontal position et Vertical position vont de 0 à 180° ; le robot garde l'axe dans ses limites de course.
 - Une session de jeu refusée par le robot (pas calibré, occupé) remet l'interrupteur sur éteint sans message ; l'événement Play session se déclenche avec `refused` et la raison, et Infos → Journal, sur le robot, l'affiche.
@@ -192,7 +193,7 @@ Quand le robot est éteint ou perd le Wi-Fi, ses entités apparaissent comme ind
 
 ## Tableaux de bord tout prêts
 
-Un panneau de contrôle pour le robot : un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
+Un panneau de contrôle pour le robot : un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
 
 1. Va dans **Paramètres → Tableaux de bord → Ajouter un tableau de bord → Nouveau tableau de bord à partir de zéro**, nomme-le, par exemple « Canne à chat », et ouvre-le.
 2. Clique sur le crayon (**Modifier le tableau de bord**), puis sur les trois points → **Éditeur de configuration brute**.
@@ -205,7 +206,7 @@ Sur un téléphone, les sections s'empilent : la session de jeu d'abord, puis le
 
 ### Tableau de bord pour l'intégration native
 
-![Le tableau de bord de l'intégration native : session de jeu, durée et Ranger, la carte joystick, positions et vitesses maximales](../media/screenshots/ha-dashboard-native.png)
+![Le tableau de bord de l'intégration native : session de jeu, durée et Ranger, la carte joystick, positions et vitesses maximales (avant l'ajout du curseur de vitesse)](../media/screenshots/ha-dashboard-native.png)
 
 <!-- ha-dashboard-native -->
 ```yaml
@@ -286,6 +287,16 @@ views:
           - type: custom:catwandconnect-joystick-card
             entity: sensor.catwandconnect_activity
           - type: tile
+            entity: number.catwandconnect_speed
+            name: Vitesse
+            icon: mdi:speedometer-medium
+            features:
+              - type: numeric-input
+                style: slider
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
             entity: number.catwandconnect_horizontal_position
             name: Horizontal
             features:
@@ -336,7 +347,7 @@ Le joystick marche comme celui de la page du robot : maintiens et fais glisser, 
 
 ### Tableau de bord pour la connexion MQTT
 
-![Le tableau de bord de la connexion MQTT : session de jeu, durée et Ranger, positions et vitesses maximales](../media/screenshots/ha-dashboard-mqtt.png)
+![Le tableau de bord de la connexion MQTT : session de jeu, durée et Ranger, positions et vitesses maximales (avant l'ajout du curseur de vitesse)](../media/screenshots/ha-dashboard-mqtt.png)
 
 <!-- ha-dashboard -->
 ```yaml
@@ -414,6 +425,16 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: tile
+            entity: number.catwandconnect_speed
+            name: Vitesse
+            icon: mdi:speedometer-medium
+            features:
+              - type: numeric-input
+                style: slider
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
           - type: tile
             entity: number.catwandconnect_horizontal_position
             name: Horizontal
