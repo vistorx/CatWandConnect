@@ -6,33 +6,28 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
-- **The speed slider in Home Assistant.** A new *Speed* number (`number.catwandconnect_speed`) is the main screen's speed slider: change how fast the wand moves, joystick card included, right from Home Assistant, and see it follow when someone moves it on the robot's page. The ready-made dashboards have it next to the joystick and positions: copy them again to get it.
-- **A new look.** A new icon (a wand and its feather) and a new banner, the same on the website, the web flasher, Home Assistant and the robot's own page: add the robot to your home screen again to get the new icon there.
-- **Remote access with Tailscale.** Open your robot's page away from home: turn on Remote access in Settings → Network, paste an auth key from your free Tailscale account, and reach the robot from your phone with the Tailscale app. Settings shows whether it is connected and its address. Off unless you turn it on; turning it off makes the robot forget the key.
-- **A newer ESP32 core under the hood.** The firmware now runs on Arduino-ESP32 3.x (ESP-IDF 5), the base remote access needs. Nothing changes for you: update over Wi-Fi as usual, your settings and Calibration are kept.
-- **Star the project.** A Star on GitHub button on the home page and a small bar on every page of the website, to help other makers find CatWandConnect.
-- **Print timelapse.** The print guide shows a timelapse of the whole plate next to the sliced plate.
-- **The robot in action.** A short video of the robot on the home page, with room for more.
-- **Join the community.** A Join the Discord button next to Documentation and Support the project, and a line saying where to ask for help, show your robot and vote for the next features.
-- **Install video.** The install guide opens with a video and follows it in 9 steps with a screenshot or photo for each, up to checking that the servos move.
-- **A lighter wiring guide.** Three rules, then the steps; the details (example parts, power chain, pins) fold away until you need them.
-- **Wiring video.** The wiring guide opens with a video that shows every step.
-- **Wiring with photos.** The electronics guide now shows every step with a photo, from preparing the servo extension cables to the first power-up, and asks for three extension cables instead of two cut in half.
-- **Wire lengths.** The wiring guide and the parts list say how much power wire to cut: 2 × 5 cm and 2 × 15 cm of AWG 20.
-- **From Home Assistant to the robot's page in one tap.** The ready-made dashboards have a **Robot page** button, and a long press on any of their cards opens the robot's own page; paste your robot's address once when you copy the dashboard.
-- **When does the Play session end? Ask Home Assistant.** With the MQTT connection, the new *Play session end* sensor shows when the running session ends ("in 7 minutes"), for your dashboards and automations; it reads *Unknown* when no session runs. The Native integration gets the same sensor in its next version.
-- **Play session journal.** Settings → Robot → Info → Journal shows the last 50 Play sessions: when each started, ended or was stopped (and by what: Stop, Stow, the joystick…), the starts the robot refused and why, and whether it came from your phone or Home Assistant, plus how many sessions your cat had today. It survives restarts and goes in the Diagnostic report. The robot takes the time from your phone when you open its page, or from Home Assistant's integration; it still never connects to the internet.
-- **Play session events in Home Assistant.** A *Play session* event entity fires on each start, end, stop and refusal, with its source and reason, for your automations, and a *Sessions today* sensor counts today's sessions. Over MQTT now; with the Native integration from its next version.
-- **Nicer shared links.** Sharing the website, the web flasher or the repository in a chat or on social media now shows a CatWandConnect preview card.
-- **Screw lengths.** The parts list and the assembly guide now give the length and head of every M3 screw.
-- **Mk3 CAD sources.** The STEP files of every Mk3 part, and of the whole Mechanism, are in `cads/mk3/`: open them in any CAD tool to adapt a part.
-- **A new look.** New banner and icon on the README, the website (tab icon, header) and the web flasher.
-- **Find the docs from anywhere.** A Documentation button next to Support the project at the top of the README, and the web flasher now has the website's menu (Home, Install, Build, Home Assistant, Use, Community) and a language switch.
-- **Clearer docs.** The README walks you through the build in five steps — print, electronics, software, assembly, Home Assistant — each guide starts with what you need, and a full parts list gathers everything. The Mk3 assembly guide is written step by step.
-- **Mk2 files removed.** The Mk3 is now the only Mechanism; the Mk2's printable files left the repository (they stay in the Git history).
-- **Mk3 parts list.** The Mk3 rolls on 27–28 balls of 6 mm between the top plate and the rotor plate; airsoft BBs do the job very well. The 608 skateboard bearing stays.
-- **Mk3: everything inside.** The new reference Mechanism houses the board and the power boards inside the robot, behind a printed door, with a single USB-C connector. Files in `stls/mk3/`.
-- **Print without supports.** The print guide now says which parts need supports: none, except under the clamp's horizontal surfaces (5° overhang threshold in PrusaSlicer), along with tested print settings.
+## 0.3.0-beta.1 - 2026-12-11
+
+**Reach your robot from anywhere.** Turn on Remote access, paste a Tailscale key, and the robot's page opens on your phone away from home, over your own private network. Home Assistant gets the speed slider and a record of every Play session, and everything wears a new look.
+
+### Highlights
+
+- **Remote access with Tailscale.** Turn on Remote access in Settings → Network, paste an auth key from your free Tailscale account, and reach the robot from your phone with the Tailscale app, wherever you are. Settings shows whether it is connected and its address. Off unless you turn it on; turning it off makes the robot forget the key. See the [Remote access guide](https://vistorx.github.io/CatWandConnect/remote-access/).
+- **The speed slider in Home Assistant.** A new *Speed* number (`number.catwandconnect_speed`) is the main screen's speed slider: change how fast the wand moves, joystick card included, and see it follow when someone moves it on the robot's page. The ready-made dashboards have it next to the joystick: copy them again to get it.
+- **Play session journal.** Settings → Robot → Info → Journal shows the last 50 Play sessions: when each started, ended or was stopped (and by what), the starts the robot refused and why, where it came from (your phone or Home Assistant), and how many sessions your cat had today. The robot takes the time from your phone or from Home Assistant; it still never connects to the internet.
+- **Play sessions in Home Assistant.** Over MQTT, a *Play session* event fires on each start, end, stop and refusal, a *Sessions today* sensor counts today's sessions, and *Play session end* shows when the running session ends ("in 7 minutes").
+- **A new look.** A new icon (a wand and its feather) and orange colours on the robot's page, the website, the web flasher and Home Assistant. Add the robot to your home screen again to get the new icon there.
+- **A newer ESP32 core under the hood.** The firmware now runs on Arduino-ESP32 3.x (ESP-IDF 5), the base remote access needs.
+- **Better guides on the website.** A five-step build (print, electronics, software, assembly, Home Assistant) with videos and a photo for each step, a full parts list with screw and wire lengths, the Mk3 as the only Mechanism with its CAD sources, a **Robot page** button on the Home Assistant dashboards, and a Join the Discord button.
+
+### Update
+
+Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<chip>-v0.3.0-beta.1-ota.bin` from this release in Settings → Firmware update. Settings and Calibration are kept. This version moves to a new ESP32 core: if the update fails, reinstall it over USB with the [web flasher](https://vistorx.github.io/CatWandConnect/flasher/) (Beta channel), your settings stay.
+
+### Known issues
+
+- Remote access has not run on a real robot yet: this beta is where it gets tested.
+- The ESP32-S3 and ESP32-C3 builds are tested in CI, not yet on real boards.
 
 ## 0.2.1 - 2026-10-16
 
