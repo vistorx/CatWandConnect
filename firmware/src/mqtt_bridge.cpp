@@ -204,6 +204,7 @@ void MqttBridge::publishState(bool force) {
     }
     s.activity = activityName(robot.activity());
     s.sessionMinutes = robot.settings().sessionMinutes;
+    s.playSpeed = robot.settings().playSpeed;
     return s;
   });
   home_assistant::Topics topics(deviceInfo(name_, hostname_));
@@ -290,6 +291,14 @@ void MqttBridge::handleMessage(const char* topic, const uint8_t* payload, unsign
         if (!valid || !robot.setSessionMinutes(static_cast<uint8_t>(minutes))) {
           logLine("[mqtt] rejected Session duration %s", text.c_str());
         }
+        break;
+      }
+      case home_assistant::CommandKind::Speed: {
+        // The main screen's speed slider; the Robot core enforces 10–100 %
+        // and every open page follows through /ws.
+        cwc::RobotSettings settings = robot.settings();
+        settings.playSpeed = command.value;
+        if (!robot.applySettings(settings).ok()) logLine("[mqtt] rejected Speed %s", text.c_str());
         break;
       }
       case home_assistant::CommandKind::None:

@@ -28,6 +28,7 @@ MQTT_ENTITIES = {
     "button.catwandconnect_stow",
     "switch.catwandconnect_play_session",
     "number.catwandconnect_session_duration",
+    "number.catwandconnect_speed",
     "number.catwandconnect_horizontal_position",
     "number.catwandconnect_vertical_position",
     "number.catwandconnect_horizontal_maximum_speed",
@@ -36,7 +37,7 @@ MQTT_ENTITIES = {
     "sensor.catwandconnect_play_session_end",
 }
 
-# The Native integration's 10 entities (vistorx/ha-catwandconnect, entity
+# The Native integration's 11 entities (vistorx/ha-catwandconnect, entity
 # translation keys in comments). Home Assistant builds their ids from the
 # device name + the English entity name, whatever the user's language. They
 # match the MQTT ones on purpose: with both connections, Home Assistant
@@ -46,6 +47,7 @@ NATIVE_ENTITIES = {
     "button.catwandconnect_stow",                      # stow
     "switch.catwandconnect_play_session",              # play_session
     "number.catwandconnect_session_duration",          # session_duration
+    "number.catwandconnect_speed",                     # speed
     "number.catwandconnect_horizontal_position",       # horizontal_position
     "number.catwandconnect_vertical_position",         # vertical_position
     "number.catwandconnect_horizontal_maximum_speed",  # horizontal_max_speed

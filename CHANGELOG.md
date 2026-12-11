@@ -6,6 +6,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+- **The speed slider in Home Assistant.** A new *Speed* number (`number.catwandconnect_speed`) is the main screen's speed slider: change how fast the wand moves, joystick card included, right from Home Assistant, and see it follow when someone moves it on the robot's page. The ready-made dashboards have it next to the joystick and positions: copy them again to get it.
 - **A new look.** A new icon (a wand and its feather) and a new banner, the same on the website, the web flasher, Home Assistant and the robot's own page: add the robot to your home screen again to get the new icon there.
 - **A newer ESP32 core under the hood.** The firmware now runs on Arduino-ESP32 3.x (ESP-IDF 5), the base remote access needs. Nothing changes for you: update over Wi-Fi as usual, your settings and Calibration are kept.
 - **Star the project.** A Star on GitHub button on the home page and a small bar on every page of the website, to help other makers find CatWandConnect.

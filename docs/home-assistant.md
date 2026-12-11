@@ -2,7 +2,7 @@
 
 This optional guide adds the robot to Home Assistant, with a ready-made dashboard.
 
-CatWandConnect works without Home Assistant. If you have it, the robot can appear in it as a device with a Play session switch, its duration and when it ends, a Stow button, its activity, and each axis's position and maximum speed, ready for dashboards and automations.
+CatWandConnect works without Home Assistant. If you have it, the robot can appear in it as a device with a Play session switch, its duration and when it ends, a Stow button, its activity, its speed slider, and each axis's position and maximum speed, ready for dashboards and automations.
 
 There are two ways to connect it. Pick one, set it up, then copy the [ready-made dashboard](#ready-made-dashboards) that goes with it.
 
@@ -82,6 +82,7 @@ Go to **Settings → Devices & services → CatWandConnect**, then the robot's d
 |--------|------|--------------|
 | Stow | Button | Puts the wand away and releases the servos. Beats every other command. |
 | Horizontal position, Vertical position | Number (degrees) | Shows where each axis is. Setting a value moves the axis there at the Manual control speed, within the Travel limits. |
+| Speed | Number (10–100 %) | The speed slider of the robot's main screen: how fast the wand moves under Manual control, with the joystick card too. Moving it in Home Assistant moves it on every open page of the robot, and the other way round. Needs a firmware newer than 0.2.1 (MQTT) or an integration newer than 0.2.0. |
 | Horizontal maximum speed, Vertical maximum speed | Number (10–360 °/s) | The same setting as in the robot's Settings. A maximum at or below the minimum speed resets the minimum to a tenth of the new maximum. |
 | Activity | Sensor | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` or `playing` (shown as *Idle*, *Manual control*... on screen). |
 | Play session | Switch | On starts a Play session for the Session duration; off stops it and Stows. It shows on while a session runs, whether it was started from Home Assistant or from the robot's interface, and turns off by itself when the session ends. Refused, with a message saying why, until the robot is calibrated, and while it is stowing, calibrating or tuning a speed. |
@@ -192,7 +193,7 @@ When the robot is switched off or loses Wi-Fi, its entities show as unavailable.
 
 ## Ready-made dashboards
 
-A control panel for the robot: a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
+A control panel for the robot: a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
 
 1. Go to **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it, for example "Cat wand", and open it.
 2. Click the pencil (**Edit dashboard**), then the three dots → **Raw configuration editor**.
@@ -205,7 +206,7 @@ On a phone, the sections stack: Play session first, then the positions and speed
 
 ### Native integration dashboard
 
-![The Native integration dashboard: Play session, Session duration and Stow, the joystick card, positions and maximum speeds](../media/screenshots/ha-dashboard-native.png)
+![The Native integration dashboard: Play session, Session duration and Stow, the joystick card, positions and maximum speeds (before the Speed slider was added)](../media/screenshots/ha-dashboard-native.png)
 
 <!-- ha-dashboard-native -->
 ```yaml
@@ -286,6 +287,16 @@ views:
           - type: custom:catwandconnect-joystick-card
             entity: sensor.catwandconnect_activity
           - type: tile
+            entity: number.catwandconnect_speed
+            name: Speed
+            icon: mdi:speedometer-medium
+            features:
+              - type: numeric-input
+                style: slider
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
             entity: number.catwandconnect_horizontal_position
             name: Horizontal
             features:
@@ -336,7 +347,7 @@ The joystick works like the one on the robot's page: hold and drag, the wand fol
 
 ### MQTT connection dashboard
 
-![The MQTT connection dashboard: Play session, Session duration and Stow, positions and maximum speeds](../media/screenshots/ha-dashboard-mqtt.png)
+![The MQTT connection dashboard: Play session, Session duration and Stow, positions and maximum speeds (before the Speed slider was added)](../media/screenshots/ha-dashboard-mqtt.png)
 
 <!-- ha-dashboard -->
 ```yaml
@@ -414,6 +425,16 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: tile
+            entity: number.catwandconnect_speed
+            name: Speed
+            icon: mdi:speedometer-medium
+            features:
+              - type: numeric-input
+                style: slider
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
           - type: tile
             entity: number.catwandconnect_horizontal_position
             name: Horizontal

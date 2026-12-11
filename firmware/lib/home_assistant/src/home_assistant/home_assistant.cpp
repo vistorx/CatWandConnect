@@ -143,6 +143,24 @@ std::vector<Message> discovery(const Device& device, const std::string& prefix) 
   }
 
   {
+    // The main screen's speed slider: how fast Manual control moves,
+    // joystick card included. A control, so not in the config category.
+    JsonDocument doc;
+    common(doc.to<JsonObject>(), device, topics, "speed");
+    doc["name"] = "Speed";
+    doc["icon"] = "mdi:speedometer-medium";
+    doc["state_topic"] = topics.state();
+    doc["value_template"] = "{{ value_json.sp }}";
+    doc["command_topic"] = topics.base + "/speed/set";
+    doc["min"] = static_cast<int>(cwc::kMinPlaySpeed * 100 + 0.5f);
+    doc["max"] = 100;
+    doc["step"] = 5;
+    doc["mode"] = "slider";
+    doc["unit_of_measurement"] = "%";
+    messages.push_back(config(prefix, "number", device, "speed", doc));
+  }
+
+  {
     JsonDocument doc;
     common(doc.to<JsonObject>(), device, topics, "activity");
     doc["name"] = "Activity";
@@ -262,6 +280,7 @@ std::string statePayload(const State& state) {
   doc["activity"] = state.activity;
   doc["play"] = std::string(state.activity) == "playing" ? "ON" : "OFF";
   doc["sm"] = state.sessionMinutes;
+  doc["sp"] = static_cast<int>(state.playSpeed * 100 + 0.5f);
   if (state.sessionsToday >= 0) doc["today"] = state.sessionsToday;
   else doc["today"] = nullptr;
   std::string payload;
@@ -289,6 +308,13 @@ Command parseCommand(const Topics& topics, const std::string& topic, const std::
   if (topic == topics.base + "/play_session/set") {
     if (payload == "ON") command.kind = CommandKind::StartPlay;
     if (payload == "OFF") command.kind = CommandKind::StopPlay;
+    return command;
+  }
+  if (topic == topics.base + "/speed/set") {
+    if (parseNumber(payload, command.value)) {
+      command.kind = CommandKind::Speed;
+      command.value /= 100;
+    }
     return command;
   }
   if (topic == topics.base + "/session_duration/set") {

@@ -29,7 +29,7 @@ void test_topics_live_under_the_hostname() {
 void test_discovery_announces_the_required_entities() {
   auto messages = discovery(device());
 
-  TEST_ASSERT_EQUAL(12, messages.size());
+  TEST_ASSERT_EQUAL(13, messages.size());
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/button/catwandconnect_246f28abcdef/stow/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/horizontal_position/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/vertical_position/config"));
@@ -42,6 +42,7 @@ void test_discovery_announces_the_required_entities() {
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/sensor/catwandconnect_246f28abcdef/play_session_end/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/event/catwandconnect_246f28abcdef/play_session/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/sensor/catwandconnect_246f28abcdef/sessions_today/config"));
+  TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/speed/config"));
 }
 
 void test_every_entity_shares_device_and_availability() {
@@ -375,6 +376,43 @@ void test_sessions_today_sensor_is_unknown_without_a_clock() {
   TEST_ASSERT_TRUE(unknown["today"].is<std::nullptr_t>());
 }
 
+// The main screen's speed slider (#280): a percentage, like on the robot's page.
+void test_speed_number_is_the_speed_slider_in_percent() {
+  auto messages = discovery(device());
+  JsonDocument doc;
+  deserializeJson(doc, find(messages, "homeassistant/number/catwandconnect_246f28abcdef/speed/config")->payload);
+
+  TEST_ASSERT_EQUAL_STRING("Speed", doc["name"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect_246f28abcdef_speed", doc["unique_id"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect_salon_speed", doc["object_id"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect/catwandconnect-salon/state", doc["state_topic"]);
+  TEST_ASSERT_EQUAL_STRING("{{ value_json.sp }}", doc["value_template"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect/catwandconnect-salon/speed/set", doc["command_topic"]);
+  TEST_ASSERT_EQUAL(10, doc["min"].as<int>());
+  TEST_ASSERT_EQUAL(100, doc["max"].as<int>());
+  TEST_ASSERT_EQUAL(5, doc["step"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("slider", doc["mode"]);
+  TEST_ASSERT_EQUAL_STRING("%", doc["unit_of_measurement"]);
+  TEST_ASSERT_TRUE(doc["entity_category"].isNull());  // a control, next to the joystick
+}
+
+void test_state_payload_reports_the_speed_slider_in_whole_percent() {
+  State state{{90, 90}, {90, 90}, "idle", 10};
+  state.playSpeed = 0.649f;
+  JsonDocument doc;
+  deserializeJson(doc, statePayload(state));
+  TEST_ASSERT_EQUAL(65, doc["sp"].as<int>());
+}
+
+void test_parses_speed_commands_as_a_fraction() {
+  Topics topics(device());
+  Command speed = parseCommand(topics, "catwandconnect/catwandconnect-salon/speed/set", "75");
+  TEST_ASSERT_TRUE(speed.kind == CommandKind::Speed);
+  TEST_ASSERT_EQUAL_FLOAT(0.75f, speed.value);
+  TEST_ASSERT_TRUE(parseCommand(topics, "catwandconnect/catwandconnect-salon/speed/set", "fast").kind ==
+                   CommandKind::None);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_topics_live_under_the_hostname);
@@ -406,5 +444,8 @@ int main() {
   RUN_TEST(test_play_session_event_entity);
   RUN_TEST(test_play_session_event_payload_carries_source_and_reason);
   RUN_TEST(test_sessions_today_sensor_is_unknown_without_a_clock);
+  RUN_TEST(test_speed_number_is_the_speed_slider_in_percent);
+  RUN_TEST(test_state_payload_reports_the_speed_slider_in_whole_percent);
+  RUN_TEST(test_parses_speed_commands_as_a_fraction);
   return UNITY_END();
 }
