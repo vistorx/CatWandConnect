@@ -1,0 +1,20 @@
+name: Lock owner PR conversations
+# Les PR ouvertes par le proprietaire depuis une branche de ce repo (PR de l agent dev) sont verrouillees :
+# les tiers ne peuvent pas y commenter. Les collaborateurs en ecriture le peuvent toujours.
+on:
+  pull_request:
+    types: [opened, reopened]
+permissions:
+  pull-requests: write
+  issues: write
+jobs:
+  lock:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: gh api -X PUT "repos/$REPO/issues/$PR/lock" -f lock_reason=resolved
