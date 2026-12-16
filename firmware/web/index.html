@@ -38,14 +38,29 @@
     <span data-i18n="pending.banner"></span>
     <a href="help.html" data-i18n="pending.banner.open"></a>
   </p>
+  <div id="remote-banner" class="banner remote-banner" hidden>
+    <span id="remote-banner-text"></span>
+    <span class="banner-links">
+      <a id="remote-banner-go" href="remote.html#key"></a>
+      <button type="button" id="remote-banner-close" class="text-button banner-close" data-i18n-aria="remote.banner.dismiss">×</button>
+    </span>
+  </div>
 
   <section class="readout">
     <div><span data-i18n="axis.horizontal"></span><output id="pos-h">–</output></div>
     <div><span data-i18n="axis.vertical"></span><output id="pos-v">–</output></div>
   </section>
 
-  <div id="joystick" class="joystick" role="application" data-i18n-aria="joystick.label">
-    <div class="knob"></div>
+  <div id="stage" class="stage">
+    <img id="camera" class="camera" alt="" hidden>
+    <p id="camera-error" class="camera-error" role="status" hidden>
+      <span data-i18n="camera.error"></span>
+      <a href="https://vistorx.github.io/CatWandConnect/camera/#troubleshooting" target="_blank" rel="noopener" data-i18n="camera.error.help"></a>
+    </p>
+    <div id="joystick" class="joystick" role="application" data-i18n-aria="joystick.label">
+      <div class="knob"></div>
+    </div>
+    <button id="camera-toggle" type="button" class="camera-toggle" hidden></button>
   </div>
   <p class="hint" data-i18n="joystick.hint"></p>
 
@@ -85,6 +100,7 @@
 <script src="update.js"></script>
 <script src="links.js"></script>
 <script src="homescreen.js"></script>
+<script src="camera.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

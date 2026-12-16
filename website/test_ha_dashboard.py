@@ -6,7 +6,7 @@ the YAML block right after `<!-- ha-dashboard -->` (MQTT connection) and the
 one right after `<!-- ha-dashboard-native -->` (Native integration). Each must
 parse, use only built-in cards (plus, for the Native integration, the
 joystick card it ships), and control every entity its connection creates,
-under the default ids. Each also opens the robot's page: a button badge in the
+under the default ids, plus a live camera card on an example camera entity. Each also opens the robot's page: a button badge in the
 first heading and a long press on every tile and button, all at the same
 placeholder address the guide tells owners to replace.
 """
@@ -62,6 +62,11 @@ CUSTOM_CARDS = {
     "ha-dashboard": set(),
     "ha-dashboard-native": {"custom:catwandconnect-joystick-card"},
 }
+
+# The camera card's example entity: the owner's own camera, which Home
+# Assistant reaches through its own integration (the robot never sends its
+# Camera address to Home Assistant). The guide says to replace or delete it.
+CAMERA_EXAMPLE = "camera.cat_play_area"
 
 # Marker before each dashboard's YAML block -> entities of its connection.
 DASHBOARDS = {
@@ -125,12 +130,12 @@ class ReadyMadeDashboards(unittest.TestCase):
     def test_uses_only_entities_its_connection_creates(self):
         for page, marker, expected in every_dashboard():
             with self.subTest(page=page, dashboard=marker):
-                self.assertEqual(set(), entities(dashboard(page, marker)) - expected)
+                self.assertEqual(set(), entities(dashboard(page, marker)) - expected - {CAMERA_EXAMPLE})
 
     def test_controls_every_entity_of_its_connection_by_its_default_id(self):
         for page, marker, expected in every_dashboard():
             with self.subTest(page=page, dashboard=marker):
-                self.assertEqual(expected, entities(dashboard(page, marker)))
+                self.assertEqual(expected, entities(dashboard(page, marker)) - {CAMERA_EXAMPLE})
 
     def test_uses_only_built_in_cards_and_its_connections_own(self):
         for page, marker, _ in every_dashboard():
@@ -143,6 +148,17 @@ class ReadyMadeDashboards(unittest.TestCase):
             with self.subTest(page=page):
                 types = {d["type"] for d in walk(dashboard(page, "ha-dashboard-native")) if isinstance(d.get("type"), str)}
                 self.assertIn("custom:catwandconnect-joystick-card", types)
+
+    def test_has_a_live_camera_card_with_the_example_the_guide_names(self):
+        for page, marker, _ in every_dashboard():
+            with self.subTest(page=page, dashboard=marker):
+                cards = [d for d in walk(dashboard(page, marker)) if d.get("entity") == CAMERA_EXAMPLE]
+                self.assertEqual(1, len(cards))
+                self.assertEqual("picture-entity", cards[0].get("type"))
+                self.assertEqual("live", cards[0].get("camera_view"))
+                with open(os.path.join(ROOT, page), encoding="utf-8") as f:
+                    guide = f.read().split(f"<!-- {marker} -->")[0]
+                self.assertIn(f"`{CAMERA_EXAMPLE}`", guide)
 
     def test_heading_has_a_robot_page_button(self):
         for page, marker, _ in every_dashboard():

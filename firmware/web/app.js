@@ -255,6 +255,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) relea
 I18n.load().then(() => {
   setLink('offline');
   connect();
+  checkRemote();
+  setInterval(checkRemote, 60 * 60 * 1000);
+  Camera.init();
   // The update banner wins: the .local step and the home-screen tip wait
   // for a later visit.
   let firstCheck = true;
@@ -276,6 +279,53 @@ async function checkPending() {
   } catch { /* older firmware or offline */ }
 }
 checkPending();
+
+// --- Remote access key banner: 14 days before the robot's key expires -----------
+
+const REMOTE_WARN_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REMOTE_BANNER_KEY = 'cwc.remote-banner';  // when it was last dismissed (ms)
+
+// What the banner says, or null: nothing when remote access is off or the key
+// never expires.
+function remoteWarning(remote, now) {
+  if (!remote || !remote.enabled || ['off', 'unsupported'].includes(remote.state)) return null;
+  if (remote.state === 'key_expired') return { expired: true };
+  if (!remote.keyExpiry) return null;
+  const left = remote.keyExpiry * 1000 - now;
+  if (left <= 0) return { expired: true };
+  if (left > REMOTE_WARN_DAYS * DAY_MS) return null;
+  return { days: Math.ceil(left / DAY_MS), date: new Date(remote.keyExpiry * 1000) };
+}
+
+function remoteDismissed(now) {
+  let at = 0;
+  try { at = Number(localStorage.getItem(REMOTE_BANNER_KEY)) || 0; } catch { /* private browsing */ }
+  return now - at < DAY_MS;
+}
+
+async function checkRemote() {
+  let warning = null;
+  try {
+    const remote = await (await fetch('/api/remote-access')).json();
+    warning = remoteWarning(remote, Date.now());
+  } catch { /* firmware without remote access, or offline */ }
+  $('remote-banner').hidden = !warning || remoteDismissed(Date.now());
+  if (!warning) return;
+  // Expired: a new key (the wizard's key step). Soon: turn the expiry off.
+  $('remote-banner-text').textContent = warning.expired
+    ? I18n.t('remote.banner.expired')
+    : I18n.t(warning.days === 1 ? 'remote.banner.expiring_one' : 'remote.banner.expiring', {
+      days: warning.days, date: warning.date.toLocaleDateString(document.documentElement.lang) });
+  $('remote-banner-go').textContent = I18n.t(warning.expired ? 'remote.banner.new_key' : 'remote.banner.fix');
+  $('remote-banner-go').href = warning.expired ? 'remote.html#key' : 'remote.html#connect';
+}
+
+// Dismissed: back after a day.
+$('remote-banner-close').addEventListener('click', () => {
+  try { localStorage.setItem(REMOTE_BANNER_KEY, String(Date.now())); } catch { /* private browsing */ }
+  $('remote-banner').hidden = true;
+});
 
 // --- Update banner: a newer firmware in the Update feed (docs/adr/0012) ----------
 
