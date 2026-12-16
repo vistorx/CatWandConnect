@@ -336,3 +336,19 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account
 - [ ] Setup step 6 shows `http://<remote address>/` and a QR code; the phone's camera reads it as that address and, with Tailscale on, opens the robot's page. Opened from that address, the step says remote access works and offers Add to your home screen.
 - [ ] With Key expiry left on and less than 14 days left (or a key that expired): the main screen shows the remote access banner; × hides it, and it is back the next day; its link opens the setup on the right step. No banner after Disable key expiry, nor with remote access off.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access, and motion is as smooth as over the home Wi-Fi.
+
+## Camera
+
+With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible a second one (or the same) with a JPEG snapshot address. Keep the serial monitor open.
+
+- [ ] Settings → Hardware → Camera, without the PIN (one set): Save asks for it. With it: paste the stream address, Image type "Video stream (MJPEG)", Save: "Saved."; the serial log shows `[camera] address saved` and never the address.
+- [ ] The main screen shows the camera's live image, shaped like the camera's picture, with the joystick see-through on top; dragging the joystick moves the wand as without the camera, and you see it move in the image; the speed slider, the Play session and Stow below work.
+- [ ] Tap "Joystick only": the image goes, the usual joystick comes back, and the camera stops serving the page (its own page or LED shows no viewer, or a second phone can now open the stream on a one-stream camera). Reload: still joystick only. "Show camera" brings the image back. Another phone keeps its own choice.
+- [ ] Phone held sideways with the camera on: the image fills the screen, the joystick on the right, Stow at the bottom left, the switch at the top left; all three work. Upright again, the normal layout comes back.
+- [ ] A snapshot address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, without flashing blank.
+- [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back and reload: the image is back.
+- [ ] An address with `user:password@`: Settings shows the warning about the password and go2rtc; on Chrome the main screen says the image doesn't load.
+- [ ] An `rtsp://` address, or one with a space: Save says to use http:// or https:// (go2rtc for RTSP), and nothing changes.
+- [ ] Restart the robot: the camera is still set. Remove the camera: the main screen is back to the joystick alone, with no switch button.
+- [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>"; the redacted one shows "Camera: stream, <camera>" and nowhere the camera's address, host or password.
+- [ ] Home Assistant: the robot's entities (MQTT and Native integration) are unchanged, with no camera entity; the ready-made dashboard's Camera card, pointed at the camera's own Home Assistant entity, shows it live.

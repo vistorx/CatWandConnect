@@ -336,3 +336,19 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gr
 - [ ] L'étape 6 affiche `http://<adresse à distance>/` et un QR code ; l'appareil photo du téléphone le lit comme cette adresse et, avec Tailscale activé, ouvre la page du robot. Ouverte depuis cette adresse, l'étape dit que l'accès à distance marche et propose Ajouter à ton écran d'accueil.
 - [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
+
+## Caméra
+
+Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible une deuxième (ou la même) avec une adresse d'instantané JPEG. Garde le moniteur série ouvert.
+
+- [ ] Réglages → Matériel → Caméra, sans le code PIN (s'il y en a un) : Enregistrer le demande. Avec : colle l'adresse du flux, type d'image « Flux vidéo (MJPEG) », Enregistrer : « Enregistré. » ; le log série affiche `[camera] address saved` et jamais l'adresse.
+- [ ] L'écran principal affiche l'image en direct de la caméra, au format de son image, avec le joystick transparent par-dessus ; faire glisser le joystick bouge la baguette comme sans caméra, et on la voit bouger dans l'image ; le curseur de vitesse, la session de jeu et Ranger en dessous fonctionnent.
+- [ ] Appuie sur « Joystick seul » : l'image disparaît, le joystick habituel revient, et la caméra ne sert plus la page (sa page ou son voyant n'indique plus de spectateur, ou un deuxième téléphone peut maintenant ouvrir le flux sur une caméra à un seul flux). Recharge : toujours joystick seul. « Afficher la caméra » remet l'image. Un autre téléphone garde son propre choix.
+- [ ] Téléphone tenu à l'horizontale avec la caméra : l'image remplit l'écran, le joystick à droite, Ranger en bas à gauche, le bouton de bascule en haut à gauche ; les trois fonctionnent. De nouveau droit, la disposition normale revient.
+- [ ] Une adresse d'instantané avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, sans clignoter en blanc.
+- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la et recharge : l'image revient.
+- [ ] Une adresse avec `utilisateur:motdepasse@` : les réglages affichent l'avertissement sur le mot de passe et go2rtc ; sur Chrome, l'écran principal dit que l'image ne se charge pas.
+- [ ] Une adresse `rtsp://`, ou avec un espace : Enregistrer dit d'utiliser http:// ou https:// (go2rtc pour le RTSP), et rien ne change.
+- [ ] Redémarre le robot : la caméra est toujours réglée. Retire la caméra : l'écran principal revient au joystick seul, sans bouton de bascule.
+- [ ] Page Infos : le rapport de diagnostic complet affiche « Camera: stream, <l'adresse> » ; le rapport masqué affiche « Camera: stream, <camera> » et nulle part l'adresse, l'hôte ou le mot de passe de la caméra.
+- [ ] Home Assistant : les entités du robot (MQTT et intégration native) sont inchangées, sans entité caméra ; la carte Caméra du tableau de bord tout prêt, pointée sur l'entité Home Assistant de la caméra elle-même, l'affiche en direct.

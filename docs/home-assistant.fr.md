@@ -191,14 +191,23 @@ Quand le robot est éteint ou perd le Wi-Fi, ses entités apparaissent comme ind
 
 <!-- screenshot: Connexion MQTT, step 6 -->
 
+## Ajouter ta caméra (facultatif)
+
+Si tu as une caméra IP tournée vers le coin de jeu, Home Assistant peut l'afficher à côté des commandes du robot, comme le fait la page du robot elle-même (voir [Caméra](camera.fr.md)). Home Assistant joint la caméra lui-même : le robot n'envoie pas l'adresse de sa caméra à Home Assistant, et rien ne passe par le robot.
+
+1. Ajoute la caméra à Home Assistant, si elle n'y est pas encore : **Paramètres → Appareils et services → Ajouter une intégration**, puis soit la marque de ta caméra (Reolink, TP-Link Tapo, ONVIF...), soit **MJPEG IP Camera** pour une adresse MJPEG, soit **Generic camera** (*Caméra générique*) pour une adresse d'image fixe ou un flux RTSP.
+2. Note son identifiant d'entité sur la page de l'appareil de l'intégration, par exemple `camera.salon`.
+3. Dans le tableau de bord tout prêt ci-dessous, remplace l'exemple `camera.cat_play_area` par celui-ci (étape 5).
+
 ## Tableaux de bord tout prêts
 
-Un panneau de contrôle pour le robot : un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
+Un panneau de contrôle pour le robot : l'image en direct de ta caméra, un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
 
 1. Va dans **Paramètres → Tableaux de bord → Ajouter un tableau de bord → Nouveau tableau de bord à partir de zéro**, nomme-le, par exemple « Canne à chat », et ouvre-le.
 2. Clique sur le crayon (**Modifier le tableau de bord**), puis sur les trois points → **Éditeur de configuration brute**.
 3. Remplace tout par le YAML de ta connexion ci-dessous.
 4. Remplace chaque `http://catwandconnect.local/` par l'adresse de ton robot (rechercher et remplacer dans l'éditeur), puis **Enregistre**. L'adresse est sur la page du robot, dans **Réglages → Réseau → Wi-Fi** : par exemple `http://catwandconnect-3f9a.local/` avec le nom par défaut. Les robots installés avant la version 0.2.1 gardent `http://catwandconnect.local/` : rien à remplacer. C'est cette adresse qu'ouvrent le bouton **Page du robot** et les appuis longs ; la page de l'appareil dans Home Assistant a aussi un lien **Visiter** vers elle.
+5. La carte **Caméra** affiche `camera.cat_play_area`, un exemple : remplace-le par l'identifiant d'entité de ta caméra ([Ajouter ta caméra](#ajouter-ta-caméra-facultatif)), ou supprime la carte (ses cinq lignes, à partir de `- type: picture-entity`) si tu n'as pas de caméra.
 
 Sur un téléphone, les sections s'empilent : la session de jeu d'abord, puis les positions et les vitesses. Pour ajouter les cartes à un tableau de bord existant, copie seulement les trois sections `- type: grid` dans une de ses vues en sections.
 
@@ -284,6 +293,11 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: picture-entity
+            entity: camera.cat_play_area
+            name: Caméra
+            camera_view: live
+            show_state: false
           - type: custom:catwandconnect-joystick-card
             entity: sensor.catwandconnect_activity
           - type: tile
@@ -425,6 +439,11 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: picture-entity
+            entity: camera.cat_play_area
+            name: Caméra
+            camera_view: live
+            show_state: false
           - type: tile
             entity: number.catwandconnect_speed
             name: Vitesse

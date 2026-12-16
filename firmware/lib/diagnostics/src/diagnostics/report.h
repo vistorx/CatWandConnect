@@ -51,6 +51,12 @@ struct ReportData {
   std::string remoteDeviceName;  // its name there
   int64_t remoteKeyExpiry = 0;   // Unix time, 0 = never or not known
 
+  // The Camera address (personal: it may hold the camera's credentials) and
+  // how the Device interface loads it. Empty address: no camera.
+  std::string cameraAddress;
+  std::string cameraMode;  // camera::modeName()
+  std::string cameraHost;  // camera::hostOf(), hidden wherever it appears alone
+
   // Other personal values that may appear in the log, with their label, such
   // as a Wi-Fi network typed in the setup page but never saved.
   std::vector<std::pair<std::string, std::string>> notedPersonal;

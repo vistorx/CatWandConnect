@@ -16,6 +16,12 @@
 // LEGACY_HOST=1 simulates a robot set up before #195: plain catwandconnect.local.
 // CALIBRATED=1 starts calibrated, so a Play session starts straight away.
 //
+// Camera (GET/PUT /api/camera): a fake camera serves a blocky picture of the
+// wand that follows the simulated robot, as an MJPEG stream at
+// /dev-camera/stream.mjpeg and a JPEG snapshot at /dev-camera/snapshot.jpg.
+// CAMERA=stream or CAMERA=snapshot starts with it set; any other address works
+// too (an unreachable one shows the page's error).
+//
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
 //
@@ -63,6 +69,22 @@ let deviceName = 'CatWandConnect';
 let mqtt = { enabled: false, host: '', port: 1883, user: '', passwordSet: false, connected: false, error: '',
   baseTopic: 'catwandconnect/catwandconnect-3f9a' };
 let pin = '';
+const CAMERA_PATHS = { stream: '/dev-camera/stream.mjpeg', snapshot: '/dev-camera/snapshot.jpg' };
+let camera = CAMERA_PATHS[process.env.CAMERA]
+  ? { address: `http://localhost:${PORT}${CAMERA_PATHS[process.env.CAMERA]}`, mode: process.env.CAMERA }
+  : { address: '', mode: 'stream' };
+// lib/camera's rule: empty, or http(s):// with a host, printable ASCII without
+// spaces, quotes or angle brackets, at most 200 characters.
+function putCamera(body) {
+  const address = body.address;
+  if (typeof address !== 'string' || address.length > 200
+    || (address && (!/^https?:\/\/([^/?#@]*@)?[^/?#:@]+/i.test(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
+    return [400, { error: 'invalid_camera_address' }];
+  }
+  if (body.mode !== undefined && !['stream', 'snapshot'].includes(body.mode)) return [400, { error: 'invalid_camera_mode' }];
+  camera = { address, mode: body.mode ?? 'stream' };
+  return [200, camera];
+}
 // Remote access (GET/PUT /api/remote-access): a valid key connects through the
 // relay after 3 s. A key containing "expired" ends in key_expired instead,
 // "error" in error, "direct" in connected_direct, and "slow" stays connecting,
@@ -147,7 +169,7 @@ function authorized(request) {
 }
 
 const PROTECTED = new Set(['POST /api/calibration', 'POST /api/speed-tuning', 'PUT /api/hardware', 'PUT /api/device', 'PUT /api/auth/pin',
-  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access']);
+  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera']);
 let startedAt = Date.now();
 let firmwareVersion = process.env.VERSION || '0.0.0-dev (simulator)';
 let channel = null;  // the Update channel; null = never set, follows the firmware
@@ -690,6 +712,8 @@ const API = {
     mqtt = { ...next, connected: false, error: next.enabled ? 'unreachable' : '' };
     return [200, mqtt];
   },
+  'GET /api/camera': () => [200, camera],
+  'PUT /api/camera': putCamera,
   'GET /api/hardware': () => [200, hardware],
   'PUT /api/hardware': putHardware,
   'GET /api/calibration': () => [200, calibrationView()],
@@ -759,6 +783,21 @@ const server = createServer(async (request, response) => {
     image[13] = 0;
     response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': image.length });
     return setTimeout(() => response.end(image), 800);
+  }
+  if (url.pathname === CAMERA_PATHS.snapshot) {
+    response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' });
+    return response.end(cameraFrame());
+  }
+  if (url.pathname === CAMERA_PATHS.stream) {
+    response.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=frame', 'Cache-Control': 'no-store' });
+    const timer = setInterval(() => {
+      const jpeg = cameraFrame();
+      response.write(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`);
+      response.write(jpeg);
+      response.write('\r\n');
+    }, 100);
+    request.on('close', () => clearInterval(timer));
+    return;
   }
   if (request.method === 'POST' && url.pathname === '/api/wifi') {
     // Form-encoded, like the robot's.
@@ -837,7 +876,8 @@ Wi-Fi network: ${hide(i.ssid, 'wifi-network')}
 IP address: ${hide(i.ip, 'ip')}
 MAC address: ${hide(i.mac, 'mac')}
 Home Assistant (MQTT): ${mqtt.enabled ? 'enabled, not connected' : 'disabled'}
-${remoteReport(full)}
+${remoteReport(full)}Camera: ${camera.address ? `${camera.mode}, ${hide(camera.address, 'camera')}` : 'none'}
+
 Settings: ${JSON.stringify(robot.settings)}
 Hardware: ${JSON.stringify(hardware)}
 
@@ -846,6 +886,61 @@ Recent log:
 [    1.204] [wifi] connecting to "${hide(i.ssid, 'wifi-network')}"
 [    3.410] [wifi] connected, open http://${hide(i.ip, 'ip')}/ or http://${i.hostname}/
 `;
+}
+
+// --- Fake camera: a tiny baseline JPEG encoder ----------------------------------
+//
+// Grayscale, one flat shade per 8x8 block (DC coefficients only), so it needs
+// no DCT: a 320x240 picture of a floor with the wand's tip where the
+// simulated robot points it.
+
+const CAM_W = 40;  // blocks across
+const CAM_H = 30;
+
+function cameraShades() {
+  const shades = [];
+  const tipX = ((robot.position.horizontal - 0) / 180) * (CAM_W - 1);
+  const tipY = (1 - robot.position.vertical / 180) * (CAM_H - 1);
+  for (let y = 0; y < CAM_H; y++) {
+    for (let x = 0; x < CAM_W; x++) {
+      const floor = 60 + (y / CAM_H) * 50 + ((x + y) % 2) * 6;
+      const d = Math.hypot(x - tipX, y - tipY);
+      shades.push(d < 2.2 ? 235 : floor);
+    }
+  }
+  return shades;
+}
+
+function cameraFrame() {
+  const bytes = [];
+  const segment = (marker, data) => bytes.push(0xff, marker, (data.length + 2) >> 8, (data.length + 2) & 255, ...data);
+  bytes.push(0xff, 0xd8);  // SOI
+  segment(0xdb, [0, ...new Array(64).fill(1)]);  // DQT: all ones
+  segment(0xc0, [8, 0, CAM_H * 8, (CAM_W * 8) >> 8, (CAM_W * 8) & 255, 1, 1, 0x11, 0]);  // SOF0, one component
+  // DHT: the standard luminance DC table, and an AC table holding only EOB (code "0").
+  segment(0xc4, [0x00, 0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, ...Array.from({ length: 12 }, (_, i) => i)]);
+  segment(0xc4, [0x10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00]);
+  segment(0xda, [1, 1, 0x00, 0, 63, 0]);  // SOS
+  const DC_CODES = ['00', '010', '011', '100', '101', '110', '1110', '11110', '111110', '1111110', '11111110', '111111110'];
+  let bits = '';
+  let previous = 0;
+  for (const shade of cameraShades()) {
+    const dc = Math.round((shade - 128) * 8);  // DC of a flat block, quantised by 1
+    const diff = dc - previous;
+    previous = dc;
+    const size = diff === 0 ? 0 : Math.floor(Math.log2(Math.abs(diff))) + 1;
+    bits += DC_CODES[size];
+    if (size) bits += (diff > 0 ? diff : diff + (1 << size) - 1).toString(2).padStart(size, '0');
+    bits += '0';  // EOB
+  }
+  bits = bits.padEnd(Math.ceil(bits.length / 8) * 8, '1');
+  for (let i = 0; i < bits.length; i += 8) {
+    const byte = parseInt(bits.slice(i, i + 8), 2);
+    bytes.push(byte);
+    if (byte === 0xff) bytes.push(0);  // byte stuffing
+  }
+  bytes.push(0xff, 0xd9);  // EOI
+  return Buffer.from(bytes);
 }
 
 function send(response, code, body) {

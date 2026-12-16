@@ -143,6 +143,7 @@ nav:
   - Use:
       - features.md
       - remote-access.md
+      - camera.md
       - troubleshooting.md
       - changelog.md
   - Community:

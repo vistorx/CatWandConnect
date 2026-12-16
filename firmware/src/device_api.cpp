@@ -144,6 +144,7 @@ void DeviceApi::begin(AsyncWebServer& server, const cwc::HardwareConfig& hardwar
   hostname_ = hostname;
   legacyHostname_ = legacyHostname;
   channel_ = update_channel::loadChannel(storage_, CWC_VERSION);
+  camera_ = camera::load(storage_);
   {
     std::lock_guard<std::mutex> guard(robotLock_);
     pushedJournalId_ = play_.journal.lastId();  // only new events go out on /ws
@@ -183,6 +184,12 @@ void DeviceApi::begin(AsyncWebServer& server, const cwc::HardwareConfig& hardwar
       "/api/hardware", [this](AsyncWebServerRequest* request, JsonVariant& body) { putHardware(request, body); });
   hw->setMethod(HTTP_PUT);
   server.addHandler(hw);
+
+  server.on("/api/camera", HTTP_GET, [this](AsyncWebServerRequest* request) { getCamera(request); });
+  auto* cam = new AsyncCallbackJsonWebHandler(
+      "/api/camera", [this](AsyncWebServerRequest* request, JsonVariant& body) { putCamera(request, body); });
+  cam->setMethod(HTTP_PUT);
+  server.addHandler(cam);
 
   socket_.onEvent([this](AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType type, void* arg,
                          uint8_t* data, size_t len) { onEvent(client, type, arg, data, len); });
@@ -583,6 +590,65 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
   }
   sendJson(request, 200, doc);
   restartAt_ = millis() + kRestartDelayMs;
+}
+
+// --- Camera -------------------------------------------------------------------
+
+namespace {
+
+void writeCamera(JsonObject out, const camera::Camera& cam) {
+  out["address"] = cam.address;
+  out["mode"] = camera::modeName(cam.mode);
+}
+
+}  // namespace
+
+camera::Camera DeviceApi::savedCamera() {
+  std::lock_guard<std::mutex> guard(robotLock_);
+  return camera_;
+}
+
+// No PIN: the main screen needs the address to show the image, and the
+// browser loads it from the camera itself. Docs warn that credentials in it
+// are readable by anyone who opens the page.
+void DeviceApi::getCamera(AsyncWebServerRequest* request) {
+  JsonDocument doc;
+  {
+    std::lock_guard<std::mutex> guard(robotLock_);
+    writeCamera(doc.to<JsonObject>(), camera_);
+  }
+  sendJson(request, 200, doc);
+}
+
+void DeviceApi::putCamera(AsyncWebServerRequest* request, JsonVariant& body) {
+  if (!requirePin(pin_, request)) return;
+  JsonVariantConst address = body["address"];
+  JsonVariantConst mode = body["mode"];
+  camera::Camera next;
+  if (!address.is<const char*>() || !camera::validAddress(address.as<const char*>())) {
+    request->send(400, "application/json", "{\"error\":\"invalid_camera_address\"}");
+    return;
+  }
+  next.address = address.as<const char*>();
+  if (!mode.isNull() && (!mode.is<const char*>() || !camera::parseMode(mode.as<const char*>(), next.mode))) {
+    request->send(400, "application/json", "{\"error\":\"invalid_camera_mode\"}");
+    return;
+  }
+  bool saved;
+  JsonDocument doc;
+  {
+    std::lock_guard<std::mutex> guard(robotLock_);
+    saved = camera::save(storage_, next);
+    if (saved) camera_ = next;
+    writeCamera(doc.to<JsonObject>(), camera_);
+  }
+  if (!saved) {
+    request->send(500, "application/json", "{\"error\":\"storage\"}");
+    return;
+  }
+  // Never the address itself: it may carry the camera's credentials.
+  logLine("[camera] %s", next.set() ? "address saved" : "removed");
+  sendJson(request, 200, doc);
 }
 
 // Manual control by position, like the MQTT position command. No PIN: moving
