@@ -20,6 +20,8 @@ jobs:
   deploy:
     name: Test and deploy the Support relay
     runs-on: ubuntu-24.04
+    # Deployment waits for the owner's approval (Environment "production").
+    environment: production
     defaults:
       run:
         working-directory: relay
