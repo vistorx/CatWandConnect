@@ -6,6 +6,10 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+## 0.3.0-beta.2 - 2026-12-16
+
+**Watch your cat while you play, and set up Remote access in a few taps.** Add your IP camera and its image shows behind the joystick. Remote access gets a step-by-step setup with a QR code, and now runs on an ESP32-S3 with PSRAM: on a classic ESP32 it no longer crashes the robot.
+
 ### Highlights
 
 - **See your cat while you play.** Add your IP camera's address in Settings → Hardware → Camera, and its image shows on the main screen with the joystick on top: play from another room and watch where the wand goes. Hold the phone sideways for a full-screen view; a button switches back to the joystick alone. Your phone loads the image straight from the camera: the robot only keeps the address, nothing is recorded, no sound, nothing leaves home. RTSP cameras work through go2rtc, and the Home Assistant dashboards get a camera card. See the [Camera guide](https://vistorx.github.io/CatWandConnect/camera/).
@@ -15,6 +19,16 @@ Beta versions get new features first, to be tested on real robots; stable versio
 ### Fixes
 
 - **Remote access no longer crashes a robot without PSRAM.** On a classic ESP32, turning Remote access on made the robot restart in a loop: the Tailscale client and the robot don't fit in its memory together. Remote access now needs a board with PSRAM, such as an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8); on other boards Settings says so and it stays off, even if you had turned it on. See [Which board?](https://vistorx.github.io/CatWandConnect/bom/#which-board).
+
+### Update
+
+Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<chip>-v0.3.0-beta.2-ota.bin` from this release in Settings → Firmware update. Settings and Calibration are kept. If you turned Remote access on with 0.3.0-beta.1 on a classic ESP32 and the robot keeps restarting, reinstall it over USB with the [web flasher](https://vistorx.github.io/CatWandConnect/flasher/) (Beta channel): your settings stay, and Remote access stays off.
+
+### Known issues
+
+- Remote access and the PSRAM ESP32-S3 build have not run on a real ESP32-S3 yet: this beta is where they get tested.
+- The camera has not been tested with a real camera yet.
+- The ESP32-C3 build is tested in CI, not yet on a real board.
 
 ## 0.3.0-beta.1 - 2026-12-11
 
