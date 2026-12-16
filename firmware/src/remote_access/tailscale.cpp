@@ -1,5 +1,6 @@
 #include "tailscale.h"
 
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <microlink.h>
 
@@ -20,6 +21,8 @@ void wipe(std::string& text) {
 
 }  // namespace
 
+bool TailscaleProvider::available() const { return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0; }
+
 bool TailscaleProvider::start(const std::string& key, const std::string& deviceName) {
   if (ml_ != nullptr) stop();
   key_ = key;
@@ -31,7 +34,7 @@ bool TailscaleProvider::start(const std::string& key, const std::string& deviceN
   config.enable_derp = true;
   config.enable_stun = true;
   config.enable_disco = true;
-  config.max_peers = 8;  // CONFIG_ML_MAX_PEERS, lib/microlink/config/microlink_kconfig.h
+  config.max_peers = 32;  // CONFIG_ML_MAX_PEERS, lib/microlink/config/microlink_kconfig.h
   config.advertise_routes = "";  // the camera's route comes with #271
 
   ml_ = microlink_init(&config);

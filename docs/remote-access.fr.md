@@ -10,7 +10,7 @@ Le robot utilise [Tailscale](https://tailscale.com/), un réseau privé gratuit 
 |------|-------|
 | Un compte Tailscale | Gratuit pour un usage personnel. Inscris-toi sur [tailscale.com](https://tailscale.com/) avec un compte Google, Microsoft, Apple ou GitHub. |
 | L'application Tailscale sur ton téléphone | Sur l'App Store ou Google Play, connectée au même compte. |
-| Le robot sur ton Wi-Fi | Un ESP32 classique, un ESP32-S3 ou un ESP32-C3 avec un firmware qui a l'accès à distance. |
+| Une carte avec PSRAM | Une ESP32-S3 avec 8 Mo de PSRAM, comme l'ESP32-S3-DevKitC-1 **N16R8** ou **N8R8** (le **R8** du nom, c'est la PSRAM). L'accès à distance a besoin de cette mémoire en plus : sur une carte sans PSRAM, il reste désactivé. Voir [Quelle carte ?](bom.md#quelle-carte-). |
 
 ## L'activer
 
@@ -35,7 +35,7 @@ Décoche **Activé** et appuie sur **Enregistrer**. Le robot quitte ton tailnet 
 - **Une mise à jour du firmware à distance demande deux confirmations.** Si la mise à jour se passe mal, personne ne sera peut-être près du robot pour le rallumer. Tu peux quand même mettre à jour ; la page te demande de confirmer une deuxième fois.
 - **La clé reste sur le robot.** Elle est enregistrée dans la mémoire flash du robot comme ton mot de passe Wi-Fi, et n'est plus jamais affichée, ni dans le log du robot, ni dans le rapport de diagnostic. Le rapport masque aussi l'adresse et le nom du robot sur le tailnet.
 - **À quoi le robot se connecte.** Quand l'accès à distance est activé, et seulement à ce moment-là, le robot se connecte aux serveurs de Tailscale pour trouver tes appareils, et à tes appareils. Quand il est désactivé, il ne se connecte à rien en dehors de chez toi ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
-- **Petits tailnets.** Le robot a peu de mémoire : il est fait pour un tailnet personnel avec quelques appareils.
+- **Jusqu'à 32 appareils.** Le robot garde l'adresse de 32 appareils de ton tailnet au plus. Au-delà, utilise les [règles d'accès](https://tailscale.com/kb/1018/acls) pour que seul ton téléphone puisse joindre le robot : le robot ne reçoit alors que les appareils qui ont le droit de le joindre.
 
 ## S'il ne se connecte pas
 
@@ -44,4 +44,4 @@ Décoche **Activé** et appuie sur **Enregistrer**. Le robot quitte ton tailnet 
 | *Connexion…* pendant plus de 2 minutes | Vérifie que le Wi-Fi du robot a accès à internet. Certains réseaux invités ou d'école bloquent Tailscale. |
 | *Clé expirée : colle une nouvelle clé* | La clé a déjà servi, a expiré ou a été révoquée. Crées-en une nouvelle et colle-la. |
 | *Erreur, nouvel essai en cours* | Le robot réessaie toutes les 30 secondes. Si ça dure, [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) avec le rapport de diagnostic de la page Infos. |
-| *Non disponible sur cette puce* | Ce firmware n'a pas de client Tailscale pour ta carte. |
+| *Demande une carte avec PSRAM* | Ta carte n'a pas de PSRAM, donc l'accès à distance reste désactivé. Il lui faut une ESP32-S3 avec PSRAM : voir [Quelle carte ?](bom.md#quelle-carte-). |

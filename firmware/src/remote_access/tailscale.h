@@ -13,7 +13,9 @@ struct microlink_s;
 class TailscaleProvider : public remote_access::Provider {
  public:
   const char* id() const override { return "tailscale"; }
-  bool available() const override { return true; }
+  // Only with PSRAM: on a board without it, the client and the robot don't
+  // fit in RAM together (#284), so Remote access stays off there.
+  bool available() const override;
   bool routes() const override { return true; }
   bool start(const std::string& key, const std::string& deviceName) override;
   void stop() override;

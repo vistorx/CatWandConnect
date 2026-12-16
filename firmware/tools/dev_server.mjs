@@ -798,7 +798,7 @@ function remoteReport(full) {
   const r = remoteView();
   const words = { off: 'off', connecting: 'connecting', connected_direct: 'connected directly',
     connected_relay: 'connected through the relay', key_expired: 'key expired, a new key is needed',
-    error: 'error, retrying', unsupported: 'not available on this chip' };
+    error: 'error, retrying', unsupported: 'needs a board with PSRAM' };
   if (r.state === 'off' || r.state === 'unsupported') return `Remote access: ${words[r.state]}\n`;
   let text = `Remote access: ${words[r.state]} (tailscale)\n`;
   if (r.address) text += `Remote access address: ${full ? r.address : '<tailnet-ip>'} (${r.deviceName})\n`;
