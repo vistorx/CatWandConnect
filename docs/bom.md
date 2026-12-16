@@ -22,7 +22,7 @@ Wired in [step 2](wiring.md).
 
 | Qty | Part | Notes |
 |-----|------|-------|
-| 1 | ESP32, ESP32-S3 or ESP32-C3 dev board | Any board with USB, from about €3. Not ESP8266 ([ADR 0008](adr/0008-no-esp8266-support.md)). |
+| 1 | ESP32, ESP32-S3 or ESP32-C3 dev board | Any board with USB, from about €3. For Remote access, an ESP32-S3 with PSRAM: see [Which board?](#which-board). Not ESP8266 ([ADR 0008](adr/0008-no-esp8266-support.md)). |
 | 2 | MG996R servos (sometimes sold as SG996R) | Standard-size metal-gear servos, 180°. Each comes with its servo horns. |
 | 1 | USB-C PD charger, 30 W minimum, 45 W recommended | Must offer 20 V (USB Power Delivery). |
 | 1 | USB-C PD trigger board, set to 20 V | Asks the charger for 20 V. |
@@ -31,6 +31,15 @@ Wired in [step 2](wiring.md).
 | 2 | Lever connectors (Wago 221 style), 2 ports | The +5 V and GND rails. |
 | 3 | Servo extension cables, about 30 cm | Two for the servos, one for the board. |
 | 40 cm | Wire, about 0.5 mm² (AWG 20), and female Dupont connectors | 2 × 5 cm and 2 × 15 cm of wire, see the [wiring guide](wiring.md#build-it-step-by-step). |
+
+### Which board?
+
+| What you want | Board |
+|---|---|
+| The robot at home and in Home Assistant | Any ESP32, ESP32-S3 or ESP32-C3 board. A classic ESP32 is the cheapest. |
+| [Remote access](remote-access.md) too | An ESP32-S3 with 8 MB of PSRAM: ESP32-S3-DevKitC-1 **N16R8** or **N8R8**, about €8–12. The **R8** in the name is the PSRAM. |
+
+Remote access needs the extra memory: on a classic ESP32 the robot has about 110 KB of RAM free, and the Tailscale client alone takes more than that. Already built one? Your board keeps every feature it has today.
 
 Example listings for the servos, the trigger board and the buck converter are in the wiring guide's [Example parts](wiring.md#example-parts). Nothing more is needed to [install the software](install.md) (step 3), except a USB data cable and a computer with Chrome or Edge.
 
