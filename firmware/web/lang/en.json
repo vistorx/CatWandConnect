@@ -399,7 +399,7 @@
   "remote.title": "Remote access",
   "remote.hint": "Open the robot's page from anywhere, not only from home: the robot joins your private Tailscale network, and so does your phone with the Tailscale app. Off unless you turn it on.",
   "remote.guide": "How to set up remote access",
-  "remote.unsupported": "This firmware has no remote access for this chip.",
+  "remote.unsupported": "Remote access needs a board with PSRAM, such as an ESP32-S3 with 8 MB of PSRAM. This board has none, so it stays off.",
   "remote.enabled": "Enabled",
   "remote.key": "Auth key",
   "remote.key.hint": "Create a key in your Tailscale account, then paste it here. Turn off its expiry, or the robot drops off when it expires.",
@@ -416,12 +416,12 @@
   "remote.state.connected_relay": "Connected (through a relay)",
   "remote.state.key_expired": "Key expired: paste a new key",
   "remote.state.error": "Error, retrying",
-  "remote.state.unsupported": "Not available on this chip",
+  "remote.state.unsupported": "Needs a board with PSRAM",
   "remote.update_confirm": "You opened this page through remote access. If the update goes wrong, nobody may be near the robot to switch it off and on. Install anyway?",
   "info.remote": "Remote access",
   "error.invalid_key": "This is not a Tailscale auth key. It starts with tskey-.",
   "error.key_required": "Paste an auth key to turn remote access on.",
-  "error.unsupported": "This firmware has no remote access for this chip.",
+  "error.unsupported": "Remote access needs a board with PSRAM. This board has none.",
   "error.remote_confirm_required": "Confirm the update a second time: the page was opened through remote access.",
   "error.remote_cancelled": "Update cancelled."
 }

@@ -316,7 +316,7 @@ Off by default ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-acce
 | Field | Meaning |
 |---|---|
 | `enabled` | The owner turned it on. |
-| `state` | `off`, `connecting`, `connected_direct` (at least one device reaches the robot without the provider's relay), `connected_relay`, `key_expired` (the provider refused the key: paste a new one), `error` (the client could not start; retried every 30 s) or `unsupported` (no client for this chip in this firmware). |
+| `state` | `off`, `connecting`, `connected_direct` (at least one device reaches the robot without the provider's relay), `connected_relay`, `key_expired` (the provider refused the key: paste a new one), `error` (the client could not start; retried every 30 s) or `unsupported` (the board has no PSRAM, which Remote access needs; it stays off even if it was turned on). |
 | `provider` | `tailscale`. |
 | `address` | The robot's IPv4 address on the tailnet, `""` until known. Open `http://<address>/` from a device on the same tailnet. |
 | `deviceName` | The robot's name on the tailnet: its hostname. |
@@ -331,7 +331,7 @@ The auth key is never returned, logged or put in the Diagnostic report.
 - `{"enabled":true,"key":"tskey-auth-…"}` saves the key and joins the tailnet (a new key while on replaces the device: the robot leaves, then joins again with it). `{"enabled":true}` without a key keeps the current one.
 - `{"enabled":false}` disconnects, erases the robot's device keys and forgets the auth key.
 - Returns the same object as `GET`, with `state` `connecting` or `off` right away; joining takes a few seconds.
-- **Invalid:** `400` with `invalid_request` (no boolean `enabled`), `key_required` (turning on without a key), `invalid_key` (not `tskey-` then letters, digits and dashes, 120 characters at most) or `unsupported`.
+- **Invalid:** `400` with `invalid_request` (no boolean `enabled`), `key_required` (turning on without a key), `invalid_key` (not `tskey-` then letters, digits and dashes, 120 characters at most) or `unsupported` (no PSRAM).
 
 ### Hardware
 

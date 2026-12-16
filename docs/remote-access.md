@@ -10,7 +10,7 @@ The robot does it with [Tailscale](https://tailscale.com/), a free private netwo
 |------|-------|
 | A Tailscale account | Free for personal use. Sign up at [tailscale.com](https://tailscale.com/) with a Google, Microsoft, Apple or GitHub account. |
 | The Tailscale app on your phone | From the App Store or Google Play, signed in to the same account. |
-| The robot on your Wi-Fi | A classic ESP32, ESP32-S3 or ESP32-C3 with firmware that has Remote access. |
+| A board with PSRAM | An ESP32-S3 with 8 MB of PSRAM, like the ESP32-S3-DevKitC-1 **N16R8** or **N8R8** (the **R8** in the name is the PSRAM). Remote access needs the extra memory: on a board without PSRAM it stays off. See [Which board?](bom.md#which-board). |
 
 ## Turn it on
 
@@ -35,7 +35,7 @@ Untick **Enabled** and tap **Save**. The robot leaves your tailnet at once and f
 - **Firmware updates from afar ask twice.** If the update goes wrong, nobody may be near the robot to power it back. You can still update; the page asks you to confirm a second time.
 - **The key stays on the robot.** It is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's tailnet address and name too.
 - **What the robot connects to.** When it is on, and only then, the robot connects to Tailscale's servers to find your devices, and to your devices. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
-- **Small tailnets.** The robot has little memory: it is made for a personal tailnet with a handful of devices.
+- **Up to 32 devices.** The robot keeps the address of up to 32 devices of your tailnet. With more, use [access controls](https://tailscale.com/kb/1018/acls) so that only your phone can reach the robot: the robot then only gets told about the devices allowed to reach it.
 
 ## If it does not connect
 
@@ -44,4 +44,4 @@ Untick **Enabled** and tap **Save**. The robot leaves your tailnet at once and f
 | *Connecting…* for more than 2 minutes | Check that the robot's Wi-Fi reaches the internet. Some guest or school networks block Tailscale. |
 | *Key expired: paste a new key* | The key was already used, expired or revoked. Generate a new one and paste it. |
 | *Error, retrying* | The robot retries every 30 seconds. If it lasts, [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) with the Diagnostic report from the Info page. |
-| *Not available on this chip* | This firmware has no Tailscale client for your board. |
+| *Needs a board with PSRAM* | Your board has no PSRAM, so Remote access stays off. It needs an ESP32-S3 with PSRAM: see [Which board?](bom.md#which-board). |

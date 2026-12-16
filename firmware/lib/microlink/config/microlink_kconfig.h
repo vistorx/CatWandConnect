@@ -2,11 +2,12 @@
 
 // microlink's build options. Its Kconfig only runs in an ESP-IDF CMake build;
 // Arduino-ESP32 ships ESP-IDF precompiled, so the values are set here and
-// force-included in every microlink source (library.json). Sized for a
-// classic ESP32 without PSRAM, as measured by the remote access prototype
-// (#267): a small tailnet of about 20 devices.
+// force-included in every microlink source (library.json). Remote access
+// only runs on boards with PSRAM (#284): microlink puts its large buffers
+// there. A classic ESP32 without PSRAM runs out of RAM once registered.
 
-#define CONFIG_ML_MAX_PEERS 8
+// Devices of the tailnet the robot keeps (the peer tables live in PSRAM).
+#define CONFIG_ML_MAX_PEERS 32
 #define CONFIG_ML_NVS_MAX_PEERS 16
 #define CONFIG_ML_H2_BUFFER_SIZE_KB 64
 #define CONFIG_ML_JSON_BUFFER_SIZE_KB 64

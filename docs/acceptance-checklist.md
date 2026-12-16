@@ -314,8 +314,10 @@ Once, on a classic ESP32 running the current stable, for the first firmware buil
 
 ## Remote access (Tailscale)
 
-On a classic ESP32 without PSRAM, with a free Tailscale account and the Tailscale app on a phone. Keep the serial monitor open.
+On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account and the Tailscale app on a phone. Keep the serial monitor open.
 
+- [ ] On a classic ESP32 without PSRAM: Settings → Network → Remote access says it needs a board with PSRAM, Enabled is greyed out, Status reads "Needs a board with PSRAM"; a robot that had Remote access on before the update stays off, answers normally and shows no Tailscale line in its log.
+- [ ] On the S3: the Info page shows free memory well above 1 MB (PSRAM counted); the boot log has no PSRAM error.
 - [ ] A freshly flashed robot: Settings → Network → Remote access shows Status "Off"; the serial log shows no connection attempt to Tailscale.
 - [ ] Without the PIN (one set), saving the Remote access block asks for it.
 - [ ] Paste a one-use auth key, tick Enabled, Save: Status goes from "Connecting…" to "Connected" within a minute; Remote address shows a `100.x` address; Name on Tailscale is the robot's hostname; the robot appears in the Tailscale admin console under that name.
@@ -327,4 +329,5 @@ On a classic ESP32 without PSRAM, with a free Tailscale account and the Tailscal
 - [ ] With Key expiry left on in the admin console, Key expires shows a date; after Disable key expiry, it disappears within a few minutes or after a restart.
 - [ ] A revoked or already used key: Status "Key expired: paste a new key"; pasting a new key joins again.
 - [ ] Untick Enabled, Save: "Remote access is off. The robot forgot the key."; the robot goes offline in the admin console within a minute; after a restart Status stays "Off" and the key field is empty.
+- [ ] With a tailnet of more than 8 devices, the robot connects and stays connected for an hour.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access, and motion is as smooth as over the home Wi-Fi.
