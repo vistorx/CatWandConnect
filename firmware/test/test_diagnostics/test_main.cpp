@@ -258,6 +258,31 @@ void test_report_says_when_remote_access_is_off() {
   TEST_ASSERT_FALSE(contains(report, "key expires"));
 }
 
+ReportData withCamera() {
+  ReportData d = sample();
+  d.cameraAddress = "http://admin:secret@cam-salon.lan:8080/video";
+  d.cameraMode = "stream";
+  d.cameraHost = "cam-salon.lan";
+  d.log += "[   30.000] [camera] something about cam-salon.lan\n";
+  return d;
+}
+
+void test_report_shows_the_camera_and_redacts_its_address() {
+  std::string full = reportText(withCamera(), false);
+  TEST_ASSERT_TRUE(contains(full, "Camera: stream, http://admin:secret@cam-salon.lan:8080/video\n"));
+
+  std::string redacted = reportText(withCamera(), true);
+  for (const char* secret : {"admin", "secret", "cam-salon"}) {
+    TEST_ASSERT_FALSE_MESSAGE(contains(redacted, secret), secret);
+  }
+  TEST_ASSERT_TRUE(contains(redacted, "Camera: stream, <camera>\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "[camera] something about <camera-host>\n"));
+}
+
+void test_report_says_when_no_camera_is_set() {
+  TEST_ASSERT_TRUE(contains(reportText(sample(), true), "Camera: none\n"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_log_lines_are_kept_in_order_with_their_uptime);
@@ -282,5 +307,7 @@ int main() {
   RUN_TEST(test_tailnet_names_are_replaced_without_being_told);
   RUN_TEST(test_report_shows_remote_access_and_redacts_its_address_and_name);
   RUN_TEST(test_report_says_when_remote_access_is_off);
+  RUN_TEST(test_report_shows_the_camera_and_redacts_its_address);
+  RUN_TEST(test_report_says_when_no_camera_is_set);
   return UNITY_END();
 }

@@ -284,6 +284,20 @@ p.banner { margin: 0; }
 .banner-links { display: flex; gap: 1rem; }
 .banner-why { flex-basis: 100%; color: var(--muted); }
 .banner:not([hidden]) + .banner { margin-top: -.75rem; }
+.remote-banner { flex-wrap: wrap; }
+.remote-banner .banner-links { align-items: center; }
+button.banner-close { padding: 0 .25rem; font-size: 1.3rem; line-height: 1; color: var(--muted); }
+
+/* Remote access setup wizard (remote.html) */
+a.button-link.primary { background: var(--accent); color: #fff; }
+.remote-wizard #body { display: flex; flex-direction: column; }
+.wizard-list { margin: .75rem 0 0; padding-left: 1.4rem; display: grid; gap: .5rem; font-size: .95rem; }
+.link-stack.store-links { align-items: stretch; margin-bottom: 0; }
+.remote-state p:first-child { margin-top: .25rem; }
+.remote-address { margin: .25rem 0 0; text-align: center; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+.qr { align-self: center; width: min(15rem, 70vw); margin: .75rem 0; border-radius: .5rem; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: auto; }
+.remote-wizard #body > button.secondary { margin-top: .75rem; }
 
 .link-button { display: inline-block; margin: .25rem 0 1rem; font-weight: 600; }
 .link-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; margin: .25rem 0 1rem; }
@@ -381,9 +395,11 @@ progress { width: 100%; height: .6rem; margin-top: .75rem; accent-color: var(--a
     padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
   }
   main > * { grid-column: 2; }
-  .joystick {
+  .stage {
     grid-column: 1;
     grid-row: 1 / span 5;
+  }
+  .joystick {
     width: min(calc(100vh - 4.5rem), 18rem);
     width: min(calc(100dvh - 4.5rem), 18rem);
   }
@@ -503,3 +519,77 @@ a.button-link.secondary { background: var(--surface); color: var(--fg); border: 
 .hs-dialog .note { overflow-wrap: anywhere; margin-top: .75rem; }
 .hs-switch { margin-top: .5rem; text-align: left; }
 .hs-dialog .actions { margin-top: 1rem; }
+
+/* Camera (camera.js): the camera's image behind a translucent joystick. */
+.stage { position: relative; display: flex; justify-content: center; align-items: center; }
+.camera-toggle { display: none; }
+body.camera-on .stage {
+  width: 100%;
+  aspect-ratio: var(--camera-ratio, 16 / 9);
+  max-height: 70vh;
+  overflow: hidden;
+  border-radius: .75rem;
+  background: #000;
+}
+.camera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; }
+body.camera-on .joystick {
+  width: min(60%, 12rem);
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 55%);
+}
+body.camera-on .knob { opacity: .7; }
+.camera-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  margin: 0;
+  padding: .5rem .75rem;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: .85rem;
+}
+.camera-error a { color: #fff; font-weight: 600; }
+.stage .camera-toggle:not([hidden]) {
+  display: block;
+  position: absolute;
+  right: .5rem;
+  bottom: .5rem;
+  padding: .4rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: .8rem;
+  font-weight: 600;
+}
+body.has-camera:not(.camera-on) .stage .camera-toggle { position: static; }
+body.has-camera:not(.camera-on) .stage { flex-direction: column; gap: .75rem; }
+body.camera-on .stage .camera-toggle { border-color: rgb(255 255 255 / 40%); background: rgb(0 0 0 / 55%); color: #fff; }
+
+/* Phone held sideways with the camera on: the image fills the screen, the
+   joystick on the right, Stow on the left, the switch in a corner. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.camera-on .stage {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+    justify-content: flex-end;
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+  body.camera-on .joystick { width: min(calc(100dvh - 7rem), 14rem); }
+  body.camera-on .stage .camera-toggle { right: auto; bottom: auto; top: max(.75rem, env(safe-area-inset-top)); left: max(.75rem, env(safe-area-inset-left)); }
+  body.camera-on .stow-bar {
+    z-index: 3;
+    left: 0;
+    right: auto;
+    width: min(16rem, 40vw);
+    padding: 0 0 max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  body.camera-on .camera-error { right: auto; max-width: 60%; top: 3.5rem; left: max(.75rem, env(safe-area-inset-left)); border-radius: .5rem; }
+}
+#camera .secondary { margin-top: .75rem; }
+.camera.failed { visibility: hidden; }

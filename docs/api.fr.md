@@ -333,6 +333,25 @@ La clé d'authentification n'est jamais renvoyée, ni écrite dans le journal, n
 - Renvoie le même objet que `GET`, avec `state` à `connecting` ou `off` tout de suite ; la connexion prend quelques secondes.
 - **Invalide :** `400` avec `invalid_request` (pas de booléen `enabled`), `key_required` (activation sans clé), `invalid_key` (pas `tskey-` suivi de lettres, chiffres et tirets, 120 caractères au plus) ou `unsupported`.
 
+### Caméra
+
+L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'image derrière le joystick ([Caméra](camera.fr.md)). Le navigateur charge l'image directement depuis la caméra ; le robot garde seulement l'adresse et ne se connecte jamais à la caméra. `GET /api/camera` (sans PIN : l'écran principal en a besoin) renvoie :
+
+```json
+{"address": "http://192.168.1.50:8080/video", "mode": "stream"}
+```
+
+| Champ | Signification |
+|---|---|
+| `address` | L'adresse de l'image, `""` sans caméra. |
+| `mode` | `stream` : un flux MJPEG, affiché tel quel. `snapshot` : une image JPEG, rechargée environ chaque seconde. |
+
+Toute personne qui peut ouvrir la page du robot peut lire l'adresse, identifiants compris. C'est une donnée personnelle : le rapport de diagnostic caviardé l'affiche comme `<camera>` et son hôte comme `<camera-host>` ; le robot ne l'écrit jamais dans son journal et ne l'envoie pas à Home Assistant.
+
+🔒 `PUT /api/camera` avec `{"address":"http://192.168.1.50:8080/video","mode":"stream"}` l'enregistre (gardée en flash après les redémarrages et les mises à jour) et renvoie le même objet que `GET`. `{"address":""}` retire la caméra. `mode` est facultatif (`stream` s'il manque).
+
+- **Invalide :** `400` avec `invalid_camera_address` (ni vide, ni `http://` ou `https://` avec un hôte, plus de 200 caractères, ou des espaces, guillemets, `<`, `>`, `\`, `` ` `` ou caractères non ASCII ; le RTSP est refusé, les navigateurs ne savent pas le lire) ou `invalid_camera_mode`. `500 {"error":"storage"}` si l'écriture en flash a échoué.
+
 ### Matériel
 
 `GET /api/hardware` renvoie le câblage et les broches autorisées sur cette puce :

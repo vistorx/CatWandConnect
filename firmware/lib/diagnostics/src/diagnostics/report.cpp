@@ -43,6 +43,8 @@ Redactor redactorFor(const ReportData& d) {
   r.add(d.mac, "mac");
   r.add(d.remoteAddress, "tailnet-ip");
   if (d.remoteDeviceName != d.hostname) r.add(d.remoteDeviceName, "tailnet-device");
+  r.add(d.cameraAddress, "camera");
+  r.add(d.cameraHost, "camera-host");
   for (const auto& [value, label] : d.notedPersonal) r.add(value, label);
   return r;
 }
@@ -118,6 +120,7 @@ std::string reportText(const ReportData& d, bool redacted) {
     line(out, "MQTT broker", broker);
   }
   remoteAccessLines(out, d);
+  line(out, "Camera", d.cameraAddress.empty() ? std::string("none") : d.cameraMode + ", " + d.cameraAddress);
   out += '\n';
 
   line(out, "Settings", d.settings);

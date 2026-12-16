@@ -22,7 +22,7 @@ Câblée à l'[étape 2](wiring.fr.md).
 
 | Qté | Pièce | Remarques |
 |-----|-------|-----------|
-| 1 | Carte de développement ESP32, ESP32-S3 ou ESP32-C3 | N'importe quelle carte avec USB, à partir d'environ 3 €. Pas d'ESP8266 ([ADR 0008](adr/0008-no-esp8266-support.md), en anglais). |
+| 1 | Carte de développement ESP32, ESP32-S3 ou ESP32-C3 | N'importe quelle carte avec USB, à partir d'environ 3 €. Pour l'accès à distance, une ESP32-S3 avec PSRAM : voir [Quelle carte ?](#quelle-carte-). Pas d'ESP8266 ([ADR 0008](adr/0008-no-esp8266-support.md), en anglais). |
 | 2 | Servos MG996R (parfois vendus sous le nom SG996R) | Servos de taille standard à pignons métalliques, 180°. Chacun est livré avec ses palonniers. |
 | 1 | Chargeur USB-C PD, 30 W minimum, 45 W conseillé | Doit proposer le 20 V (USB Power Delivery). |
 | 1 | Carte de déclenchement USB-C PD, réglée sur 20 V | Demande 20 V au chargeur. |
@@ -31,6 +31,15 @@ Câblée à l'[étape 2](wiring.fr.md).
 | 2 | Connecteurs à levier (type Wago 221), 2 entrées | Les rails +5 V et GND. |
 | 3 | Rallonges de servo, environ 30 cm | Deux pour les servos, une pour la carte. |
 | 40 cm | Fil d'environ 0,5 mm² (AWG 20) et connecteurs Dupont femelles | 2 × 5 cm et 2 × 15 cm de fil, voir le [guide de câblage](wiring.fr.md#monter-pas-à-pas). |
+
+### Quelle carte ?
+
+| Ce que tu veux | Carte |
+|---|---|
+| Le robot à la maison et dans Home Assistant | N'importe quelle carte ESP32, ESP32-S3 ou ESP32-C3. Un ESP32 classique est le moins cher. |
+| L'[accès à distance](remote-access.fr.md) en plus | Une ESP32-S3 avec 8 Mo de PSRAM : ESP32-S3-DevKitC-1 **N16R8** ou **N8R8**, environ 8 à 12 €. Le **R8** du nom, c'est la PSRAM. |
+
+L'accès à distance a besoin de cette mémoire en plus : sur un ESP32 classique, le robot a environ 110 Ko de RAM libre, et le client Tailscale à lui seul en prend davantage. Tu as déjà monté le tien ? Ta carte garde toutes les fonctions qu'elle a aujourd'hui.
 
 Des exemples d'annonces pour les servos, la carte de déclenchement et le convertisseur sont dans les [Exemples de composants](wiring.fr.md#exemples-de-composants) du guide de câblage. Pour [installer le logiciel](install.fr.md) (étape 3), il ne faut rien de plus qu'un câble USB de données et un ordinateur avec Chrome ou Edge.
 

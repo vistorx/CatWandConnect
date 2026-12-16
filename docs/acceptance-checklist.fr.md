@@ -314,8 +314,10 @@ Une seule fois, sur un ESP32 classique qui tourne avec la version stable actuell
 
 ## Accès à distance (Tailscale)
 
-Sur un ESP32 classique sans PSRAM, avec un compte Tailscale gratuit et l'application Tailscale sur un téléphone. Garde le moniteur série ouvert.
+Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gratuit et l'application Tailscale sur un téléphone. Garde le moniteur série ouvert.
 
+- [ ] Sur un ESP32 classique sans PSRAM : Réglages → Réseau → Accès à distance dit qu'il faut une carte avec PSRAM, Activé est grisé, l'état indique « Demande une carte avec PSRAM » ; un robot qui avait l'accès à distance activé avant la mise à jour reste désactivé, répond normalement et n'affiche aucune ligne Tailscale dans son log.
+- [ ] Sur la S3 : la page Infos affiche une mémoire libre bien au-dessus de 1 Mo (PSRAM comptée) ; le log de démarrage n'a pas d'erreur PSRAM.
 - [ ] Un robot fraîchement flashé : Réglages → Réseau → Accès à distance affiche l'état « Désactivé » ; le log série ne montre aucune tentative de connexion à Tailscale.
 - [ ] Sans le code PIN (s'il y en a un), enregistrer le bloc Accès à distance le demande.
 - [ ] Colle une clé d'authentification à usage unique, coche Activé, Enregistrer : l'état passe de « Connexion… » à « Connecté » en moins d'une minute ; Adresse à distance affiche une adresse `100.x` ; Nom sur Tailscale est le nom d'hôte du robot ; le robot apparaît sous ce nom dans la console d'administration Tailscale.
@@ -327,4 +329,26 @@ Sur un ESP32 classique sans PSRAM, avec un compte Tailscale gratuit et l'applica
 - [ ] Avec l'expiration de clé laissée active dans la console, La clé expire le affiche une date ; après Disable key expiry, elle disparaît en quelques minutes ou après un redémarrage.
 - [ ] Une clé révoquée ou déjà utilisée : état « Clé expirée : colle une nouvelle clé » ; coller une nouvelle clé reconnecte le robot.
 - [ ] Décoche Activé, Enregistrer : « L'accès à distance est désactivé. Le robot a oublié la clé. » ; le robot passe hors ligne dans la console en moins d'une minute ; après un redémarrage, l'état reste « Désactivé » et le champ de clé est vide.
+- [ ] Avec un tailnet de plus de 8 appareils, le robot se connecte et reste connecté pendant une heure.
+- [ ] Sur un ESP32 classique sans PSRAM : Réglages → Réseau → Accès à distance n'a pas de bouton Configurer l'accès à distance ; ouvrir `remote.html` à la main affiche seulement qu'il faut une carte avec PSRAM, avec Quelle carte ? et Retour aux réglages.
+- [ ] Réglages → Réseau → Accès à distance → Configurer l'accès à distance ouvre la configuration à « Étape 1 sur 6 » ; Suivant et Retour passent d'une étape à l'autre, Annuler revient à Réglages → Réseau ; les liens Tailscale (inscription, page des clés, page Machines, App Store, Google Play) s'ouvrent dans un nouvel onglet.
+- [ ] Étape 3 de la configuration : une clé qui ne commence pas par `tskey-` est refusée sous le champ ; avec un code PIN défini, Connecter le demande ; une vraie clé mène à l'étape 4, qui affiche « Connexion… » puis « Connecté » en moins d'une minute et active Suivant.
+- [ ] L'étape 6 affiche `http://<adresse à distance>/` et un QR code ; l'appareil photo du téléphone le lit comme cette adresse et, avec Tailscale activé, ouvre la page du robot. Ouverte depuis cette adresse, l'étape dit que l'accès à distance marche et propose Ajouter à ton écran d'accueil.
+- [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
+
+## Caméra
+
+Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible une deuxième (ou la même) avec une adresse d'instantané JPEG. Garde le moniteur série ouvert.
+
+- [ ] Réglages → Matériel → Caméra, sans le code PIN (s'il y en a un) : Enregistrer le demande. Avec : colle l'adresse du flux, type d'image « Flux vidéo (MJPEG) », Enregistrer : « Enregistré. » ; le log série affiche `[camera] address saved` et jamais l'adresse.
+- [ ] L'écran principal affiche l'image en direct de la caméra, au format de son image, avec le joystick transparent par-dessus ; faire glisser le joystick bouge la baguette comme sans caméra, et on la voit bouger dans l'image ; le curseur de vitesse, la session de jeu et Ranger en dessous fonctionnent.
+- [ ] Appuie sur « Joystick seul » : l'image disparaît, le joystick habituel revient, et la caméra ne sert plus la page (sa page ou son voyant n'indique plus de spectateur, ou un deuxième téléphone peut maintenant ouvrir le flux sur une caméra à un seul flux). Recharge : toujours joystick seul. « Afficher la caméra » remet l'image. Un autre téléphone garde son propre choix.
+- [ ] Téléphone tenu à l'horizontale avec la caméra : l'image remplit l'écran, le joystick à droite, Ranger en bas à gauche, le bouton de bascule en haut à gauche ; les trois fonctionnent. De nouveau droit, la disposition normale revient.
+- [ ] Une adresse d'instantané avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, sans clignoter en blanc.
+- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la et recharge : l'image revient.
+- [ ] Une adresse avec `utilisateur:motdepasse@` : les réglages affichent l'avertissement sur le mot de passe et go2rtc ; sur Chrome, l'écran principal dit que l'image ne se charge pas.
+- [ ] Une adresse `rtsp://`, ou avec un espace : Enregistrer dit d'utiliser http:// ou https:// (go2rtc pour le RTSP), et rien ne change.
+- [ ] Redémarre le robot : la caméra est toujours réglée. Retire la caméra : l'écran principal revient au joystick seul, sans bouton de bascule.
+- [ ] Page Infos : le rapport de diagnostic complet affiche « Camera: stream, <l'adresse> » ; le rapport masqué affiche « Camera: stream, <camera> » et nulle part l'adresse, l'hôte ou le mot de passe de la caméra.
+- [ ] Home Assistant : les entités du robot (MQTT et intégration native) sont inchangées, sans entité caméra ; la carte Caméra du tableau de bord tout prêt, pointée sur l'entité Home Assistant de la caméra elle-même, l'affiche en direct.
