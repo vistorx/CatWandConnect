@@ -29,7 +29,7 @@ Issues are tracked in GitHub Issues on `vistorx/CatWandConnect` (via the `gh` CL
 
 ### Triage labels
 
-Default canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+Five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-dev`, `ready-for-human`, `wontfix`); `ready-for-dev` is applied by the maintainer only. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
