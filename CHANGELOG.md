@@ -9,6 +9,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 ### Highlights
 
 - **Which board for which use.** The parts list now says which board to pick: any ESP32 for home and Home Assistant, an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8) for Remote access. The ESP32-S3 firmware now uses that PSRAM. See [Which board?](https://vistorx.github.io/CatWandConnect/bom/#which-board).
+- **Remote access in a few taps.** Settings → Network → Set up remote access walks you through the Tailscale account, the key and the phone app, then shows your robot's remote address with a QR code to scan. The main screen warns you two weeks before the robot's key expires, and says what to do. Needs a board with PSRAM, like Remote access itself.
 
 ### Fixes
 

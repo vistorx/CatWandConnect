@@ -230,6 +230,9 @@ function remoteState(data) {
 function showRemote(data) {
   const unsupported = data.state === 'unsupported';
   $('remote-unsupported').hidden = !unsupported;
+  $('remote-wizard').hidden = unsupported;
+  // Connected: the wizard opens on the address and its QR code.
+  $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
   $('remote-enabled').disabled = unsupported;
   $('remote-enabled').checked = data.enabled;
   $('remote-status').textContent = remoteState(data);

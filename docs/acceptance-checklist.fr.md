@@ -314,8 +314,10 @@ Une seule fois, sur un ESP32 classique qui tourne avec la version stable actuell
 
 ## Accès à distance (Tailscale)
 
-Sur un ESP32 classique sans PSRAM, avec un compte Tailscale gratuit et l'application Tailscale sur un téléphone. Garde le moniteur série ouvert.
+Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gratuit et l'application Tailscale sur un téléphone. Garde le moniteur série ouvert.
 
+- [ ] Sur un ESP32 classique sans PSRAM : Réglages → Réseau → Accès à distance dit qu'il faut une carte avec PSRAM, Activé est grisé, l'état indique « Demande une carte avec PSRAM » ; un robot qui avait l'accès à distance activé avant la mise à jour reste désactivé, répond normalement et n'affiche aucune ligne Tailscale dans son log.
+- [ ] Sur la S3 : la page Infos affiche une mémoire libre bien au-dessus de 1 Mo (PSRAM comptée) ; le log de démarrage n'a pas d'erreur PSRAM.
 - [ ] Un robot fraîchement flashé : Réglages → Réseau → Accès à distance affiche l'état « Désactivé » ; le log série ne montre aucune tentative de connexion à Tailscale.
 - [ ] Sans le code PIN (s'il y en a un), enregistrer le bloc Accès à distance le demande.
 - [ ] Colle une clé d'authentification à usage unique, coche Activé, Enregistrer : l'état passe de « Connexion… » à « Connecté » en moins d'une minute ; Adresse à distance affiche une adresse `100.x` ; Nom sur Tailscale est le nom d'hôte du robot ; le robot apparaît sous ce nom dans la console d'administration Tailscale.
@@ -327,4 +329,10 @@ Sur un ESP32 classique sans PSRAM, avec un compte Tailscale gratuit et l'applica
 - [ ] Avec l'expiration de clé laissée active dans la console, La clé expire le affiche une date ; après Disable key expiry, elle disparaît en quelques minutes ou après un redémarrage.
 - [ ] Une clé révoquée ou déjà utilisée : état « Clé expirée : colle une nouvelle clé » ; coller une nouvelle clé reconnecte le robot.
 - [ ] Décoche Activé, Enregistrer : « L'accès à distance est désactivé. Le robot a oublié la clé. » ; le robot passe hors ligne dans la console en moins d'une minute ; après un redémarrage, l'état reste « Désactivé » et le champ de clé est vide.
+- [ ] Avec un tailnet de plus de 8 appareils, le robot se connecte et reste connecté pendant une heure.
+- [ ] Sur un ESP32 classique sans PSRAM : Réglages → Réseau → Accès à distance n'a pas de bouton Configurer l'accès à distance ; ouvrir `remote.html` à la main affiche seulement qu'il faut une carte avec PSRAM, avec Quelle carte ? et Retour aux réglages.
+- [ ] Réglages → Réseau → Accès à distance → Configurer l'accès à distance ouvre la configuration à « Étape 1 sur 6 » ; Suivant et Retour passent d'une étape à l'autre, Annuler revient à Réglages → Réseau ; les liens Tailscale (inscription, page des clés, page Machines, App Store, Google Play) s'ouvrent dans un nouvel onglet.
+- [ ] Étape 3 de la configuration : une clé qui ne commence pas par `tskey-` est refusée sous le champ ; avec un code PIN défini, Connecter le demande ; une vraie clé mène à l'étape 4, qui affiche « Connexion… » puis « Connecté » en moins d'une minute et active Suivant.
+- [ ] L'étape 6 affiche `http://<adresse à distance>/` et un QR code ; l'appareil photo du téléphone le lit comme cette adresse et, avec Tailscale activé, ouvre la page du robot. Ouverte depuis cette adresse, l'étape dit que l'accès à distance marche et propose Ajouter à ton écran d'accueil.
+- [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
