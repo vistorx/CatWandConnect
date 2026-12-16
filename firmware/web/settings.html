@@ -52,6 +52,29 @@
       <button class="primary" data-i18n="settings.hardware.save"></button>
       <p class="message" role="status"></p>
     </form>
+    <form id="camera">
+      <h2 data-i18n="camera.title"></h2>
+      <p class="hint" data-i18n="camera.hint"></p>
+      <p class="hint"><a href="https://vistorx.github.io/CatWandConnect/camera/" target="_blank" rel="noopener" data-i18n="camera.guide"></a></p>
+      <fieldset>
+        <div class="field wide">
+          <label for="camera-address" data-i18n="camera.address"></label>
+          <input id="camera-address" type="url" inputmode="url" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.50:8080/video">
+        </div>
+        <div class="field wide">
+          <label for="camera-mode" data-i18n="camera.mode"></label>
+          <select id="camera-mode">
+            <option value="stream" data-i18n="camera.mode.stream"></option>
+            <option value="snapshot" data-i18n="camera.mode.snapshot"></option>
+          </select>
+        </div>
+      </fieldset>
+      <p class="hint" data-i18n="camera.readable"></p>
+      <p id="camera-credentials" class="note" data-i18n="camera.credentials" hidden></p>
+      <button class="primary" data-i18n="settings.save"></button>
+      <button id="camera-remove" type="button" class="secondary" data-i18n="camera.remove" hidden></button>
+      <p class="message" role="status"></p>
+    </form>
   </div>
 
   <div id="tab-network" class="tab-panel" role="tabpanel" hidden>

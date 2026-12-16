@@ -333,6 +333,25 @@ The auth key is never returned, logged or put in the Diagnostic report.
 - Returns the same object as `GET`, with `state` `connecting` or `off` right away; joining takes a few seconds.
 - **Invalid:** `400` with `invalid_request` (no boolean `enabled`), `key_required` (turning on without a key), `invalid_key` (not `tskey-` then letters, digits and dashes, 120 characters at most) or `unsupported` (no PSRAM).
 
+### Camera
+
+The Camera address: an IP camera whose image the Device interface shows behind the joystick ([Camera](camera.md)). The browser loads the image straight from the camera; the robot only keeps the address and never connects to the camera. `GET /api/camera` (no PIN: the main screen needs it) returns:
+
+```json
+{"address": "http://192.168.1.50:8080/video", "mode": "stream"}
+```
+
+| Field | Meaning |
+|---|---|
+| `address` | The image's address, `""` for no camera. |
+| `mode` | `stream`: an MJPEG stream, shown as is. `snapshot`: a JPEG image, fetched again about every second. |
+
+Anyone who can open the robot's page can read the address, credentials included. It is personal data: the redacted Diagnostic report shows it as `<camera>` and its host as `<camera-host>`; the robot never logs it, and doesn't send it to Home Assistant.
+
+🔒 `PUT /api/camera` with `{"address":"http://192.168.1.50:8080/video","mode":"stream"}` saves it (kept in flash across restarts and updates) and returns the same object as `GET`. `{"address":""}` removes the camera. `mode` is optional (`stream` when left out).
+
+- **Invalid:** `400` with `invalid_camera_address` (not empty and not `http://` or `https://` with a host, more than 200 characters, or spaces, quotes, `<`, `>`, `\`, `` ` `` or non-ASCII characters; RTSP is refused, browsers can't play it) or `invalid_camera_mode`. `500 {"error":"storage"}` if the flash write failed.
+
 ### Hardware
 
 `GET /api/hardware` returns the wiring and the pins this chip allows:

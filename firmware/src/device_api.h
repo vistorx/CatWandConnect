@@ -14,6 +14,7 @@
 
 #include <ArduinoJson.h>
 #include <auth/pin_guard.h>
+#include <camera/camera.h>
 #include <ESPAsyncWebServer.h>
 #include <robot_core/hardware.h>
 #include <robot_core/robot.h>
@@ -71,6 +72,9 @@ class DeviceApi {
   // return them, for the Diagnostic report.
   String settingsJson();
   String hardwareJson();
+
+  // The saved camera (GET /api/camera), for the Diagnostic report.
+  camera::Camera savedCamera();
 
   // The newest firmware the Device interface found in the Update feed
   // (POST /api/update/available), kept in RAM for the MQTT Firmware entity.
@@ -135,6 +139,8 @@ class DeviceApi {
   void unlock(AsyncWebServerRequest* request, JsonVariant& body);
   void putPin(AsyncWebServerRequest* request, JsonVariant& body);
   void postAvailableUpdate(AsyncWebServerRequest* request, JsonVariant& body);
+  void getCamera(AsyncWebServerRequest* request);
+  void putCamera(AsyncWebServerRequest* request, JsonVariant& body);
 
   cwc::Robot& robot_;
   cwc::Storage& storage_;
@@ -149,6 +155,7 @@ class DeviceApi {
   String hostname_;
   bool legacyHostname_ = false;
   update_channel::Channel channel_ = update_channel::Channel::Stable;  // under robotLock_, like storage_
+  camera::Camera camera_;  // under robotLock_, like storage_
   AsyncWebSocket socket_{"/ws"};
 
   std::mutex availableLock_;

@@ -257,6 +257,7 @@ I18n.load().then(() => {
   connect();
   checkRemote();
   setInterval(checkRemote, 60 * 60 * 1000);
+  Camera.init();
   // The update banner wins: the .local step and the home-screen tip wait
   // for a later visit.
   let firstCheck = true;

@@ -97,6 +97,11 @@ void registerDiagnostics(AsyncWebServer& server, DeviceApi& api, MqttBridge& mqt
     d.remoteDeviceName = access.deviceName;
     d.remoteKeyExpiry = access.keyExpiry;
 
+    camera::Camera cam = api.savedCamera();
+    d.cameraAddress = cam.address;
+    d.cameraMode = camera::modeName(cam.mode);
+    d.cameraHost = camera::hostOf(cam.address);
+
     d.settings = api.settingsJson().c_str();
     d.hardware = api.hardwareJson().c_str();
     d.log = recentLog();

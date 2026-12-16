@@ -51,8 +51,16 @@
     <div><span data-i18n="axis.vertical"></span><output id="pos-v">–</output></div>
   </section>
 
-  <div id="joystick" class="joystick" role="application" data-i18n-aria="joystick.label">
-    <div class="knob"></div>
+  <div id="stage" class="stage">
+    <img id="camera" class="camera" alt="" hidden>
+    <p id="camera-error" class="camera-error" role="status" hidden>
+      <span data-i18n="camera.error"></span>
+      <a href="https://vistorx.github.io/CatWandConnect/camera/#troubleshooting" target="_blank" rel="noopener" data-i18n="camera.error.help"></a>
+    </p>
+    <div id="joystick" class="joystick" role="application" data-i18n-aria="joystick.label">
+      <div class="knob"></div>
+    </div>
+    <button id="camera-toggle" type="button" class="camera-toggle" hidden></button>
   </div>
   <p class="hint" data-i18n="joystick.hint"></p>
 
@@ -92,6 +100,7 @@
 <script src="update.js"></script>
 <script src="links.js"></script>
 <script src="homescreen.js"></script>
+<script src="camera.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

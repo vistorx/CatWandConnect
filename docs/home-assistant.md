@@ -191,14 +191,23 @@ When the robot is switched off or loses Wi-Fi, its entities show as unavailable.
 
 <!-- screenshot: MQTT connection, step 6 -->
 
+## Add your camera (optional)
+
+If you have an IP camera aimed at the play area, Home Assistant can show it next to the robot's controls, like the robot's own page does (see [Camera](camera.md)). Home Assistant reaches the camera itself: the robot doesn't send its camera address to Home Assistant, and nothing goes through the robot.
+
+1. Add the camera to Home Assistant, if it isn't there yet: **Settings → Devices & services → Add integration**, then either your camera's brand (Reolink, TP-Link Tapo, ONVIF...), **MJPEG IP Camera** for an MJPEG address, or **Generic camera** for a still image address or an RTSP stream.
+2. Note its entity id on the integration's device page, for example `camera.living_room`.
+3. In the ready-made dashboard below, replace the example `camera.cat_play_area` with it (step 5).
+
 ## Ready-made dashboards
 
-A control panel for the robot: a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
+A control panel for the robot: a live view of your camera, a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
 
 1. Go to **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it, for example "Cat wand", and open it.
 2. Click the pencil (**Edit dashboard**), then the three dots → **Raw configuration editor**.
 3. Replace everything with the YAML for your connection below.
 4. Replace every `http://catwandconnect.local/` with your robot's address (find and replace in the editor), then **Save**. The address is on the robot's page, in **Settings → Network → Wi-Fi**: for example `http://catwandconnect-3f9a.local/` with the default name. Robots set up before version 0.2.1 keep `http://catwandconnect.local/`: nothing to replace. This address is what the **Robot page** button and the long presses open; the device page in Home Assistant also has a **Visit** link to it.
+5. The **Camera** card shows `camera.cat_play_area`, an example: replace it with your camera's entity id ([Add your camera](#add-your-camera-optional)), or delete the card (its five lines, from `- type: picture-entity`) if you have no camera.
 
 On a phone, the sections stack: Play session first, then the positions and speeds. To add the cards to an existing dashboard instead, copy only the three `- type: grid` sections into one of its sections views.
 
@@ -284,6 +293,11 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: picture-entity
+            entity: camera.cat_play_area
+            name: Camera
+            camera_view: live
+            show_state: false
           - type: custom:catwandconnect-joystick-card
             entity: sensor.catwandconnect_activity
           - type: tile
@@ -425,6 +439,11 @@ views:
           - type: heading
             heading: Position
             icon: mdi:axis-arrow
+          - type: picture-entity
+            entity: camera.cat_play_area
+            name: Camera
+            camera_view: live
+            show_state: false
           - type: tile
             entity: number.catwandconnect_speed
             name: Speed

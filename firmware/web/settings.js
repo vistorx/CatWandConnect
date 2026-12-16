@@ -138,6 +138,40 @@ async function saveHardware(form) {
   setTimeout(() => location.reload(), 8000);
 }
 
+// --- Camera: an IP camera's image on the main screen (/api/camera) ------------
+
+// user:password@ in the address: readable by anyone who opens the page, and
+// most browsers refuse to load such an image.
+const hasCredentials = address => /^https?:\/\/[^/?#]*@/i.test(address);
+
+function showCamera(camera) {
+  $('camera-address').value = camera.address;
+  $('camera-mode').value = camera.mode;
+  $('camera-remove').hidden = !camera.address;
+  $('camera-credentials').hidden = !hasCredentials(camera.address);
+}
+
+async function saveCamera(body) {
+  const form = $('camera');
+  const { ok, data } = await Api.call('PUT', '/api/camera', body);
+  if (data.error === 'pin_required') return;
+  if (!ok) return report(form, 'error', I18n.t(`error.${data.error}`));
+  showCamera(data);
+  report(form, 'ok', I18n.t(data.address ? 'settings.saved' : 'camera.removed'));
+}
+
+async function cameraSection() {
+  showCamera((await Api.call('GET', '/api/camera')).data);
+  $('camera-address').addEventListener('input', () => {
+    $('camera-credentials').hidden = !hasCredentials($('camera-address').value.trim());
+  });
+  $('camera').addEventListener('submit', event => {
+    event.preventDefault();
+    saveCamera({ address: $('camera-address').value.trim(), mode: $('camera-mode').value });
+  });
+  $('camera-remove').addEventListener('click', () => saveCamera({ address: '', mode: $('camera-mode').value }));
+}
+
 // --- Robot name and interface language ----------------------------------------
 
 // Mirrors the firmware's hostname rule (lib/identity) for the live preview.
@@ -584,6 +618,7 @@ async function start() {
     event.preventDefault();
     saveHardware($('hardware'));
   });
+  await cameraSection();
 
   for (const [form, fields] of [[$('limits'), LIMITS], [$('motion'), MOTION]]) {
     form.addEventListener('submit', event => {
