@@ -52,6 +52,9 @@ const HomeScreen = (() => {
   };
 
   const byIp = () => /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname);
+  // Opened at the robot's remote address (100.64.0.0/10, the tailnet range the
+  // robot checks too): that address doesn't change, and .local doesn't reach.
+  const onTailnet = (host = location.hostname) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2}$/.test(host);
 
   // Does this device resolve the .local name? An image needs no CORS.
   function reachable(host) {
@@ -90,7 +93,7 @@ const HomeScreen = (() => {
   function open(host = '', unresolved = false) {
     if (document.querySelector('.hs-dialog')) return;
     let shown = platform() || 'ios';
-    const address = byIp() && host ? `http://${host}/` : '';
+    const address = byIp() && !onTailnet() && host ? `http://${host}/` : '';
     const link = `<a href="${escape(address)}">${escape(address)}</a>`;
     const docs = `<a href="${Links.troubleshooting}#wi-fi" target="_blank" rel="noopener">${I18n.t('home.ip_docs')}</a>`;
     const note = !address ? '' : unresolved ? I18n.t('home.ip_router', { docs }) : I18n.t('home.ip', { address: link });
@@ -162,7 +165,7 @@ const HomeScreen = (() => {
       store(Date.now());
       open(host, unresolved);
     };
-    if (!byIp() || !host) return tip();
+    if (!byIp() || !host || onTailnet()) return tip();
     // After Go, the tip belongs to the .local page.
     if (stored(LOCAL_KEY) === 'go') return;
     if (!due(LOCAL_KEY)) return tip();
@@ -171,5 +174,5 @@ const HomeScreen = (() => {
     offerLocal(host, tip);
   }
 
-  return { open, maybeShow };
+  return { open, maybeShow, onTailnet };
 })();

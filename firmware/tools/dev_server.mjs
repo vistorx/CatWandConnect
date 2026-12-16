@@ -64,25 +64,33 @@ let mqtt = { enabled: false, host: '', port: 1883, user: '', passwordSet: false,
   baseTopic: 'catwandconnect/catwandconnect-3f9a' };
 let pin = '';
 // Remote access (GET/PUT /api/remote-access): a valid key connects through the
-// relay after 3 s; a key containing "expired" ends in key_expired instead.
-// REMOTE=<state> starts in that state (connected_direct, key_expired,
-// unsupported…); REMOTE_VIA=1 treats every request as coming over remote
-// access, so a firmware update asks for its second confirmation.
+// relay after 3 s. A key containing "expired" ends in key_expired instead,
+// "error" in error, "direct" in connected_direct, and "slow" stays connecting,
+// so the setup wizard (remote.html) can show every state.
+// REMOTE=<state> starts in that state (off, connecting, connected_direct,
+// connected_relay, key_expired, error, unsupported); REMOTE_VIA=1 treats every
+// request as coming over remote access, so a firmware update asks for its
+// second confirmation and the wizard offers the home-screen tip.
+// REMOTE_EXPIRY_DAYS=<n> makes the robot's key expire in n days (default 180,
+// negative = already past, `never` = no expiry), for the main screen's banner.
 const REMOTE_ADDRESS = '100.101.102.103';
+const EXPIRY_DAYS = process.env.REMOTE_EXPIRY_DAYS ?? '180';
+const remoteExpiry = EXPIRY_DAYS === 'never' ? null : Math.floor(Date.now() / 1000 + Number(EXPIRY_DAYS) * 86400);
 let remote = { enabled: false, state: 'off', key: '', since: 0 };
 if (process.env.REMOTE) {
   remote = { enabled: process.env.REMOTE !== 'off' && process.env.REMOTE !== 'unsupported', state: process.env.REMOTE,
     key: 'tskey-auth-simulated', since: 0 };
 }
 const viaRemote = () => process.env.REMOTE_VIA === '1';
+const REMOTE_OUTCOMES = [['expired', 'key_expired'], ['error', 'error'], ['direct', 'connected_direct'], ['slow', 'connecting']];
 function remoteView() {
   if (remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
-    remote.state = remote.key.includes('expired') ? 'key_expired' : 'connected_relay';
+    remote.state = (REMOTE_OUTCOMES.find(([word]) => remote.key.includes(word)) || [])[1] || 'connected_relay';
   }
   const connected = remote.state.startsWith('connected');
   return { enabled: remote.enabled, state: remote.state, provider: 'tailscale',
     address: connected ? REMOTE_ADDRESS : '', deviceName: info().hostname.replace(/\.local$/, ''),
-    keyExpiry: connected ? Math.floor(Date.now() / 1000) + 180 * 86400 : null, routes: true,
+    keyExpiry: connected ? remoteExpiry : null, routes: true,
     viaRemoteAccess: viaRemote() };
 }
 function putRemote(body) {
