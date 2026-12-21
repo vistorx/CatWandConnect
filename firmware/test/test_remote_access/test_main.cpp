@@ -13,11 +13,14 @@ namespace {
 // A provider client that records what it is asked and reports what the test sets.
 class FakeProvider : public Provider {
  public:
-  const char* id() const override { return "tailscale"; }
+  explicit FakeProvider(const char* name = "tailscale", bool hasRoutes = true, bool once = false)
+      : name_(name), routes_(hasRoutes), once_(once) {}
+  const char* id() const override { return name_; }
   bool available() const override { return isAvailable; }
-  bool routes() const override { return true; }
-  bool start(const std::string& key, const std::string& deviceName) override {
-    calls.push_back("start " + key + " as " + deviceName);
+  bool routes() const override { return routes_; }
+  bool startsOncePerBoot() const override { return once_; }
+  bool start(const std::string& key, const std::string& deviceName, const std::string& server) override {
+    calls.push_back("start " + key + " as " + deviceName + (server.empty() ? "" : " at " + server));
     running = startWorks;
     return startWorks;
   }
@@ -34,6 +37,11 @@ class FakeProvider : public Provider {
   bool running = false;
   ProviderStatus reported;
   std::vector<std::string> calls;
+
+ private:
+  const char* name_;
+  bool routes_;
+  bool once_;
 };
 
 const std::string kKey = "tskey-auth-kAbCdEf1CNTRL-0123456789abcdefghijklmnopqrstuv";
@@ -83,7 +91,7 @@ void test_connected_it_says_whether_the_path_is_direct_and_gives_its_address() {
   f.remote.begin("minou");
   f.remote.turnOn(kKey);
   f.remote.tick(true);
-  f.provider.reported = {Link::Connected, false, (100u << 24) | (101u << 16) | (2u << 8) | 3u, 1767225600};
+  f.provider.reported = {Link::Connected, false, (100u << 24) | (101u << 16) | (2u << 8) | 3u, 10, 1767225600};
   Status s = f.remote.status();
   TEST_ASSERT_EQUAL(State::ConnectedRelay, s.state);
   TEST_ASSERT_EQUAL_STRING("100.101.2.3", s.address.c_str());
@@ -162,8 +170,8 @@ void test_a_key_that_is_not_an_auth_key_is_refused_and_nothing_is_saved() {
   }
   TEST_ASSERT_TRUE(f.storage.blobs.empty());
   TEST_ASSERT_FALSE(f.remote.status().enabled);
-  TEST_ASSERT_TRUE(validKey(kKey));
-  TEST_ASSERT_TRUE(validKey("tskey-auth-k123-ABC"));
+  TEST_ASSERT_TRUE(validKey(kTailscale, kKey));
+  TEST_ASSERT_TRUE(validKey(kTailscale, "tskey-auth-k123-ABC"));
 }
 
 void test_a_chip_without_a_client_reports_unsupported_and_refuses_to_turn_on() {
@@ -258,6 +266,242 @@ void test_tailnet_addresses_are_100_64_0_0_slash_10() {
   TEST_ASSERT_FALSE(isTailnetAddress(0));
 }
 
+// --- NetBird, the second provider (#266) ---------------------------------------
+
+const std::string kSetupKey = "A616097E-FCF0-48FA-9354-CA4A61142761";
+
+struct TwoProviders {
+  FakeProvider tailscale{"tailscale", true};
+  FakeProvider netbird{"netbird", false, true};
+  cwc::test::FakeStorage storage;
+  cwc::test::FakeClock clock;
+  RemoteAccess remote{{&tailscale, &netbird}, storage, clock};
+};
+
+uint32_t ip(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return a << 24 | b << 16 | c << 8 | d; }
+
+void test_netbird_setup_keys_are_uuids() {
+  TEST_ASSERT_TRUE(validKey(kNetbird, kSetupKey));
+  TEST_ASSERT_TRUE(validKey(kNetbird, "a616097e-fcf0-48fa-9354-ca4a61142761"));
+  for (const char* key : {"", "A616097E", "A616097E-FCF0-48FA-9354-CA4A6114276", "A616097E-FCF0-48FA-9354-CA4A611427611",
+                          "A616097EFCF0-48FA-9354-CA4A61142761-", "G616097E-FCF0-48FA-9354-CA4A61142761",
+                          "A616097E FCF0-48FA-9354-CA4A61142761"}) {
+    TEST_ASSERT_FALSE_MESSAGE(validKey(kNetbird, key), key);
+  }
+  // Each provider's keys only.
+  TEST_ASSERT_FALSE(validKey(kNetbird, kKey));
+  TEST_ASSERT_FALSE(validKey(kTailscale, kSetupKey));
+  TEST_ASSERT_FALSE(validKey("headscale", kKey));
+}
+
+void test_management_urls_are_https_with_a_host_and_an_optional_port() {
+  for (const char* url : {"https://api.netbird.io", "https://netbird.example.com:33073", "https://nb.example.com/",
+                          "https://192.168.1.10:443", "https://my-server.lan"}) {
+    TEST_ASSERT_TRUE_MESSAGE(validServer(url), url);
+  }
+  for (const char* url : {"", "api.netbird.io", "http://api.netbird.io", "https://", "https://:443",
+                          "https://example.com:0", "https://example.com:65536", "https://example.com:44a",
+                          "https://example.com/api", "https://exa mple.com", "https://example.com\"",
+                          "https://user@example.com"}) {
+    TEST_ASSERT_FALSE_MESSAGE(validServer(url), url);
+  }
+  TEST_ASSERT_FALSE(validServer("https://" + std::string(120, 'a') + ".com"));
+}
+
+void test_tailscale_is_the_default_choice_and_both_providers_are_listed() {
+  TwoProviders f;
+  f.netbird.isAvailable = false;
+  f.remote.begin("minou");
+  Status s = f.remote.status();
+  TEST_ASSERT_EQUAL_STRING("tailscale", s.provider);
+  TEST_ASSERT_EQUAL(2, s.providers.size());
+  TEST_ASSERT_EQUAL_STRING("tailscale", s.providers[0].id);
+  TEST_ASSERT_TRUE(s.providers[0].available);
+  TEST_ASSERT_TRUE(s.providers[0].routes);
+  TEST_ASSERT_EQUAL_STRING("netbird", s.providers[1].id);
+  TEST_ASSERT_FALSE(s.providers[1].available);
+  TEST_ASSERT_FALSE(s.providers[1].routes);
+}
+
+void test_turned_on_with_netbird_it_joins_netbird_cloud_by_default() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kNetbird, kSetupKey));
+  f.remote.tick(true);
+  TEST_ASSERT_TRUE(f.tailscale.calls.empty());
+  TEST_ASSERT_EQUAL(1, f.netbird.calls.size());
+  TEST_ASSERT_EQUAL_STRING(("start " + kSetupKey + " as minou at https://api.netbird.io").c_str(),
+                           f.netbird.calls[0].c_str());
+  f.netbird.reported = {Link::Connected, false, ip(100, 92, 4, 7), 16, 0};
+  Status s = f.remote.status();
+  TEST_ASSERT_EQUAL(State::ConnectedRelay, s.state);
+  TEST_ASSERT_EQUAL_STRING("netbird", s.provider);
+  TEST_ASSERT_FALSE(s.routes);
+  TEST_ASSERT_EQUAL_STRING("https://api.netbird.io", s.server.c_str());
+  TEST_ASSERT_EQUAL_STRING("100.92.4.7", s.address.c_str());
+  TEST_ASSERT_EQUAL(16, s.prefixLength);
+}
+
+void test_a_self_hosted_netbird_server_is_used_and_kept_across_a_restart() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kNetbird, kSetupKey, "https://netbird.example.com:33073"));
+
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  TEST_ASSERT_TRUE(restarted.status().enabled);
+  TEST_ASSERT_EQUAL_STRING("netbird", restarted.status().provider);
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(1, netbird.calls.size());
+  TEST_ASSERT_EQUAL_STRING(("start " + kSetupKey + " as minou at https://netbird.example.com:33073").c_str(),
+                           netbird.calls[0].c_str());
+  TEST_ASSERT_TRUE(tailscale.calls.empty());
+}
+
+void test_a_wrong_key_server_or_provider_is_refused_and_nothing_is_saved() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::InvalidKey, f.remote.turnOn(kNetbird, kKey));
+  TEST_ASSERT_EQUAL(Result::InvalidKey, f.remote.turnOn(kTailscale, kSetupKey));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, f.remote.turnOn(kNetbird, kSetupKey, "http://netbird.example.com"));
+  TEST_ASSERT_EQUAL(Result::UnknownProvider, f.remote.turnOn("headscale", kKey));
+  TEST_ASSERT_TRUE(f.storage.blobs.empty());
+  TEST_ASSERT_FALSE(f.remote.status().enabled);
+  TEST_ASSERT_EQUAL_STRING("invalid_url", errorCode(Result::InvalidServer));
+  TEST_ASSERT_EQUAL_STRING("invalid_provider", errorCode(Result::UnknownProvider));
+}
+
+void test_a_provider_without_a_client_on_this_chip_is_refused() {
+  TwoProviders f;
+  f.netbird.isAvailable = false;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::Unsupported, f.remote.turnOn(kNetbird, kSetupKey));
+  TEST_ASSERT_FALSE(f.remote.status().enabled);
+}
+
+void test_switching_provider_leaves_the_first_one_then_joins_the_other() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kKey);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kNetbird, kSetupKey));
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kKey));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(3, f.tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING("stop", f.tailscale.calls[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("forget", f.tailscale.calls[2].c_str());
+  TEST_ASSERT_EQUAL(1, f.netbird.calls.size());
+  TEST_ASSERT_EQUAL_STRING("netbird", f.remote.status().provider);
+}
+
+void test_turned_off_netbird_is_left_and_forgotten_but_stays_the_choice() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kNetbird, kSetupKey, "https://netbird.example.com");
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOff());
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(3, f.netbird.calls.size());
+  TEST_ASSERT_EQUAL_STRING("stop", f.netbird.calls[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("forget", f.netbird.calls[2].c_str());
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kSetupKey));
+  TEST_ASSERT_EQUAL(State::Off, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("netbird", f.remote.status().provider);
+  TEST_ASSERT_EQUAL_STRING("https://netbird.example.com", f.remote.status().server.c_str());
+}
+
+// netbird_lite starts once per boot: after it ran, a new start needs a restart.
+void test_after_netbird_ran_another_start_asks_for_a_restart() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kNetbird, kSetupKey);
+  f.remote.tick(true);
+  f.remote.turnOff();
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(State::Off, f.remote.status().state);
+
+  const std::string newKey = "B616097E-FCF0-48FA-9354-CA4A61142762";
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kNetbird, newKey));
+  f.remote.tick(true);
+  f.clock.advance(RemoteAccess::kRetryMs);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(3, f.netbird.calls.size());
+  TEST_ASSERT_EQUAL(State::RestartRequired, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("restart_required", stateName(State::RestartRequired));
+
+  // Switching to Tailscale too: NetBird's interface stays until the restart.
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kKey));
+  f.remote.tick(true);
+  TEST_ASSERT_TRUE(f.tailscale.calls.empty());
+  TEST_ASSERT_EQUAL(State::RestartRequired, f.remote.status().state);
+
+  // After the restart it starts.
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(1, tailscale.calls.size());
+  TEST_ASSERT_EQUAL(State::Connecting, restarted.status().state);
+}
+
+void test_tailscale_can_start_again_in_the_same_boot() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kKey);
+  f.remote.tick(true);
+  f.remote.turnOff();
+  f.remote.tick(true);
+  f.remote.turnOn(kKey);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(4, f.tailscale.calls.size());
+  TEST_ASSERT_EQUAL(State::Connecting, f.remote.status().state);
+}
+
+// Records saved before NetBird (version 1: Tailscale only) keep Tailscale on.
+void test_a_record_from_before_netbird_keeps_tailscale_on() {
+  TwoProviders f;
+  struct {
+    uint8_t version = 1;
+    uint8_t enabled = 1;
+    uint8_t keyLength = 0;
+    char key[120] = {};
+  } v1;
+  v1.keyLength = static_cast<uint8_t>(kKey.size());
+  kKey.copy(v1.key, kKey.size());
+  f.storage.blobs["remote"].assign(reinterpret_cast<uint8_t*>(&v1), reinterpret_cast<uint8_t*>(&v1) + sizeof(v1));
+
+  f.remote.begin("minou");
+  TEST_ASSERT_TRUE(f.remote.status().enabled);
+  TEST_ASSERT_EQUAL_STRING("tailscale", f.remote.status().provider);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(1, f.tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING(("start " + kKey + " as minou").c_str(), f.tailscale.calls[0].c_str());
+  // Rewritten in the current format.
+  TEST_ASSERT_NOT_EQUAL(sizeof(v1), f.storage.blobs["remote"].size());
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  TEST_ASSERT_TRUE(restarted.status().enabled);
+}
+
+void test_requests_from_the_netbird_network_come_over_remote_access() {
+  Status s;
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(100, 92, 4, 8)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(10, 20, 0, 9)));
+  // A self-hosted NetBird network on another range.
+  s.address = "10.20.0.5";
+  s.prefixLength = 16;
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(10, 20, 0, 9)));
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(10, 20, 255, 1)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(10, 21, 0, 9)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_remote_access_is_off_by_default_and_never_connects);
@@ -274,5 +518,18 @@ int main() {
   RUN_TEST(test_a_new_key_while_on_joins_again_with_it);
   RUN_TEST(test_an_unreadable_record_leaves_remote_access_off);
   RUN_TEST(test_tailnet_addresses_are_100_64_0_0_slash_10);
+  RUN_TEST(test_netbird_setup_keys_are_uuids);
+  RUN_TEST(test_management_urls_are_https_with_a_host_and_an_optional_port);
+  RUN_TEST(test_tailscale_is_the_default_choice_and_both_providers_are_listed);
+  RUN_TEST(test_turned_on_with_netbird_it_joins_netbird_cloud_by_default);
+  RUN_TEST(test_a_self_hosted_netbird_server_is_used_and_kept_across_a_restart);
+  RUN_TEST(test_a_wrong_key_server_or_provider_is_refused_and_nothing_is_saved);
+  RUN_TEST(test_a_provider_without_a_client_on_this_chip_is_refused);
+  RUN_TEST(test_switching_provider_leaves_the_first_one_then_joins_the_other);
+  RUN_TEST(test_turned_off_netbird_is_left_and_forgotten_but_stays_the_choice);
+  RUN_TEST(test_after_netbird_ran_another_start_asks_for_a_restart);
+  RUN_TEST(test_tailscale_can_start_again_in_the_same_boot);
+  RUN_TEST(test_a_record_from_before_netbird_keeps_tailscale_on);
+  RUN_TEST(test_requests_from_the_netbird_network_come_over_remote_access);
   return UNITY_END();
 }

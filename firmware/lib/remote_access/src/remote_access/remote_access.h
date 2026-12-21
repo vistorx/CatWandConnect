@@ -14,6 +14,8 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace remote_access {
 
@@ -30,23 +32,29 @@ struct ProviderStatus {
   Link link = Link::Stopped;
   bool direct = false;     // when connected: a direct path to a device, not only the provider's relay
   uint32_t address = 0;    // the robot's IPv4 address on the private network, 0 = none yet
+  uint8_t prefixLength = 0;  // the private network around `address` (16 for a /16), 0 = not known
   int64_t keyExpiry = 0;   // Unix time the robot's key expires at, 0 = never or not known
 };
 
-// One Remote access provider's client (Tailscale first).
+// One Remote access provider's client: Tailscale or NetBird.
 class Provider {
  public:
   virtual ~Provider() = default;
 
-  virtual const char* id() const = 0;  // "tailscale"
+  virtual const char* id() const = 0;  // "tailscale", "netbird"
   // False when this firmware has no client for the chip it runs on.
   virtual bool available() const = 0;
   // Whether it can offer routes to other devices of the home network (#271).
   virtual bool routes() const = 0;
+  // True when its client can start only once per boot: once it ran, any
+  // later start (of any provider) needs a restart of the robot.
+  virtual bool startsOncePerBoot() const { return false; }
 
-  // Joins the private network with `key`, as `deviceName`. False when the
-  // client could not even start (out of memory).
-  virtual bool start(const std::string& key, const std::string& deviceName) = 0;
+  // Joins the private network with `key`, as `deviceName`. `server` is the
+  // provider's coordination server for those who host their own (NetBird's
+  // management URL), empty otherwise. False when the client could not even
+  // start (out of memory).
+  virtual bool start(const std::string& key, const std::string& deviceName, const std::string& server) = 0;
   // Disconnects. May take a few seconds.
   virtual void stop() = 0;
   // Erases what the client kept to rejoin as the same device.
@@ -63,53 +71,91 @@ enum class State : uint8_t {
   ConnectedRelay,
   KeyExpired,
   Error,
-  Unsupported,  // no client for this chip in this firmware
+  Unsupported,      // no client for this chip in this firmware
+  RestartRequired,  // the change needs a restart of the robot to take effect
 };
 
 // "off", "connecting", "connected_direct", "connected_relay", "key_expired",
-// "error", "unsupported": the API's and the Diagnostic report's words.
+// "error", "unsupported", "restart_required": the API's and the Diagnostic
+// report's words.
 const char* stateName(State state);
+
+// A provider this firmware has, as the owner may choose it.
+struct ProviderChoice {
+  const char* id = "";
+  bool available = false;
+  bool routes = false;
+};
 
 // What the owner sees. Never carries the key.
 struct Status {
   State state = State::Off;
   bool enabled = false;
-  const char* provider = "";
+  const char* provider = "";  // the chosen provider, also when off
   bool routes = false;
+  std::string server;      // the chosen provider's server (NetBird's management URL), empty for Tailscale
   std::string address;     // "100.101.102.103", empty until known
+  uint8_t prefixLength = 0;  // the private network around `address`, 0 = not known
   std::string deviceName;  // the robot's name on the private network
   int64_t keyExpiry = 0;   // Unix time, 0 = never or not known
+  std::vector<ProviderChoice> providers;
 };
 
-enum class Result : uint8_t { Ok, InvalidKey, Unsupported, StorageFailed };
+enum class Result : uint8_t { Ok, InvalidKey, Unsupported, StorageFailed, InvalidServer, UnknownProvider };
 
 // The API's error code for a refused change: "invalid_key", "unsupported",
-// "storage"; nullptr for Ok.
+// "storage", "invalid_url", "invalid_provider"; nullptr for Ok.
 const char* errorCode(Result result);
 
-// Whether `key` looks like a Tailscale auth key: "tskey-" then letters,
-// digits and dashes, at most kMaxKeyLength characters in all.
+constexpr const char* kTailscale = "tailscale";
+constexpr const char* kNetbird = "netbird";
+// NetBird's own management server, for owners with a NetBird cloud account.
+constexpr const char* kNetbirdCloud = "https://api.netbird.io";
+
 constexpr size_t kMaxKeyLength = 120;
-bool validKey(const std::string& key);
+// Whether `key` looks like a key of `provider`. Tailscale: an auth key,
+// "tskey-" then letters, digits and dashes, at most kMaxKeyLength characters
+// in all. NetBird: a setup key, a UUID (8-4-4-4-12 hexadecimal digits).
+bool validKey(const std::string& provider, const std::string& key);
+
+// Whether `url` can be a NetBird management URL: "https://", a host name or
+// IPv4 address, an optional port, an optional final "/"; kMaxServerLength
+// characters at most.
+constexpr size_t kMaxServerLength = 127;
+bool validServer(const std::string& url);
 
 // Whether an IPv4 address (host byte order) is on a tailnet: 100.64.0.0/10,
-// where Tailscale gives each device its address.
+// where Tailscale gives each device its address, and NetBird too by default.
 bool isTailnetAddress(uint32_t address);
+
+// Whether a request from `from` (IPv4, host byte order) comes over remote
+// access: from 100.64.0.0/10, or from the private network the robot is on
+// (a NetBird network may use another range).
+bool viaRemoteAccess(const Status& status, uint32_t from);
 
 // "a.b.c.d" for an IPv4 address in host byte order, empty for 0.
 std::string addressText(uint32_t address);
 
 class RemoteAccess {
  public:
+  // `providers`: every provider this firmware has; the first is the default
+  // choice.
+  RemoteAccess(std::vector<Provider*> providers, cwc::Storage& storage, const cwc::Clock& clock)
+      : providers_(std::move(providers)), storage_(storage), clock_(clock) {}
   RemoteAccess(Provider& provider, cwc::Storage& storage, const cwc::Clock& clock)
-      : provider_(provider), storage_(storage), clock_(clock) {}
+      : RemoteAccess(std::vector<Provider*>{&provider}, storage, clock) {}
 
   // Reads the saved setting; `deviceName` is the robot's name on the private
   // network (its hostname).
   void begin(const std::string& deviceName);
 
-  // The owner turns it on with `key` (Settings → Network → Remote access).
-  // Saved at once; joining happens in the next tick() with Wi-Fi.
+  // The owner turns it on with `provider` and a key from his account there
+  // (Settings → Network → Remote access). `server`: NetBird's management URL,
+  // empty for NetBird's cloud; ignored for Tailscale. Saved at once; joining
+  // happens in the next tick() with Wi-Fi. Another provider, server or key
+  // replaces the device the robot joined as.
+  Result turnOn(const std::string& provider, const std::string& key, const std::string& server = "");
+  // The same with the chosen provider and its server.
   Result turnOn(const std::string& key);
   // Disconnects and forgets the key, in the next tick().
   Result turnOff();
@@ -125,17 +171,23 @@ class RemoteAccess {
 
  private:
   bool save();
+  Provider* find(const std::string& id) const;
+  Provider& chosen() const { return *providers_[chosen_]; }
 
-  Provider& provider_;
+  std::vector<Provider*> providers_;
   cwc::Storage& storage_;
   const cwc::Clock& clock_;
   std::string deviceName_;
 
+  size_t chosen_ = 0;        // index in providers_
   bool enabled_ = false;
   std::string key_;
+  std::string server_;
 
-  bool started_ = false;     // the provider was started and not stopped since
-  bool leave_ = false;       // stop and forget before anything else
+  bool started_ = false;     // the chosen provider was started and not stopped since
+  Provider* leaving_ = nullptr;  // stop and forget this one before anything else
+  bool startedOnce_ = false;  // a provider that starts once per boot was started
+  bool restartRequired_ = false;
   bool startFailed_ = false;
   uint32_t failedAt_ = 0;
   bool wifiWas_ = false;     // Wi-Fi at the previous tick

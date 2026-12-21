@@ -1,0 +1,69 @@
+#pragma once
+
+// netbird_lite and microlink (the Tailscale client) both carry a copy of
+// wireguard-lwip and its crypto (netbird_lite's is patched) with the same
+// function names. Force-included in every netbird_lite source (library.json),
+// this gives netbird_lite's copies names of their own, so both clients link
+// into one firmware. When either library is updated, the link errors list
+// any new name to add here.
+
+#define X25519_BASE_POINT cwc_nbl_X25519_BASE_POINT
+#define blake2s cwc_nbl_blake2s
+#define blake2s_final cwc_nbl_blake2s_final
+#define blake2s_init cwc_nbl_blake2s_init
+#define blake2s_update cwc_nbl_blake2s_update
+#define chacha20 cwc_nbl_chacha20
+#define chacha20_init cwc_nbl_chacha20_init
+#define chacha20poly1305_decrypt cwc_nbl_chacha20poly1305_decrypt
+#define chacha20poly1305_encrypt cwc_nbl_chacha20poly1305_encrypt
+#define crypto_equal cwc_nbl_crypto_equal
+#define crypto_zero cwc_nbl_crypto_zero
+#define get_peer_keypair_for_idx cwc_nbl_get_peer_keypair_for_idx
+#define hchacha20 cwc_nbl_hchacha20
+#define keypair_destroy cwc_nbl_keypair_destroy
+#define keypair_update cwc_nbl_keypair_update
+#define peer_alloc cwc_nbl_peer_alloc
+#define peer_lookup_by_handshake cwc_nbl_peer_lookup_by_handshake
+#define peer_lookup_by_peer_index cwc_nbl_peer_lookup_by_peer_index
+#define peer_lookup_by_pubkey cwc_nbl_peer_lookup_by_pubkey
+#define peer_lookup_by_receiver cwc_nbl_peer_lookup_by_receiver
+#define poly1305_finish cwc_nbl_poly1305_finish
+#define poly1305_init cwc_nbl_poly1305_init
+#define poly1305_update cwc_nbl_poly1305_update
+#define randombytes cwc_nbl_randombytes
+#define wireguard_base64_decode cwc_nbl_wireguard_base64_decode
+#define wireguard_base64_encode cwc_nbl_wireguard_base64_encode
+#define wireguard_check_mac1 cwc_nbl_wireguard_check_mac1
+#define wireguard_check_mac2 cwc_nbl_wireguard_check_mac2
+#define wireguard_check_replay cwc_nbl_wireguard_check_replay
+#define wireguard_create_cookie_reply cwc_nbl_wireguard_create_cookie_reply
+#define wireguard_create_handshake_initiation cwc_nbl_wireguard_create_handshake_initiation
+#define wireguard_create_handshake_response cwc_nbl_wireguard_create_handshake_response
+#define wireguard_decrypt_packet cwc_nbl_wireguard_decrypt_packet
+#define wireguard_device_init cwc_nbl_wireguard_device_init
+#define wireguard_encrypt_packet cwc_nbl_wireguard_encrypt_packet
+#define wireguard_expired cwc_nbl_wireguard_expired
+#define wireguard_get_message_type cwc_nbl_wireguard_get_message_type
+#define wireguard_init cwc_nbl_wireguard_init
+#define wireguard_is_under_load cwc_nbl_wireguard_is_under_load
+#define wireguard_peer_index cwc_nbl_wireguard_peer_index
+#define wireguard_peer_init cwc_nbl_wireguard_peer_init
+#define wireguard_process_cookie_message cwc_nbl_wireguard_process_cookie_message
+#define wireguard_process_handshake_response cwc_nbl_wireguard_process_handshake_response
+#define wireguard_process_initiation_message cwc_nbl_wireguard_process_initiation_message
+#define wireguard_random_bytes cwc_nbl_wireguard_random_bytes
+#define wireguard_start_session cwc_nbl_wireguard_start_session
+#define wireguard_sys_now cwc_nbl_wireguard_sys_now
+#define wireguard_tai64n_now cwc_nbl_wireguard_tai64n_now
+#define wireguardif_add_peer cwc_nbl_wireguardif_add_peer
+#define wireguardif_connect cwc_nbl_wireguardif_connect
+#define wireguardif_disconnect cwc_nbl_wireguardif_disconnect
+#define wireguardif_init cwc_nbl_wireguardif_init
+#define wireguardif_network_rx cwc_nbl_wireguardif_network_rx
+#define wireguardif_peer_init cwc_nbl_wireguardif_peer_init
+#define wireguardif_peer_is_up cwc_nbl_wireguardif_peer_is_up
+#define wireguardif_remove_peer cwc_nbl_wireguardif_remove_peer
+#define wireguardif_update_endpoint cwc_nbl_wireguardif_update_endpoint
+#define x25519 cwc_nbl_x25519
+#define xchacha20poly1305_decrypt cwc_nbl_xchacha20poly1305_decrypt
+#define xchacha20poly1305_encrypt cwc_nbl_xchacha20poly1305_encrypt

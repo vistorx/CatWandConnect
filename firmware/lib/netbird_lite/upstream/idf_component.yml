@@ -1,0 +1,23 @@
+version: "0.3.0"
+description: "Lightweight NetBird client for ESP32: management, signal, relay, WireGuard, inbound firewall"
+url: "https://github.com/insight-it-gmbh/netbird-esp32"
+repository: "https://github.com/insight-it-gmbh/netbird-esp32.git"
+repository_info:
+  path: "components/netbird_lite"
+documentation: "https://github.com/insight-it-gmbh/netbird-esp32#readme"
+issues: "https://github.com/insight-it-gmbh/netbird-esp32/issues"
+license: Apache-2.0
+maintainers:
+  - "Insight-IT GmbH <admin@insight-it.de>"
+tags:
+  - netbird
+  - wireguard
+  - vpn
+  - overlay
+  - zero-trust
+  - remote-access
+  - iot
+dependencies:
+  idf: ">=5.4"
+  # The optional nghttp2 HTTP/2 backend (CONFIG_NBL_H2_NGHTTP2) is not listed here on purpose:
+  # projects that select it add "espressif/nghttp" themselves (see Kconfig help).

@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/914092e7-1f09-4832-85f9-01eeb9a11499
 - **Yours to adapt.** Your pins and servos, your robot's name, English or French, an optional PIN, and updates over Wi-Fi.
 - **Home Assistant if you want it**, through its Native integration or MQTT, and an open API for everything else.
 - **See your cat while you play, if you want.** Add your own IP camera and its image shows behind the joystick, at home or away through Remote access: nothing recorded, and its password stays on the robot.
-- **Reach it from anywhere, if you want.** Optional remote access through your own free Tailscale account, off until you turn it on.
+- **Reach it from anywhere, if you want.** Optional remote access through your own free Tailscale or NetBird account, off until you turn it on.
 
 **[All features →](docs/features.md)**
 

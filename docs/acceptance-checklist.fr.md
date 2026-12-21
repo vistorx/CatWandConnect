@@ -321,7 +321,7 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gr
 - [ ] Sur la S3 : la page Infos affiche une mémoire libre bien au-dessus de 1 Mo (PSRAM comptée) ; le log de démarrage n'a pas d'erreur PSRAM.
 - [ ] Un robot fraîchement flashé : Réglages → Réseau → Accès à distance affiche l'état « Désactivé » ; le log série ne montre aucune tentative de connexion à Tailscale.
 - [ ] Sans le code PIN (s'il y en a un), enregistrer le bloc Accès à distance le demande.
-- [ ] Colle une clé d'authentification à usage unique, coche Activé, Enregistrer : l'état passe de « Connexion… » à « Connecté » en moins d'une minute ; Adresse à distance affiche une adresse `100.x` ; Nom sur Tailscale est le nom d'hôte du robot ; le robot apparaît sous ce nom dans la console d'administration Tailscale.
+- [ ] Colle une clé d'authentification à usage unique, coche Activé, Enregistrer : l'état passe de « Connexion… » à « Connecté » en moins d'une minute ; Adresse à distance affiche une adresse `100.x` ; Nom sur ton réseau privé est le nom d'hôte du robot ; le robot apparaît sous ce nom dans la console d'administration Tailscale.
 - [ ] Depuis le téléphone en données mobiles (Wi-Fi coupé), avec l'application Tailscale connectée, `http://<adresse à distance>/` ouvre l'interface du robot ; le joystick déplace la baguette et Ranger marche.
 - [ ] L'état indique « Connecté (direct) » ou « Connecté (via un relais) », en accord avec `tailscale ping <adresse>` depuis un ordinateur du tailnet (direct, ou via DERP).
 - [ ] Le robot garde la connexion pendant une heure page fermée, et revient tout seul après une coupure de courant et après un redémarrage de la box (Wi-Fi perdu puis retrouvé).
@@ -332,11 +332,31 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gr
 - [ ] Décoche Activé, Enregistrer : « L'accès à distance est désactivé. Le robot a oublié la clé. » ; le robot passe hors ligne dans la console en moins d'une minute ; après un redémarrage, l'état reste « Désactivé » et le champ de clé est vide.
 - [ ] Avec un tailnet de plus de 8 appareils, le robot se connecte et reste connecté pendant une heure.
 - [ ] Sur un ESP32 classique sans PSRAM : Réglages → Réseau → Accès à distance n'a pas de bouton Configurer l'accès à distance ; ouvrir `remote.html` à la main affiche seulement qu'il faut une carte avec PSRAM, avec Quelle carte ? et Retour aux réglages.
-- [ ] Réglages → Réseau → Accès à distance → Configurer l'accès à distance ouvre la configuration à « Étape 1 sur 6 » ; Suivant et Retour passent d'une étape à l'autre, Annuler revient à Réglages → Réseau ; les liens Tailscale (inscription, page des clés, page Machines, App Store, Google Play) s'ouvrent dans un nouvel onglet.
-- [ ] Étape 3 de la configuration : une clé qui ne commence pas par `tskey-` est refusée sous le champ ; avec un code PIN défini, Connecter le demande ; une vraie clé mène à l'étape 4, qui affiche « Connexion… » puis « Connecté » en moins d'une minute et active Suivant.
-- [ ] L'étape 6 affiche `http://<adresse à distance>/` et un QR code ; l'appareil photo du téléphone le lit comme cette adresse et, avec Tailscale activé, ouvre la page du robot. Ouverte depuis cette adresse, l'étape dit que l'accès à distance marche et propose Ajouter à ton écran d'accueil.
+- [ ] Réglages → Réseau → Accès à distance → Configurer l'accès à distance ouvre la configuration à « Étape 1 sur 7 » (Choisis un service d'accès à distance, Tailscale choisi) ; Suivant et Retour passent d'une étape à l'autre, Annuler revient à Réglages → Réseau ; les liens Tailscale (inscription, page des clés, page Machines, App Store, Google Play) s'ouvrent dans un nouvel onglet.
+- [ ] Étape 4 de la configuration : une clé qui ne commence pas par `tskey-` est refusée sous le champ ; avec un code PIN défini, Connecter le demande ; une vraie clé mène à l'étape 5, qui affiche « Connexion… » puis « Connecté » en moins d'une minute et active Suivant.
+- [ ] L'étape 7 affiche `http://<adresse à distance>/` et un QR code ; l'appareil photo du téléphone le lit comme cette adresse et, avec Tailscale activé, ouvre la page du robot. Ouverte depuis cette adresse, l'étape dit que l'accès à distance marche et propose Ajouter à ton écran d'accueil.
 - [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
+
+## Accès à distance (NetBird)
+
+Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird cloud gratuit (app.netbird.io) et l'application NetBird sur un téléphone ; si possible, aussi un serveur NetBird auto-hébergé. Garde le moniteur série ouvert.
+
+- [ ] Un robot fraîchement flashé : le log série ne montre aucune tentative de connexion à NetBird ni à un serveur NTP.
+- [ ] Réglages → Réseau → Accès à distance → Configurer l'accès à distance, étape 1 : choisis NetBird. Les étapes 2 à 7 parlent de NetBird ; ses liens (inscription, page des clés de configuration, App Store, Google Play) s'ouvrent dans un nouvel onglet.
+- [ ] Étape 4 de la configuration : une clé Tailscale est refusée (« Ce n'est pas une clé de configuration NetBird… ») ; `netbird.example.com` dans le champ de l'URL de gestion est refusé (« Ce n'est pas une URL de gestion… ») ; une clé de configuration à usage unique avec le champ vide mène à l'étape 5, qui affiche « Connexion… » puis « Connecté (via un relais) » en moins d'une minute. Le robot apparaît dans les Peers du tableau de bord NetBird sous son nom d'hôte.
+- [ ] Les réglages affichent Service NetBird, l'état « Connecté (via un relais) », une adresse à distance `100.x`, le nom d'hôte comme Nom sur ton réseau privé, et pas de ligne La clé expire le.
+- [ ] Depuis le téléphone en données mobiles (Wi-Fi coupé), avec l'application NetBird connectée au même compte, `http://<adresse à distance>/` ouvre l'interface du robot ; le joystick déplace la baguette et Ranger marche.
+- [ ] L'étape 7 affiche `http://<adresse à distance>/` et un QR code ; scanné avec NetBird activé, il ouvre la page du robot.
+- [ ] Le robot garde la connexion pendant une heure page fermée, et revient tout seul après une coupure de courant et après un redémarrage de la box.
+- [ ] Le rapport de diagnostic affiche « Remote access: connected through the relay (netbird) » ; le rapport masqué affiche `<netbird-ip>` et aucune adresse `100.x` ; ni les rapports ni le log série ne contiennent la clé de configuration.
+- [ ] Réglages → Robot → Mise à jour du firmware depuis la page ouverte à l'adresse NetBird demande une deuxième confirmation ; depuis l'adresse `.local`, pas de deuxième question.
+- [ ] Décoche Activé, Enregistrer : le robot passe hors ligne dans le tableau de bord NetBird en moins d'une minute. Puis refais la configuration avec une nouvelle clé de configuration : l'état affiche « Redémarrage du robot… », le robot redémarre tout seul et se connecte comme un nouveau peer en moins d'une minute.
+- [ ] NetBird activé, passe le service à Tailscale dans la configuration (colle une clé Tailscale) : le robot redémarre, rejoint le tailnet et quitte le réseau NetBird.
+- [ ] Supprime le peer du robot dans le tableau de bord NetBird : l'état devient « Clé expirée : colle une nouvelle clé » ; une nouvelle clé de configuration le reconnecte (après le redémarrage).
+- [ ] Serveur auto-hébergé : la configuration avec son URL de gestion (par exemple `https://netbird.example.com`) le rejoint ; le rapport de diagnostic masqué indique « (netbird, self-hosted) » et ne contient pas le nom du serveur.
+- [ ] Avec des règles d'accès qui n'autorisent que le téléphone à joindre le robot : le téléphone ouvre la page, un autre peer non.
+- [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance.
 
 ## Caméra
 

@@ -94,6 +94,8 @@ void registerDiagnostics(AsyncWebServer& server, DeviceApi& api, MqttBridge& mqt
     remote_access::Status access = remote.status();
     d.remoteState = remote_access::stateName(access.state);
     d.remoteProvider = access.provider;
+    // A self-hosted NetBird server's address is the owner's: only say it is one.
+    if (!access.server.empty() && access.server != remote_access::kNetbirdCloud) d.remoteProvider += ", self-hosted";
     d.remoteAddress = access.address;
     d.remoteDeviceName = access.deviceName;
     d.remoteKeyExpiry = access.keyExpiry;
