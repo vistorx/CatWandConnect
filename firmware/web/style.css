@@ -31,6 +31,20 @@
   }
 }
 
+/* Interface colour (theme.js, Settings → Robot). Orange is the default above. */
+:root[data-accent="blue"] { --accent: #1c64d1; }
+:root[data-accent="green"] { --accent: #2b7a3d; }
+:root[data-accent="purple"] { --accent: #7048e8; }
+:root[data-accent="pink"] { --accent: #c2255c; }
+:root[data-accent="teal"] { --accent: #0b7285; }
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="blue"] { --accent: #2f6fdb; }
+  :root[data-accent="green"] { --accent: #2f8a46; }
+  :root[data-accent="purple"] { --accent: #7c55ee; }
+  :root[data-accent="pink"] { --accent: #d6336c; }
+  :root[data-accent="teal"] { --accent: #0c8599; }
+}
+
 * { box-sizing: border-box; }
 
 body {

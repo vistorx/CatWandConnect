@@ -8,6 +8,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ### Highlights
 
+- **Pick your colour.** Settings → Robot → Interface colour turns the robot's page blue, green, purple, pink or teal; orange stays the default. Each phone keeps its own choice.
 - **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
 
 ## 0.3.0-beta.2 - 2026-12-16

@@ -178,6 +178,7 @@ Use the Play session block under the speed slider on the main screen.
 - [ ] On the setup hotspot, "A problem?" downloads the redacted report; Help shows "Save for later" and saves a description.
 - [ ] After a restart and once on Wi-Fi, the main screen shows "A problem report saved on the hotspot is waiting"; Help → "Review and send" prepares the same issue, "Discard" removes it and the banner goes away.
 - [ ] A phone set to French shows the interface in French. Choosing English in Settings switches it at once and the choice is remembered after a reload. "Automatic" goes back to the phone's language.
+- [ ] Settings → Robot → Interface colour: Orange (default) is selected on a fresh phone. Picking Blue turns buttons, links, sliders and checkboxes blue at once, on every page, in light and dark mode, and stays after a reload; another phone keeps orange. Orange again goes back to the default.
 - [ ] iPhone (Safari) → Share → Add to Home Screen: the icon appears, and opening it shows the interface full screen without the Safari bars.
 - [ ] Android (Chrome) → menu → Add to Home screen: the icon appears and opens the interface.
 - [ ] First visit on an iPhone in Safari, on the home Wi-Fi: once the main screen loads, a tip "Put the robot on your home screen" shows the Share → Add to Home Screen → Add steps; "Show the steps for Android" switches them. Opened by IP address, it also suggests the `.local` address.

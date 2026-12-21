@@ -200,6 +200,12 @@ function deviceSection(info) {
     location.reload();
   });
 
+  // The colour is a per-browser choice too: it changes at once.
+  const accent = $('accent');
+  for (const color of Theme.COLORS) accent.append(new Option(I18n.t(`settings.accent.${color}`), color));
+  accent.value = Theme.preference();
+  accent.addEventListener('change', () => Theme.setPreference(accent.value));
+
   $('device').addEventListener('submit', async event => {
     event.preventDefault();
     const { ok, data: result } = await Api.call('PUT', '/api/device', { name: $('name').value.trim() });
