@@ -8,6 +8,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#111113">
+<script src="theme.js"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -54,13 +55,21 @@
   <div id="stage" class="stage">
     <img id="camera" class="camera" alt="" hidden>
     <p id="camera-error" class="camera-error" role="status" hidden>
-      <span data-i18n="camera.error"></span>
+      <span id="camera-error-text" data-i18n="camera.error"></span>
       <a href="https://vistorx.github.io/CatWandConnect/camera/#troubleshooting" target="_blank" rel="noopener" data-i18n="camera.error.help"></a>
     </p>
     <div id="joystick" class="joystick" role="application" data-i18n-aria="joystick.label">
       <div class="knob"></div>
     </div>
     <button id="camera-toggle" type="button" class="camera-toggle" hidden></button>
+    <button id="camera-rotate" type="button" class="camera-rotate" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="7" y="2" width="10" height="16" rx="2" transform="rotate(-45 12 10)"/>
+        <path d="M3 13a9 9 0 0 0 6 8"/><path d="M9 21l-3 .5.5-3"/>
+        <path d="M21 11a9 9 0 0 0-6-8"/><path d="M15 3l3-.5-.5 3"/>
+      </svg>
+    </button>
+    <p id="camera-rotate-hint" class="camera-rotate-hint" role="status" data-i18n="camera.rotate.hint" hidden></p>
   </div>
   <p class="hint" data-i18n="joystick.hint"></p>
 

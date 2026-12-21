@@ -6,6 +6,13 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+### Highlights
+
+- **Pick your colour.** Settings → Robot → Interface colour turns the robot's page blue, green, purple, pink or teal; orange stays the default. Each phone keeps its own choice.
+- **The camera on a computer.** In a wide window, the camera image now takes most of the screen with the joystick in its corner, and the controls sit in a column beside it.
+- **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
+- **Your camera away from home, and cameras with a password.** On an ESP32-S3 with PSRAM, the robot now fetches the camera's image and passes it on to your phone: it shows through Remote access too, and a camera that asks for a user name and password works, with the login kept on the robot (never shown on the page or in reports). Two phones at a time; other boards keep loading the image straight from the camera. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#through-the-robot-or-straight-from-the-camera).
+
 ## 0.3.0-beta.2 - 2026-12-16
 
 **Watch your cat while you play, and set up Remote access in a few taps.** Add your IP camera and its image shows behind the joystick. Remote access gets a step-by-step setup with a QR code, and now runs on an ESP32-S3 with PSRAM: on a classic ESP32 it no longer crashes the robot.

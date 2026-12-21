@@ -37,7 +37,7 @@ Wired in [step 2](wiring.md).
 | What you want | Board |
 |---|---|
 | The robot at home and in Home Assistant | Any ESP32, ESP32-S3 or ESP32-C3 board. A classic ESP32 is the cheapest. |
-| [Remote access](remote-access.md) too | An ESP32-S3 with 8 MB of PSRAM: ESP32-S3-DevKitC-1 **N16R8** or **N8R8**, about €8–12. The **R8** in the name is the PSRAM. |
+| [Remote access](remote-access.md) too, or a [camera](camera.md) with a password | An ESP32-S3 with 8 MB of PSRAM: ESP32-S3-DevKitC-1 **N16R8** or **N8R8**, about €8–12. The **R8** in the name is the PSRAM. |
 
 Remote access needs the extra memory: on a classic ESP32 the robot has about 110 KB of RAM free, and the Tailscale client alone takes more than that. Already built one? Your board keeps every feature it has today.
 

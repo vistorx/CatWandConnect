@@ -45,6 +45,7 @@ Redactor redactorFor(const ReportData& d) {
   if (d.remoteDeviceName != d.hostname) r.add(d.remoteDeviceName, "tailnet-device");
   r.add(d.cameraAddress, "camera");
   r.add(d.cameraHost, "camera-host");
+  r.add(d.cameraUser, "camera-user");
   for (const auto& [value, label] : d.notedPersonal) r.add(value, label);
   return r;
 }
@@ -81,6 +82,14 @@ void remoteAccessLines(std::string& out, const ReportData& d) {
   line(out, "Remote access", remoteStateText(d.remoteState) + " (" + d.remoteProvider + ")");
   if (!d.remoteAddress.empty()) line(out, "Remote access address", d.remoteAddress + " (" + d.remoteDeviceName + ")");
   if (d.remoteKeyExpiry > 0) line(out, "Remote access key expires", dateText(d.remoteKeyExpiry));
+}
+
+std::string cameraText(const ReportData& d) {
+  if (d.cameraAddress.empty()) return "none";
+  std::string text = d.cameraMode + ", " + d.cameraAddress;
+  text += d.cameraRelayed ? ", through the robot" : ", loaded by the phone";
+  if (!d.cameraUser.empty()) text += ", login saved (" + d.cameraUser + ")";
+  return text;
 }
 
 }  // namespace
@@ -120,7 +129,7 @@ std::string reportText(const ReportData& d, bool redacted) {
     line(out, "MQTT broker", broker);
   }
   remoteAccessLines(out, d);
-  line(out, "Camera", d.cameraAddress.empty() ? std::string("none") : d.cameraMode + ", " + d.cameraAddress);
+  line(out, "Camera", cameraText(d));
   out += '\n';
 
   line(out, "Settings", d.settings);

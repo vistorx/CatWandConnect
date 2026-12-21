@@ -31,6 +31,20 @@
   }
 }
 
+/* Interface colour (theme.js, Settings → Robot). Orange is the default above. */
+:root[data-accent="blue"] { --accent: #1c64d1; }
+:root[data-accent="green"] { --accent: #2b7a3d; }
+:root[data-accent="purple"] { --accent: #7048e8; }
+:root[data-accent="pink"] { --accent: #c2255c; }
+:root[data-accent="teal"] { --accent: #0b7285; }
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="blue"] { --accent: #2f6fdb; }
+  :root[data-accent="green"] { --accent: #2f8a46; }
+  :root[data-accent="purple"] { --accent: #7c55ee; }
+  :root[data-accent="pink"] { --accent: #d6336c; }
+  :root[data-accent="teal"] { --accent: #0c8599; }
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -590,6 +604,87 @@ body.camera-on .stage .camera-toggle { border-color: rgb(255 255 255 / 40%); bac
     padding: 0 0 max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
   }
   body.camera-on .camera-error { right: auto; max-width: 60%; top: 3.5rem; left: max(.75rem, env(safe-area-inset-left)); border-radius: .5rem; }
+}
+.camera-rotate { display: none; }
+body.camera-on .stage .camera-rotate:not([hidden]) {
+  display: flex;
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+}
+.camera-rotate.to-portrait svg { transform: rotate(90deg); }
+.camera-rotate-hint {
+  position: absolute;
+  top: 3.5rem;
+  right: .5rem;
+  max-width: 70%;
+  margin: 0;
+  padding: .4rem .7rem;
+  border-radius: .5rem;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: .85rem;
+}
+/* The error line leaves room for the rotate button. */
+body.camera-on .camera-error { padding-right: 3.5rem; }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.camera-on .stage .camera-rotate:not([hidden]) {
+    top: max(.75rem, env(safe-area-inset-top));
+    right: max(.75rem, env(safe-area-inset-right));
+  }
+  body.camera-on .camera-error { padding-right: .75rem; }
+}
+/* Computer (wide window) with the camera on: the image takes the room on the
+   left, the joystick sits in its bottom right corner, the readout, speed,
+   Play session and Stow stay in a column on the right. */
+@media (min-width: 60rem) and (min-height: 32rem) {
+  body.camera-on header { max-width: 84rem; padding-left: 2rem; padding-right: 2rem; }
+  body.camera-on main {
+    max-width: 84rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-auto-rows: min-content;
+    grid-auto-flow: row dense;
+    align-items: start;
+    column-gap: 2rem;
+    row-gap: 1rem;
+    padding: 0 2rem 2rem;
+  }
+  body.camera-on main > * { grid-column: 2; width: 100%; }
+  body.camera-on main > .banner,
+  body.camera-on main > .update-banner,
+  body.camera-on main > .remote-banner { grid-column: 1 / -1; }
+  body.camera-on .stage {
+    grid-column: 1;
+    grid-row: span 5;  /* readout, hint, speed, Play session, and one to spare */
+    max-height: calc(100vh - 7rem);
+    max-height: calc(100dvh - 7rem);
+    justify-content: flex-end;
+    align-items: flex-end;
+    padding: 1.25rem;
+    box-sizing: border-box;
+  }
+  body.camera-on .joystick { width: min(30%, 13rem); }
+  body.camera-on .stage .camera-toggle { right: auto; left: .75rem; bottom: .75rem; }
+  body.camera-on main > .hint { text-align: left; margin: 0; }
+  body.camera-on .stow-bar {
+    left: auto;
+    right: max(2rem, calc((100vw - 84rem) / 2 + 2rem));
+    width: 22rem;
+    padding: 1rem 0 max(1.5rem, env(safe-area-inset-bottom));
+    background: none;
+  }
+  body.camera-on .stow { max-width: none; }
 }
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }

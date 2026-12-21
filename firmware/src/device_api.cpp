@@ -6,6 +6,7 @@
 #include <discovery/discovery.h>
 #include <identity/identity.h>
 
+#include "camera_relay.h"
 #include "diagnostics_api.h"
 #include "pin_http.h"
 #include "log.h"
@@ -185,6 +186,8 @@ void DeviceApi::begin(AsyncWebServer& server, const cwc::HardwareConfig& hardwar
   hw->setMethod(HTTP_PUT);
   server.addHandler(hw);
 
+  // Before /api/camera, which would also match /api/camera/stream.
+  cameraRelay_.begin(server, [this] { return savedCamera(); });
   server.on("/api/camera", HTTP_GET, [this](AsyncWebServerRequest* request) { getCamera(request); });
   auto* cam = new AsyncCallbackJsonWebHandler(
       "/api/camera", [this](AsyncWebServerRequest* request, JsonVariant& body) { putCamera(request, body); });
@@ -596,9 +599,23 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
 
 namespace {
 
+// Never the login: only whether one is saved.
 void writeCamera(JsonObject out, const camera::Camera& cam) {
+  bool relaySupported = CameraRelay::supported();
   out["address"] = cam.address;
   out["mode"] = camera::modeName(cam.mode);
+  out["relay"] = cam.relay;
+  out["credentials"] = cam.hasCredentials();
+  out["relayAvailable"] = relaySupported;
+  out["relayed"] = camera::relayed(cam, relaySupported);
+}
+
+// A text field of the request: absent (nullopt), or false when not a string.
+bool readText(JsonVariantConst value, std::optional<std::string>& out) {
+  if (value.isNull()) return true;
+  if (!value.is<const char*>()) return false;
+  out = std::string(value.as<const char*>());
+  return true;
 }
 
 }  // namespace
@@ -608,9 +625,8 @@ camera::Camera DeviceApi::savedCamera() {
   return camera_;
 }
 
-// No PIN: the main screen needs the address to show the image, and the
-// browser loads it from the camera itself. Docs warn that credentials in it
-// are readable by anyone who opens the page.
+// No PIN: the main screen needs it to show the image (from the robot's relay,
+// or from the camera's address). The login is never returned.
 void DeviceApi::getCamera(AsyncWebServerRequest* request) {
   JsonDocument doc;
   {
@@ -624,30 +640,59 @@ void DeviceApi::putCamera(AsyncWebServerRequest* request, JsonVariant& body) {
   if (!requirePin(pin_, request)) return;
   JsonVariantConst address = body["address"];
   JsonVariantConst mode = body["mode"];
-  camera::Camera next;
-  if (!address.is<const char*>() || !camera::validAddress(address.as<const char*>())) {
+  JsonVariantConst relay = body["relay"];
+  camera::Update update;
+  if (!address.is<const char*>()) {
     request->send(400, "application/json", "{\"error\":\"invalid_camera_address\"}");
     return;
   }
-  next.address = address.as<const char*>();
-  if (!mode.isNull() && (!mode.is<const char*>() || !camera::parseMode(mode.as<const char*>(), next.mode))) {
+  update.address = address.as<const char*>();
+  if (!mode.isNull() && (!mode.is<const char*>() || !camera::parseMode(mode.as<const char*>(), update.mode))) {
     request->send(400, "application/json", "{\"error\":\"invalid_camera_mode\"}");
     return;
   }
-  bool saved;
+  if (!relay.isNull()) {
+    if (!relay.is<bool>()) {
+      request->send(400, "application/json", "{\"error\":\"invalid_request\"}");
+      return;
+    }
+    update.relay = relay.as<bool>();
+  }
+  if (!readText(body["user"], update.user)) {
+    request->send(400, "application/json", "{\"error\":\"invalid_camera_user\"}");
+    return;
+  }
+  if (!readText(body["password"], update.password)) {
+    request->send(400, "application/json", "{\"error\":\"invalid_camera_password\"}");
+    return;
+  }
+  update.forgetCredentials = body["credentials"].is<bool>() && !body["credentials"].as<bool>();
+
+  camera::Camera next;
+  camera::UpdateError error;
+  bool saved = false;
   JsonDocument doc;
   {
     std::lock_guard<std::mutex> guard(robotLock_);
-    saved = camera::save(storage_, next);
-    if (saved) camera_ = next;
+    error = camera::applyUpdate(camera_, update, CameraRelay::supported(), next);
+    if (error == camera::UpdateError::None) {
+      saved = camera::save(storage_, next);
+      if (saved) camera_ = next;
+    }
     writeCamera(doc.to<JsonObject>(), camera_);
+  }
+  if (error != camera::UpdateError::None) {
+    char reply[64];
+    snprintf(reply, sizeof reply, "{\"error\":\"%s\"}", camera::updateErrorName(error));
+    request->send(400, "application/json", reply);
+    return;
   }
   if (!saved) {
     request->send(500, "application/json", "{\"error\":\"storage\"}");
     return;
   }
-  // Never the address itself: it may carry the camera's credentials.
-  logLine("[camera] %s", next.set() ? "address saved" : "removed");
+  // Never the address or the login.
+  logLine("[camera] %s", !next.set() ? "removed" : next.hasCredentials() ? "address and login saved" : "address saved");
   sendJson(request, 200, doc);
 }
 
