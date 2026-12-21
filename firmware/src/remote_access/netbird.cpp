@@ -1,6 +1,12 @@
 #include "netbird.h"
 
 #include <esp_heap_caps.h>
+#include <soc/soc_caps.h>
+
+// Chips that can't have PSRAM (the ESP32-C3) never run Remote access (#284):
+// leave the client out of their firmware, it would only take flash.
+#if SOC_SPIRAM_SUPPORTED
+
 #include <netbird_lite.h>
 
 #include <cstdlib>
@@ -90,3 +96,13 @@ remote_access::ProviderStatus NetbirdProvider::status() const {
   }
   return s;  // never direct: everything goes through the NetBird relay
 }
+
+#else  // no PSRAM on this chip
+
+bool NetbirdProvider::available() const { return false; }
+bool NetbirdProvider::start(const std::string&, const std::string&, const std::string&) { return false; }
+void NetbirdProvider::stop() {}
+void NetbirdProvider::forget() {}
+remote_access::ProviderStatus NetbirdProvider::status() const { return {}; }
+
+#endif

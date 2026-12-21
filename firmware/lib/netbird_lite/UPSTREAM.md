@@ -6,6 +6,7 @@ The NetBird client behind Remote access ([ADR 0015](../../../docs/adr/0015-the-r
 - **Licence:** Apache-2.0 (`upstream/LICENSE`). Keep `upstream/NOTICE` with every copy (section 4 of the licence). Vendored third-party code and its licences: `upstream/THIRD_PARTY_NOTICES.md`.
 - **`upstream/`** holds those files unchanged (checksums below). It is built as a PlatformIO library against Arduino-ESP32's precompiled ESP-IDF, not with ESP-IDF's CMake: `library.json` lists the sources (`nbl_h2_lite.c`, not the nghttp2 backend `nbl_h2.c`).
 - **`config/netbird_lite_kconfig.h`** replaces its Kconfig (8 peers, SNTP while the clock is unset).
+- **Chips:** only linked where the chip can have PSRAM (`SOC_SPIRAM_SUPPORTED`, see `src/remote_access/netbird.cpp`): not on the ESP32-C3.
 - **`config/netbird_lite_names.h`** renames netbird_lite's copy of wireguard-lwip and its crypto, which share their function names with microlink's copy.
 
 Both headers are force-included in every netbird_lite source. PlatformIO doesn't track force-included headers: after changing one, delete `.pio/build/<env>/lib*/netbird_lite` before building.
