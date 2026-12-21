@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/914092e7-1f09-4832-85f9-01eeb9a11499
 - **À toi de l'adapter.** Tes broches et tes servos, le nom de ton robot, l'anglais ou le français, un code PIN facultatif et des mises à jour par Wi-Fi.
 - **Home Assistant si tu veux**, avec son intégration native ou via MQTT, et une API ouverte pour tout le reste.
 - **Vois ton chat pendant que tu joues, si tu veux.** Ajoute ta propre caméra IP et son image s'affiche derrière le joystick, à la maison ou au loin avec l'accès à distance : rien n'est enregistré, et son mot de passe reste sur le robot.
-- **Joignable de partout, si tu veux.** Un accès à distance facultatif avec ton propre compte Tailscale gratuit, désactivé tant que tu ne l'actives pas.
+- **Joignable de partout, si tu veux.** Un accès à distance facultatif avec ton propre compte Tailscale ou NetBird gratuit, désactivé tant que tu ne l'actives pas.
 
 **[Toutes les fonctionnalités →](docs/features.fr.md)**
 

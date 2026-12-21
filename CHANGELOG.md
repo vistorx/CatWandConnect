@@ -12,6 +12,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 - **The camera on a computer.** In a wide window, the camera image now takes most of the screen with the joystick in its corner, and the controls sit in a column beside it.
 - **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
 - **Your camera away from home, and cameras with a password.** On an ESP32-S3 with PSRAM, the robot now fetches the camera's image and passes it on to your phone: it shows through Remote access too, and a camera that asks for a user name and password works, with the login kept on the robot (never shown on the page or in reports). Two phones at a time; other boards keep loading the image straight from the camera. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#through-the-robot-or-straight-from-the-camera).
+- **Remote access with NetBird.** Prefer NetBird to Tailscale, or run your own NetBird server? Settings → Network → Set up remote access now asks which service you use, and walks you through NetBird's account, setup key and phone app (NetBird cloud, or your server's address). Everything goes through NetBird's relay, up to 8 devices; Tailscale stays the simplest choice; the relayed camera image works with both. Like Tailscale, it needs a board with PSRAM. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/).
 
 ## 0.3.0-beta.2 - 2026-12-16
 

@@ -321,7 +321,7 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account
 - [ ] On the S3: the Info page shows free memory well above 1 MB (PSRAM counted); the boot log has no PSRAM error.
 - [ ] A freshly flashed robot: Settings → Network → Remote access shows Status "Off"; the serial log shows no connection attempt to Tailscale.
 - [ ] Without the PIN (one set), saving the Remote access block asks for it.
-- [ ] Paste a one-use auth key, tick Enabled, Save: Status goes from "Connecting…" to "Connected" within a minute; Remote address shows a `100.x` address; Name on Tailscale is the robot's hostname; the robot appears in the Tailscale admin console under that name.
+- [ ] Paste a one-use auth key, tick Enabled, Save: Status goes from "Connecting…" to "Connected" within a minute; Remote address shows a `100.x` address; Name on your private network is the robot's hostname; the robot appears in the Tailscale admin console under that name.
 - [ ] From the phone on mobile data (Wi-Fi off) with the Tailscale app connected, `http://<remote address>/` opens the Device interface; the joystick moves the wand and Stow works.
 - [ ] Status says "Connected (direct)" or "Connected (through a relay)", matching `tailscale ping <address>` from a computer on the tailnet (direct, or via DERP).
 - [ ] The robot keeps the connection for an hour with the page closed, and comes back by itself after a power cycle and after the router restarts (Wi-Fi lost and back).
@@ -332,11 +332,31 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account
 - [ ] Untick Enabled, Save: "Remote access is off. The robot forgot the key."; the robot goes offline in the admin console within a minute; after a restart Status stays "Off" and the key field is empty.
 - [ ] With a tailnet of more than 8 devices, the robot connects and stays connected for an hour.
 - [ ] On a classic ESP32 without PSRAM: Settings → Network → Remote access has no Set up remote access button; opening `remote.html` by hand shows only that Remote access needs a board with PSRAM, with Which board? and Back to Settings.
-- [ ] Settings → Network → Remote access → Set up remote access opens the setup at "Step 1 of 6"; Next and Back move between the steps, Cancel returns to Settings → Network; the Tailscale links (sign-up, keys page, Machines page, App Store, Google Play) open in a new tab.
-- [ ] Setup step 3: a key that does not start with `tskey-` is refused under the field; with a PIN set, Connect asks for it; a real key goes to step 4, which shows "Connecting…" then "Connected" within a minute and enables Next.
-- [ ] Setup step 6 shows `http://<remote address>/` and a QR code; the phone's camera reads it as that address and, with Tailscale on, opens the robot's page. Opened from that address, the step says remote access works and offers Add to your home screen.
+- [ ] Settings → Network → Remote access → Set up remote access opens the setup at "Step 1 of 7" (Choose a remote access service, Tailscale picked); Next and Back move between the steps, Cancel returns to Settings → Network; the Tailscale links (sign-up, keys page, Machines page, App Store, Google Play) open in a new tab.
+- [ ] Setup step 4: a key that does not start with `tskey-` is refused under the field; with a PIN set, Connect asks for it; a real key goes to step 5, which shows "Connecting…" then "Connected" within a minute and enables Next.
+- [ ] Setup step 7 shows `http://<remote address>/` and a QR code; the phone's camera reads it as that address and, with Tailscale on, opens the robot's page. Opened from that address, the step says remote access works and offers Add to your home screen.
 - [ ] With Key expiry left on and less than 14 days left (or a key that expired): the main screen shows the remote access banner; × hides it, and it is back the next day; its link opens the setup on the right step. No banner after Disable key expiry, nor with remote access off.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access, and motion is as smooth as over the home Wi-Fi.
+
+## Remote access (NetBird)
+
+On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud account (app.netbird.io) and the NetBird app on a phone; if possible, also a self-hosted NetBird server. Keep the serial monitor open.
+
+- [ ] A freshly flashed robot: the serial log shows no connection attempt to NetBird or to an NTP server.
+- [ ] Settings → Network → Remote access → Set up remote access, step 1: pick NetBird. Steps 2–7 talk about NetBird; its links (sign-up, setup keys page, App Store, Google Play) open in a new tab.
+- [ ] Setup step 4: a Tailscale key is refused ("This is not a NetBird setup key…"); `netbird.example.com` in the management URL field is refused ("This is not a management URL…"); a one-off setup key with the field empty goes to step 5, which shows "Connecting…" then "Connected (through a relay)" within a minute. The robot appears in the NetBird dashboard's Peers under its hostname.
+- [ ] Settings shows Service NetBird, Status "Connected (through a relay)", a `100.x` remote address, the hostname as Name on your private network, and no Key expires row.
+- [ ] From the phone on mobile data (Wi-Fi off) with the NetBird app connected to the same account, `http://<remote address>/` opens the Device interface; the joystick moves the wand and Stow works.
+- [ ] Setup step 7 shows `http://<remote address>/` and a QR code; scanned with NetBird on, it opens the robot's page.
+- [ ] The robot keeps the connection for an hour with the page closed, and comes back by itself after a power cycle and after the router restarts.
+- [ ] The Diagnostic report shows "Remote access: connected through the relay (netbird)"; the redacted report shows `<netbird-ip>` and no `100.x` address; neither report nor the serial log contains the setup key.
+- [ ] Settings → Robot → Firmware update from the page opened at the NetBird address asks a second time; from the `.local` address there is no second question.
+- [ ] Untick Enabled, Save: the robot shows offline in the NetBird dashboard within a minute. Then run the setup again with a new setup key: Status shows "Restarting the robot…", the robot restarts by itself and joins as a new peer within a minute.
+- [ ] With NetBird on, switch Service to Tailscale in the setup (paste a Tailscale key): the robot restarts, joins the tailnet, and leaves the NetBird network.
+- [ ] Delete the robot's peer in the NetBird dashboard: Status becomes "Key expired: paste a new key"; a new setup key joins again (after the restart).
+- [ ] Self-hosted server: the setup with its management URL (e.g. `https://netbird.example.com`) joins it; the redacted Diagnostic report says "(netbird, self-hosted)" and doesn't contain the server's name.
+- [ ] With access control policies that allow only the phone to reach the robot: the phone opens the page, another peer doesn't.
+- [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access.
 
 ## Camera
 
