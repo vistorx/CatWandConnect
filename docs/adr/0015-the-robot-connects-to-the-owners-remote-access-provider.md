@@ -12,7 +12,7 @@ The Remote access module has a provider interface (start, stop, forget, status w
 - The auth key is stored in the robot's flash (NVS, like the Wi-Fi password), never returned by the API, never logged and never in the Diagnostic report. The tailnet address and `*.ts.net` names are redacted in the redacted report.
 - A firmware update started from a page opened over remote access needs a second confirmation: nobody may be near the robot to power it back if it goes wrong. The robot refuses the upload (`428 remote_confirm_required`) without it.
 - microlink is built against the Arduino core's precompiled ESP-IDF, as a PlatformIO library with its build options in a header (`firmware/lib/microlink/`), not with an ESP-IDF build. It adds about 270 KB of flash on every chip; the classic ESP32 app uses 79 % of its 1.9 MB slot (the ESP32-C3, 84 %). When off it takes no heap; when on, its map and HTTP/2 buffers take 64 KB each, sized for a small tailnet on boards without PSRAM.
-- The camera through remote access (a subnet route, #271), the setup wizard (#270) and other providers (NetBird, #266) come later.
+- The setup wizard (#270) and other providers (NetBird, #266) come later. The camera through remote access was planned as a subnet route (#271); the robot relays the camera image instead ([ADR 0016](0016-the-robot-relays-the-camera-image.md)).
 
 ## Amendment: boards with PSRAM only (#284)
 

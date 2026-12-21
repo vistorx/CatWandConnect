@@ -74,6 +74,7 @@ In **Settings → Network → Remote access**, untick **Enabled** and tap **Save
 
 - **Firmware updates from afar ask twice.** If the update goes wrong, nobody may be near the robot to power it back. You can still update; the page asks you to confirm a second time.
 - **The key stays on the robot.** It is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's tailnet address and name too.
+- **The camera works too.** When the robot relays the camera's image (a board with PSRAM and an `http://` camera, see [Camera](camera.md#through-the-robot-or-straight-from-the-camera)), the main screen shows it away from home as at home: the robot fetches it from the camera on your home network. Your phone needs nothing more than Tailscale.
 - **The QR code is made on the page.** No outside service sees the robot's address.
 - **What the robot connects to.** When it is on, and only then, the robot connects to Tailscale's servers to find your devices, and to your devices. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
 - **Up to 32 devices.** The robot keeps the address of up to 32 devices of your tailnet. With more, use [access controls](https://tailscale.com/kb/1018/acls) so that only your phone can reach the robot: the robot then only gets told about the devices allowed to reach it.
