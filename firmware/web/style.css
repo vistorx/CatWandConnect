@@ -644,5 +644,47 @@ body.camera-on .camera-error { padding-right: 3.5rem; }
   }
   body.camera-on .camera-error { padding-right: .75rem; }
 }
+/* Computer (wide window) with the camera on: the image takes the room on the
+   left, the joystick sits in its bottom right corner, the readout, speed,
+   Play session and Stow stay in a column on the right. */
+@media (min-width: 60rem) and (min-height: 32rem) {
+  body.camera-on header { max-width: 84rem; padding-left: 2rem; padding-right: 2rem; }
+  body.camera-on main {
+    max-width: 84rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-auto-rows: min-content;
+    grid-auto-flow: row dense;
+    align-items: start;
+    column-gap: 2rem;
+    row-gap: 1rem;
+    padding: 0 2rem 2rem;
+  }
+  body.camera-on main > * { grid-column: 2; width: 100%; }
+  body.camera-on main > .banner,
+  body.camera-on main > .update-banner,
+  body.camera-on main > .remote-banner { grid-column: 1 / -1; }
+  body.camera-on .stage {
+    grid-column: 1;
+    grid-row: span 5;  /* readout, hint, speed, Play session, and one to spare */
+    max-height: calc(100vh - 7rem);
+    max-height: calc(100dvh - 7rem);
+    justify-content: flex-end;
+    align-items: flex-end;
+    padding: 1.25rem;
+    box-sizing: border-box;
+  }
+  body.camera-on .joystick { width: min(30%, 13rem); }
+  body.camera-on .stage .camera-toggle { right: auto; left: .75rem; bottom: .75rem; }
+  body.camera-on main > .hint { text-align: left; margin: 0; }
+  body.camera-on .stow-bar {
+    left: auto;
+    right: max(2rem, calc((100vw - 84rem) / 2 + 2rem));
+    width: 22rem;
+    padding: 1rem 0 max(1.5rem, env(safe-area-inset-bottom));
+    background: none;
+  }
+  body.camera-on .stow { max-width: none; }
+}
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }

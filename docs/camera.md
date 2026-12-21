@@ -28,6 +28,7 @@ To stop using it, tap **Remove the camera** in the same place.
 
 - **The joystick on the image.** The joystick turns see-through over the camera's image and works as usual: drag, the wand follows; let go, it stops. The speed slider, the Play session and Stow stay below.
 - **Joystick only.** The button in the image's corner switches to the joystick alone, and back with **Show camera**. Each phone remembers its choice. With the joystick alone, the page stops loading the image.
+- **On a computer.** In a wide window the image takes most of the screen, the joystick sits in its bottom right corner, and the positions, speed, Play session and **Stow** stay in a column on the right.
 - **Phone held sideways.** The image fills the screen, the joystick sits on the right and **Stow** at the bottom left. Turn the phone upright for the Play session and the speed slider. On a phone, the rotate button in the top right corner of the image does it for you: it switches to full screen sideways, and back upright. Where the browser can't turn the view (iPhone), it reminds you to turn the phone.
 - **Away from home.** Through [Remote access](remote-access.md), the robot's page opens but the camera's image doesn't: your phone can't reach the camera from outside. Tap **Joystick only**.
 
