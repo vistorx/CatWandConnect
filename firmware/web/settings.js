@@ -140,15 +140,53 @@ async function saveHardware(form) {
 
 // --- Camera: an IP camera's image on the main screen (/api/camera) ------------
 
-// user:password@ in the address: readable by anyone who opens the page, and
-// most browsers refuse to load such an image.
-const hasCredentials = address => /^https?:\/\/[^/?#]*@/i.test(address);
+// The robot never sends the camera's login back, only whether one is saved.
+let cameraState = { address: '', mode: 'stream', relay: true, credentials: false, relayAvailable: false };
+
+// "user:password@" typed in the address goes to the login fields: the robot
+// keeps it apart and never shows it.
+function moveLoginOutOfAddress() {
+  const input = $('camera-address');
+  const match = /^(https?:\/\/)([^/?#@]*)@/i.exec(input.value.trim());
+  if (!match) return;
+  const [user, ...rest] = match[2].split(':');
+  const decode = text => { try { return decodeURIComponent(text); } catch { return text; } };
+  $('camera-user').value = decode(user);
+  if (rest.length) $('camera-password').value = decode(rest.join(':'));
+  input.value = match[1] + input.value.trim().slice(match[0].length);
+}
+
+// The relay checkbox and the login follow the board and the address: no
+// relay without PSRAM or for https://, and a login always relays.
+function renderCameraRelay() {
+  const address = $('camera-address').value.trim();
+  const https = /^https:/i.test(address);
+  const login = cameraState.credentials || !!$('camera-user').value.trim();
+  const canRelay = cameraState.relayAvailable && !https;
+  $('camera-relay').disabled = !canRelay || login;
+  if (!canRelay) $('camera-relay').checked = false;
+  else if (login) $('camera-relay').checked = true;
+  $('camera-user').disabled = !canRelay;
+  $('camera-password').disabled = !canRelay;
+  let hint = 'camera.relay.hint';
+  if (!cameraState.relayAvailable) hint = 'camera.relay.unsupported';
+  else if (https) hint = 'camera.relay.https';
+  $('camera-relay-hint').textContent = I18n.t(hint);
+}
 
 function showCamera(camera) {
+  cameraState = { ...cameraState, ...camera };
   $('camera-address').value = camera.address;
   $('camera-mode').value = camera.mode;
+  $('camera-relay').checked = camera.relay !== false;
+  $('camera-user').value = '';
+  $('camera-password').value = '';
+  const kept = camera.credentials ? I18n.t('camera.login_kept') : '';
+  $('camera-user').placeholder = kept;
+  $('camera-password').placeholder = kept;
   $('camera-remove').hidden = !camera.address;
-  $('camera-credentials').hidden = !hasCredentials(camera.address);
+  $('camera-forget').hidden = !camera.credentials;
+  renderCameraRelay();
 }
 
 async function saveCamera(body) {
@@ -162,13 +200,21 @@ async function saveCamera(body) {
 
 async function cameraSection() {
   showCamera((await Api.call('GET', '/api/camera')).data);
-  $('camera-address').addEventListener('input', () => {
-    $('camera-credentials').hidden = !hasCredentials($('camera-address').value.trim());
-  });
+  $('camera-address').addEventListener('input', () => { moveLoginOutOfAddress(); renderCameraRelay(); });
+  $('camera-user').addEventListener('input', renderCameraRelay);
   $('camera').addEventListener('submit', event => {
     event.preventDefault();
-    saveCamera({ address: $('camera-address').value.trim(), mode: $('camera-mode').value });
+    moveLoginOutOfAddress();
+    const body = { address: $('camera-address').value.trim(), mode: $('camera-mode').value };
+    if (!$('camera-relay').disabled) body.relay = $('camera-relay').checked;
+    // Left empty: the robot keeps the saved login.
+    if ($('camera-user').value.trim()) body.user = $('camera-user').value.trim();
+    if ($('camera-password').value) body.password = $('camera-password').value;
+    saveCamera(body);
   });
+  $('camera-forget').addEventListener('click', () => saveCamera({
+    address: $('camera-address').value.trim(), mode: $('camera-mode').value, credentials: false,
+  }));
   $('camera-remove').addEventListener('click', () => saveCamera({ address: '', mode: $('camera-mode').value }));
 }
 

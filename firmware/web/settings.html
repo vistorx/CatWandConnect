@@ -69,9 +69,22 @@
             <option value="snapshot" data-i18n="camera.mode.snapshot"></option>
           </select>
         </div>
+        <div class="field wide">
+          <label for="camera-relay" data-i18n="camera.relay"></label>
+          <input id="camera-relay" type="checkbox">
+        </div>
+        <div class="field wide">
+          <label for="camera-user" data-i18n="camera.user"></label>
+          <input id="camera-user" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field wide">
+          <label for="camera-password" data-i18n="camera.password"></label>
+          <input id="camera-password" type="password" maxlength="64" autocomplete="new-password">
+        </div>
       </fieldset>
+      <p id="camera-relay-hint" class="hint"></p>
       <p class="hint" data-i18n="camera.readable"></p>
-      <p id="camera-credentials" class="note" data-i18n="camera.credentials" hidden></p>
+      <button id="camera-forget" type="button" class="secondary" data-i18n="camera.forget" hidden></button>
       <button class="primary" data-i18n="settings.save"></button>
       <button id="camera-remove" type="button" class="secondary" data-i18n="camera.remove" hidden></button>
       <p class="message" role="status"></p>

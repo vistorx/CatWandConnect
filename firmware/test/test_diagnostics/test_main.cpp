@@ -260,23 +260,32 @@ void test_report_says_when_remote_access_is_off() {
 
 ReportData withCamera() {
   ReportData d = sample();
-  d.cameraAddress = "http://admin:secret@cam-salon.lan:8080/video";
+  d.cameraAddress = "http://cam-salon.lan:8080/video";
   d.cameraMode = "stream";
   d.cameraHost = "cam-salon.lan";
+  d.cameraRelayed = true;
+  d.cameraUser = "camadmin";
   d.log += "[   30.000] [camera] something about cam-salon.lan\n";
   return d;
 }
 
 void test_report_shows_the_camera_and_redacts_its_address() {
   std::string full = reportText(withCamera(), false);
-  TEST_ASSERT_TRUE(contains(full, "Camera: stream, http://admin:secret@cam-salon.lan:8080/video\n"));
+  TEST_ASSERT_TRUE(contains(full, "Camera: stream, http://cam-salon.lan:8080/video, through the robot, login saved (camadmin)\n"));
 
   std::string redacted = reportText(withCamera(), true);
-  for (const char* secret : {"admin", "secret", "cam-salon"}) {
+  for (const char* secret : {"camadmin", "cam-salon"}) {
     TEST_ASSERT_FALSE_MESSAGE(contains(redacted, secret), secret);
   }
-  TEST_ASSERT_TRUE(contains(redacted, "Camera: stream, <camera>\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "Camera: stream, <camera>, through the robot, login saved (<camera-user>)\n"));
   TEST_ASSERT_TRUE(contains(redacted, "[camera] something about <camera-host>\n"));
+}
+
+void test_report_says_when_the_phone_loads_the_camera_itself() {
+  ReportData d = withCamera();
+  d.cameraRelayed = false;
+  d.cameraUser = "";
+  TEST_ASSERT_TRUE(contains(reportText(d, true), "Camera: stream, <camera>, loaded by the phone\n"));
 }
 
 void test_report_says_when_no_camera_is_set() {
@@ -309,5 +318,6 @@ int main() {
   RUN_TEST(test_report_says_when_remote_access_is_off);
   RUN_TEST(test_report_shows_the_camera_and_redacts_its_address);
   RUN_TEST(test_report_says_when_no_camera_is_set);
+  RUN_TEST(test_report_says_when_the_phone_loads_the_camera_itself);
   return UNITY_END();
 }

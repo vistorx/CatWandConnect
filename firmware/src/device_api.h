@@ -24,6 +24,7 @@
 #include <mutex>
 #include <vector>
 
+#include "camera_relay.h"
 #include "play_log.h"
 
 class DeviceApi {
@@ -73,7 +74,8 @@ class DeviceApi {
   String settingsJson();
   String hardwareJson();
 
-  // The saved camera (GET /api/camera), for the Diagnostic report.
+  // The saved camera, login included, for the Diagnostic report and the
+  // Camera relay. Never sent to a browser as is.
   camera::Camera savedCamera();
 
   // The newest firmware the Device interface found in the Update feed
@@ -156,6 +158,7 @@ class DeviceApi {
   bool legacyHostname_ = false;
   update_channel::Channel channel_ = update_channel::Channel::Stable;  // under robotLock_, like storage_
   camera::Camera camera_;  // under robotLock_, like storage_
+  CameraRelay cameraRelay_;
   AsyncWebSocket socket_{"/ws"};
 
   std::mutex availableLock_;

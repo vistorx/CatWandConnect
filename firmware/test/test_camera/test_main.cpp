@@ -1,9 +1,18 @@
 #include <camera/camera.h>
 #include <unity.h>
 
+#include <cstring>
+
 #include "../fakes.h"
 
 using namespace camera;
+
+Camera at(const std::string& address, Mode mode) {
+  Camera camera;
+  camera.address = address;
+  camera.mode = mode;
+  return camera;
+}
 
 void setUp() {}
 void tearDown() {}
@@ -18,7 +27,7 @@ void test_no_camera_until_one_is_saved() {
 
 void test_the_camera_survives_a_restart() {
   cwc::test::FakeStorage storage;
-  TEST_ASSERT_TRUE(save(storage, {"http://192.168.1.50:8080/video", Mode::Snapshot}));
+  TEST_ASSERT_TRUE(save(storage, at("http://192.168.1.50:8080/video", Mode::Snapshot)));
   Camera loaded = load(storage);
   TEST_ASSERT_TRUE(loaded.set());
   TEST_ASSERT_EQUAL_STRING("http://192.168.1.50:8080/video", loaded.address.c_str());
@@ -27,8 +36,8 @@ void test_the_camera_survives_a_restart() {
 
 void test_removing_the_camera_saves_an_empty_address() {
   cwc::test::FakeStorage storage;
-  save(storage, {"http://cam.local/stream", Mode::Stream});
-  save(storage, {"", Mode::Stream});
+  save(storage, at("http://cam.local/stream", Mode::Stream));
+  save(storage, at("", Mode::Stream));
   TEST_ASSERT_FALSE(load(storage).set());
 }
 
@@ -36,17 +45,17 @@ void test_the_longest_address_survives_a_restart() {
   cwc::test::FakeStorage storage;
   std::string address = "http://cam.local/" + std::string(kMaxAddressLength - 17, 'a');
   TEST_ASSERT_TRUE(validAddress(address));
-  save(storage, {address, Mode::Stream});
+  save(storage, at(address, Mode::Stream));
   TEST_ASSERT_EQUAL_STRING(address.c_str(), load(storage).address.c_str());
 }
 
 void test_a_damaged_record_reads_as_no_camera() {
   cwc::test::FakeStorage storage;
-  save(storage, {"http://cam.local/stream", Mode::Stream});
+  save(storage, at("http://cam.local/stream", Mode::Stream));
   std::vector<uint8_t>& record = storage.blobs.begin()->second;
-  record[2] = 250;  // a length past the address field
+  record[3] = 250;  // a length past the address field
   TEST_ASSERT_FALSE(load(storage).set());
-  record[2] = 23;
+  record[3] = 23;
   record[0] = 99;  // an unknown record version
   TEST_ASSERT_FALSE(load(storage).set());
 }
@@ -93,6 +102,191 @@ void test_mode_names() {
   TEST_ASSERT_EQUAL_STRING("snapshot", modeName(Mode::Snapshot));
 }
 
+
+// --- Login and relay (#271) ----------------------------------------------------
+
+Camera withLogin(const std::string& address) {
+  Camera camera = at(address, Mode::Stream);
+  camera.user = "admin";
+  camera.password = "secret";
+  return camera;
+}
+
+Update updateTo(const std::string& address) {
+  Update u;
+  u.address = address;
+  return u;
+}
+
+void test_a_login_is_kept_with_the_address_and_survives_a_restart() {
+  cwc::test::FakeStorage storage;
+  Camera next;
+  Update u = updateTo("http://192.168.1.129/stream");
+  u.user = "admin";
+  u.password = "s3cret pass";
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, u, true, next));
+  TEST_ASSERT_TRUE(save(storage, next));
+  Camera loaded = load(storage);
+  TEST_ASSERT_EQUAL_STRING("http://192.168.1.129/stream", loaded.address.c_str());
+  TEST_ASSERT_EQUAL_STRING("admin", loaded.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("s3cret pass", loaded.password.c_str());
+  TEST_ASSERT_TRUE(loaded.hasCredentials());
+  TEST_ASSERT_TRUE(loaded.relay);
+}
+
+void test_an_empty_user_and_password_keep_the_saved_login() {
+  Camera saved = withLogin("http://cam.local/stream");
+  Camera next;
+  Update u = updateTo("http://cam.local/capture");
+  u.mode = Mode::Snapshot;
+  u.user = "";
+  u.password = "";
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, u, true, next));
+  TEST_ASSERT_EQUAL_STRING("admin", next.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("secret", next.password.c_str());
+  TEST_ASSERT_EQUAL(Mode::Snapshot, next.mode);
+}
+
+void test_a_new_user_without_a_password_keeps_the_saved_password() {
+  Camera saved = withLogin("http://cam.local/stream");
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.user = "viewer";
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, u, true, next));
+  TEST_ASSERT_EQUAL_STRING("viewer", next.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("secret", next.password.c_str());
+}
+
+void test_forgetting_the_login_clears_user_and_password() {
+  Camera saved = withLogin("http://cam.local/stream");
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.forgetCredentials = true;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, u, true, next));
+  TEST_ASSERT_FALSE(next.hasCredentials());
+  TEST_ASSERT_EQUAL_STRING("", next.password.c_str());
+}
+
+void test_removing_the_camera_forgets_its_login() {
+  Camera saved = withLogin("http://cam.local/stream");
+  Camera next;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, updateTo(""), true, next));
+  TEST_ASSERT_FALSE(next.set());
+  TEST_ASSERT_FALSE(next.hasCredentials());
+  TEST_ASSERT_EQUAL_STRING("", next.password.c_str());
+}
+
+void test_a_login_in_the_address_moves_to_the_login_fields() {
+  Camera next;
+  TEST_ASSERT_EQUAL(UpdateError::None,
+                    applyUpdate(Camera{}, updateTo("http://admin:p%40ss@192.168.1.129:81/stream"), true, next));
+  TEST_ASSERT_EQUAL_STRING("http://192.168.1.129:81/stream", next.address.c_str());
+  TEST_ASSERT_EQUAL_STRING("admin", next.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("p@ss", next.password.c_str());
+}
+
+void test_a_password_needs_a_user_name() {
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.password = "secret";
+  TEST_ASSERT_EQUAL(UpdateError::InvalidUser, applyUpdate(Camera{}, u, true, next));
+}
+
+void test_user_names_and_passwords_a_camera_cannot_take_are_refused() {
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.user = "ad:min";  // Basic auth splits at the first colon
+  TEST_ASSERT_EQUAL(UpdateError::InvalidUser, applyUpdate(Camera{}, u, true, next));
+  u.user = std::string(kMaxUserLength + 1, 'a');
+  TEST_ASSERT_EQUAL(UpdateError::InvalidUser, applyUpdate(Camera{}, u, true, next));
+  u.user = "admin";
+  u.password = "caf\xc3\xa9";
+  TEST_ASSERT_EQUAL(UpdateError::InvalidPassword, applyUpdate(Camera{}, u, true, next));
+  u.password = std::string(kMaxPasswordLength + 1, 'a');
+  TEST_ASSERT_EQUAL(UpdateError::InvalidPassword, applyUpdate(Camera{}, u, true, next));
+  u.password = std::string(kMaxPasswordLength, 'a');
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, u, true, next));
+}
+
+void test_a_login_needs_a_board_that_can_relay() {
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.user = "admin";
+  u.password = "secret";
+  TEST_ASSERT_EQUAL(UpdateError::RelayUnsupported, applyUpdate(Camera{}, u, false, next));
+  TEST_ASSERT_EQUAL(UpdateError::RelayUnsupported,
+                    applyUpdate(Camera{}, updateTo("http://admin:secret@cam.local/stream"), false, next));
+}
+
+void test_a_login_needs_an_http_address() {
+  Camera next;
+  Update u = updateTo("https://cam.local/stream");
+  u.user = "admin";
+  u.password = "secret";
+  TEST_ASSERT_EQUAL(UpdateError::RelayNeedsHttp, applyUpdate(Camera{}, u, true, next));
+}
+
+void test_a_login_turns_the_relay_on() {
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.user = "admin";
+  u.relay = false;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, u, true, next));
+  TEST_ASSERT_TRUE(next.relay);
+}
+
+void test_the_relay_is_on_by_default_and_can_be_turned_off() {
+  Camera next;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, updateTo("http://cam.local/stream"), true, next));
+  TEST_ASSERT_TRUE(next.relay);
+  Camera saved = next;
+  Update u = updateTo("http://cam.local/stream");
+  u.relay = false;
+  applyUpdate(saved, u, true, next);
+  TEST_ASSERT_FALSE(next.relay);
+  saved = next;
+  applyUpdate(saved, updateTo("http://cam.local/stream"), true, next);  // left out: kept
+  TEST_ASSERT_FALSE(next.relay);
+}
+
+void test_the_image_goes_through_the_robot_only_on_a_relaying_board_and_for_http() {
+  Camera http = at("http://cam.local/stream", Mode::Stream);
+  TEST_ASSERT_TRUE(relayed(http, true));
+  TEST_ASSERT_FALSE(relayed(http, false));  // no PSRAM: the phone loads it
+  Camera off = http;
+  off.relay = false;
+  TEST_ASSERT_FALSE(relayed(off, true));
+  Camera https = at("https://cam.local/stream", Mode::Stream);
+  TEST_ASSERT_FALSE(relayed(https, true));
+  TEST_ASSERT_FALSE(relayed(Camera{}, true));
+}
+
+void test_a_camera_saved_before_the_relay_keeps_working_and_loses_its_inline_login() {
+  // A version 1 record: {1, mode, length, address[200]}.
+  cwc::test::FakeStorage storage;
+  std::string address = "http://admin:secret@cam.local:81/stream";
+  std::vector<uint8_t> record(3 + kMaxAddressLength, 0);
+  record[0] = 1;
+  record[1] = 1;  // snapshot
+  record[2] = static_cast<uint8_t>(address.size());
+  std::memcpy(record.data() + 3, address.data(), address.size());
+  storage.blobs["camera"] = record;
+  Camera loaded = load(storage);
+  TEST_ASSERT_EQUAL_STRING("http://cam.local:81/stream", loaded.address.c_str());
+  TEST_ASSERT_EQUAL(Mode::Snapshot, loaded.mode);
+  TEST_ASSERT_TRUE(loaded.relay);
+  TEST_ASSERT_EQUAL_STRING("admin", loaded.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("secret", loaded.password.c_str());
+}
+
+void test_update_error_names() {
+  TEST_ASSERT_EQUAL_STRING("invalid_camera_address", updateErrorName(UpdateError::InvalidAddress));
+  TEST_ASSERT_EQUAL_STRING("invalid_camera_user", updateErrorName(UpdateError::InvalidUser));
+  TEST_ASSERT_EQUAL_STRING("invalid_camera_password", updateErrorName(UpdateError::InvalidPassword));
+  TEST_ASSERT_EQUAL_STRING("camera_relay_unsupported", updateErrorName(UpdateError::RelayUnsupported));
+  TEST_ASSERT_EQUAL_STRING("camera_relay_https", updateErrorName(UpdateError::RelayNeedsHttp));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_no_camera_until_one_is_saved);
@@ -104,5 +298,20 @@ int main() {
   RUN_TEST(test_addresses_a_browser_cannot_show_are_refused);
   RUN_TEST(test_host_of_an_address_leaves_out_credentials_path_and_port);
   RUN_TEST(test_mode_names);
+  RUN_TEST(test_a_login_is_kept_with_the_address_and_survives_a_restart);
+  RUN_TEST(test_an_empty_user_and_password_keep_the_saved_login);
+  RUN_TEST(test_a_new_user_without_a_password_keeps_the_saved_password);
+  RUN_TEST(test_forgetting_the_login_clears_user_and_password);
+  RUN_TEST(test_removing_the_camera_forgets_its_login);
+  RUN_TEST(test_a_login_in_the_address_moves_to_the_login_fields);
+  RUN_TEST(test_a_password_needs_a_user_name);
+  RUN_TEST(test_user_names_and_passwords_a_camera_cannot_take_are_refused);
+  RUN_TEST(test_a_login_needs_a_board_that_can_relay);
+  RUN_TEST(test_a_login_needs_an_http_address);
+  RUN_TEST(test_a_login_turns_the_relay_on);
+  RUN_TEST(test_the_relay_is_on_by_default_and_can_be_turned_off);
+  RUN_TEST(test_the_image_goes_through_the_robot_only_on_a_relaying_board_and_for_http);
+  RUN_TEST(test_a_camera_saved_before_the_relay_keeps_working_and_loses_its_inline_login);
+  RUN_TEST(test_update_error_names);
   return UNITY_END();
 }

@@ -8,6 +8,7 @@
 #include <diagnostics/pending.h>
 #include <diagnostics/report.h>
 
+#include "camera_relay.h"
 #include "device_api.h"
 #include "log.h"
 #include "mqtt_bridge.h"
@@ -101,6 +102,8 @@ void registerDiagnostics(AsyncWebServer& server, DeviceApi& api, MqttBridge& mqt
     d.cameraAddress = cam.address;
     d.cameraMode = camera::modeName(cam.mode);
     d.cameraHost = camera::hostOf(cam.address);
+    d.cameraRelayed = camera::relayed(cam, CameraRelay::supported());
+    d.cameraUser = cam.user;  // never the password
 
     d.settings = api.settingsJson().c_str();
     d.hardware = api.hardwareJson().c_str();

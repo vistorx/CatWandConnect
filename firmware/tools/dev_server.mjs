@@ -20,7 +20,13 @@
 // wand that follows the simulated robot, as an MJPEG stream at
 // /dev-camera/stream.mjpeg and a JPEG snapshot at /dev-camera/snapshot.jpg.
 // CAMERA=stream or CAMERA=snapshot starts with it set; any other address works
-// too (an unreachable one shows the page's error).
+// too (an unreachable one shows the page's error). The same pictures behind a
+// login (Basic auth, user `cat`, password `whiskers`) are at
+// /dev-camera/locked/stream.mjpeg and /dev-camera/locked/snapshot.jpg;
+// CAMERA_LOGIN=1 starts with those and the login saved. The robot's Camera
+// relay (GET /api/camera/stream) fetches the camera with the saved login and
+// passes the image on, at most two at once. PSRAM=0 simulates a board without
+// PSRAM: no relay, no login, the page loads the camera's address itself.
 //
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
@@ -31,7 +37,7 @@
 
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,20 +76,94 @@ let mqtt = { enabled: false, host: '', port: 1883, user: '', passwordSet: false,
   baseTopic: 'catwandconnect/catwandconnect-3f9a' };
 let pin = '';
 const CAMERA_PATHS = { stream: '/dev-camera/stream.mjpeg', snapshot: '/dev-camera/snapshot.jpg' };
-let camera = CAMERA_PATHS[process.env.CAMERA]
-  ? { address: `http://localhost:${PORT}${CAMERA_PATHS[process.env.CAMERA]}`, mode: process.env.CAMERA }
-  : { address: '', mode: 'stream' };
-// lib/camera's rule: empty, or http(s):// with a host, printable ASCII without
-// spaces, quotes or angle brackets, at most 200 characters.
+const CAMERA_LOGIN = { user: 'cat', password: 'whiskers' };
+const RELAY_AVAILABLE = process.env.PSRAM !== '0';
+const lockedPath = path => path.replace('/dev-camera/', '/dev-camera/locked/');
+let camera = { address: '', mode: 'stream', relay: true, user: '', password: '' };
+if (CAMERA_PATHS[process.env.CAMERA]) {
+  const login = process.env.CAMERA_LOGIN === '1';
+  const path = CAMERA_PATHS[process.env.CAMERA];
+  camera = { ...camera, address: `http://localhost:${PORT}${login ? lockedPath(path) : path}`, mode: process.env.CAMERA,
+    ...(login ? CAMERA_LOGIN : {}) };
+}
+// lib/camera's relayed(): a board with PSRAM, an http:// camera, the relay on
+// (a login always turns it on).
+const cameraRelayed = () => RELAY_AVAILABLE && !!camera.address && /^http:\/\//i.test(camera.address)
+  && (camera.relay || !!camera.user);
+// As GET /api/camera: never the login, only whether one is saved.
+const cameraView = () => ({ address: camera.address, mode: camera.mode, relay: camera.relay,
+  credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
+// lib/camera's rules (applyUpdate): empty, or http(s):// with a host, printable
+// ASCII without spaces, quotes or angle brackets, at most 200 characters; a
+// login in the address moves to the login fields; an empty user name or
+// password keeps the saved one; a login needs PSRAM and http://.
 function putCamera(body) {
-  const address = body.address;
+  let address = body.address;
   if (typeof address !== 'string' || address.length > 200
     || (address && (!/^https?:\/\/([^/?#@]*@)?[^/?#:@]+/i.test(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
     return [400, { error: 'invalid_camera_address' }];
   }
   if (body.mode !== undefined && !['stream', 'snapshot'].includes(body.mode)) return [400, { error: 'invalid_camera_mode' }];
-  camera = { address, mode: body.mode ?? 'stream' };
-  return [200, camera];
+  if (body.relay !== undefined && typeof body.relay !== 'boolean') return [400, { error: 'invalid_request' }];
+  const next = { address, mode: body.mode ?? 'stream', relay: body.relay ?? (camera.address ? camera.relay : true),
+    user: '', password: '' };
+  if (address) {
+    if (body.credentials !== false) Object.assign(next, { user: camera.user, password: camera.password });
+    const inline = /^(https?:\/\/)([^/?#@]*)@/i.exec(address);
+    if (inline) {
+      const [user, ...rest] = inline[2].split(':');
+      Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: decodeURIComponent(user),
+        password: decodeURIComponent(rest.join(':')) });
+    }
+    if (body.user) next.user = body.user;
+    if (body.password) next.password = body.password;
+    const printable = text => /^[\x20-\x7e]*$/.test(text);
+    if (typeof next.user !== 'string' || next.user.length > 64 || !printable(next.user) || next.user.includes(':')
+      || (!next.user && next.password)) return [400, { error: 'invalid_camera_user' }];
+    if (typeof next.password !== 'string' || next.password.length > 64 || !printable(next.password)) {
+      return [400, { error: 'invalid_camera_password' }];
+    }
+    if (next.user) {
+      if (!RELAY_AVAILABLE) return [400, { error: 'camera_relay_unsupported' }];
+      if (!/^http:\/\//i.test(next.address)) return [400, { error: 'camera_relay_https' }];
+      next.relay = true;
+    }
+  }
+  camera = next;
+  return [200, cameraView()];
+}
+// The Camera relay: the camera's answer passed on as is, at most two at once.
+let relayViewers = 0;
+function relayCamera(request, response) {
+  const fail = (code, error) => send(response, code, { error });
+  if (!cameraRelayed()) return fail(404, 'camera_not_relayed');
+  if (relayViewers >= 2) return fail(503, 'camera_busy');
+  relayViewers++;
+  let released = false;
+  const release = () => { if (!released) { released = true; relayViewers--; } };
+  const headers = { 'User-Agent': 'CatWandConnect' };
+  if (camera.user) headers.Authorization = `Basic ${Buffer.from(`${camera.user}:${camera.password}`).toString('base64')}`;
+  const upstream = httpGet(camera.address, { headers, timeout: 3000 }, answer => {
+    const type = answer.headers['content-type'] || '';
+    const error = answer.statusCode === 401 || answer.statusCode === 403 ? 'camera_auth'
+      : answer.statusCode < 200 || answer.statusCode > 299 || !/^(image|multipart)\//i.test(type) ? 'camera_bad_response' : '';
+    if (error) {
+      answer.resume();
+      release();
+      return fail(502, error);
+    }
+    response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    answer.pipe(response);
+    answer.on('end', release);
+  });
+  upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
+  upstream.on('error', () => {
+    release();
+    if (!response.headersSent) fail(502, 'camera_unreachable');
+    else response.destroy();
+  });
+  // The phone went away: close the camera connection at once.
+  response.on('close', () => { upstream.destroy(); release(); });
 }
 // Remote access (GET/PUT /api/remote-access): a valid key connects through the
 // relay after 3 s. A key containing "expired" ends in key_expired instead,
@@ -712,7 +792,7 @@ const API = {
     mqtt = { ...next, connected: false, error: next.enabled ? 'unreachable' : '' };
     return [200, mqtt];
   },
-  'GET /api/camera': () => [200, camera],
+  'GET /api/camera': () => [200, cameraView()],
   'PUT /api/camera': putCamera,
   'GET /api/hardware': () => [200, hardware],
   'PUT /api/hardware': putHardware,
@@ -784,11 +864,20 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': image.length });
     return setTimeout(() => response.end(image), 800);
   }
-  if (url.pathname === CAMERA_PATHS.snapshot) {
+  if (url.pathname === '/api/camera/stream' && request.method === 'GET') return relayCamera(request, response);
+  const cameraPath = url.pathname.replace('/dev-camera/locked/', '/dev-camera/');
+  if (cameraPath !== url.pathname) {
+    const expected = `Basic ${Buffer.from(`${CAMERA_LOGIN.user}:${CAMERA_LOGIN.password}`).toString('base64')}`;
+    if (request.headers.authorization !== expected) {
+      response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="dev-camera"', 'Content-Type': 'text/plain' });
+      return response.end('Unauthorized');
+    }
+  }
+  if (cameraPath === CAMERA_PATHS.snapshot) {
     response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' });
     return response.end(cameraFrame());
   }
-  if (url.pathname === CAMERA_PATHS.stream) {
+  if (cameraPath === CAMERA_PATHS.stream) {
     response.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=frame', 'Cache-Control': 'no-store' });
     const timer = setInterval(() => {
       const jpeg = cameraFrame();
@@ -876,7 +965,7 @@ Wi-Fi network: ${hide(i.ssid, 'wifi-network')}
 IP address: ${hide(i.ip, 'ip')}
 MAC address: ${hide(i.mac, 'mac')}
 Home Assistant (MQTT): ${mqtt.enabled ? 'enabled, not connected' : 'disabled'}
-${remoteReport(full)}Camera: ${camera.address ? `${camera.mode}, ${hide(camera.address, 'camera')}` : 'none'}
+${remoteReport(full)}Camera: ${camera.address ? `${camera.mode}, ${hide(camera.address, 'camera')}, ${cameraRelayed() ? 'through the robot' : 'loaded by the phone'}${camera.user ? `, login saved (${hide(camera.user, 'camera-user')})` : ''}` : 'none'}
 
 Settings: ${JSON.stringify(robot.settings)}
 Hardware: ${JSON.stringify(hardware)}
