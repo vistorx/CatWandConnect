@@ -498,6 +498,9 @@
   "camera.hide": "Joystick seul",
   "camera.error": "L'image de la caméra ne se charge pas.",
   "camera.error.help": "Pourquoi ?",
+  "camera.rotate.landscape": "Plein écran, téléphone à l'horizontale",
+  "camera.rotate.portrait": "Revenir à la vue verticale",
+  "camera.rotate.hint": "Tourne ton téléphone à l'horizontale pour la vue plein écran.",
   "error.invalid_camera_address": "Utilise une adresse qui commence par http:// ou https://, sans espaces. Pour une caméra RTSP, passe par go2rtc (vois le guide).",
   "error.invalid_camera_mode": "Choisis un flux vidéo ou un instantané.",
   "error.storage": "Le robot n'a pas pu l'enregistrer. Réessaie."

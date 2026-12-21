@@ -591,5 +591,44 @@ body.camera-on .stage .camera-toggle { border-color: rgb(255 255 255 / 40%); bac
   }
   body.camera-on .camera-error { right: auto; max-width: 60%; top: 3.5rem; left: max(.75rem, env(safe-area-inset-left)); border-radius: .5rem; }
 }
+.camera-rotate { display: none; }
+body.camera-on .stage .camera-rotate:not([hidden]) {
+  display: flex;
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+}
+.camera-rotate.to-portrait svg { transform: rotate(90deg); }
+.camera-rotate-hint {
+  position: absolute;
+  top: 3.5rem;
+  right: .5rem;
+  max-width: 70%;
+  margin: 0;
+  padding: .4rem .7rem;
+  border-radius: .5rem;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: .85rem;
+}
+/* The error line leaves room for the rotate button. */
+body.camera-on .camera-error { padding-right: 3.5rem; }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.camera-on .stage .camera-rotate:not([hidden]) {
+    top: max(.75rem, env(safe-area-inset-top));
+    right: max(.75rem, env(safe-area-inset-right));
+  }
+  body.camera-on .camera-error { padding-right: .75rem; }
+}
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }

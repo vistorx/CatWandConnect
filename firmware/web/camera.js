@@ -65,6 +65,52 @@ const Camera = (() => {
     el('camera-error').hidden = true;
   }
 
+  // The rotate button (phones only, camera on): upright, it switches to the
+  // full-screen landscape view; sideways, back to upright. Locking the
+  // orientation needs full screen and isn't offered everywhere (iOS Safari):
+  // then a short hint asks to turn the phone.
+  const phone = window.matchMedia('(pointer: coarse)');
+  const landscape = window.matchMedia('(orientation: landscape)');
+  let hintTimer = null;
+
+  function renderRotate() {
+    const button = el('camera-rotate');
+    button.hidden = !(phone.matches && document.body.classList.contains('camera-on'));
+    const label = I18n.t(landscape.matches ? 'camera.rotate.portrait' : 'camera.rotate.landscape');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.classList.toggle('to-portrait', landscape.matches);
+  }
+
+  function showRotateHint() {
+    const hint = el('camera-rotate-hint');
+    hint.hidden = false;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { hint.hidden = true; }, 3000);
+  }
+
+  async function rotate() {
+    const orientation = screen.orientation;
+    if (landscape.matches) {
+      try { if (orientation && orientation.unlock) orientation.unlock(); } catch { /* not locked */ }
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch { /* already out */ }
+      }
+      return;
+    }
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+      await orientation.lock('landscape');
+    } catch {
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch { /* already out */ }
+      }
+      showRotateHint();
+    }
+  }
+
   function render() {
     const set = !!config.address;
     const shown = set && !hiddenByOwner();
@@ -75,6 +121,7 @@ const Camera = (() => {
     el('camera-toggle').setAttribute('aria-pressed', String(shown));
     if (shown && !running) start();
     if (!shown && running) stop();
+    renderRotate();
   }
 
   function onLoad() {
@@ -100,6 +147,15 @@ const Camera = (() => {
     el('camera').alt = I18n.t('camera.alt');
     el('camera').addEventListener('load', onLoad);
     el('camera').addEventListener('error', onError);
+    el('camera-rotate').addEventListener('click', rotate);
+    landscape.addEventListener('change', renderRotate);
+    phone.addEventListener('change', renderRotate);
+    // Leaving full screen (back gesture) lets the phone turn freely again.
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch { /* not locked */ }
+      }
+    });
     el('camera-toggle').addEventListener('click', () => {
       remember(document.body.classList.contains('camera-on'));
       render();

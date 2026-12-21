@@ -498,6 +498,9 @@
   "camera.hide": "Joystick only",
   "camera.error": "The camera image doesn't load.",
   "camera.error.help": "Why?",
+  "camera.rotate.landscape": "Full screen, phone sideways",
+  "camera.rotate.portrait": "Back to the upright view",
+  "camera.rotate.hint": "Turn your phone sideways for the full-screen view.",
   "error.invalid_camera_address": "Use an address starting with http:// or https://, without spaces. For an RTSP camera, go through go2rtc (see the guide).",
   "error.invalid_camera_mode": "Choose a video stream or a snapshot.",
   "error.storage": "The robot could not save it. Try again."

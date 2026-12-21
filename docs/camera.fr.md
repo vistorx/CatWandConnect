@@ -28,7 +28,7 @@ Pour ne plus l'utiliser, appuie sur **Retirer la caméra** au même endroit.
 
 - **Le joystick sur l'image.** Le joystick devient transparent sur l'image de la caméra et fonctionne comme d'habitude : fais glisser, la baguette suit ; relâche, elle s'arrête. Le curseur de vitesse, la session de jeu et Ranger restent en dessous.
 - **Joystick seul.** Le bouton dans le coin de l'image passe au joystick seul, et revient avec **Afficher la caméra**. Chaque téléphone retient son choix. Avec le joystick seul, la page arrête de charger l'image.
-- **Téléphone tenu à l'horizontale.** L'image remplit l'écran, le joystick est à droite et **Ranger** en bas à gauche. Remets le téléphone droit pour la session de jeu et le curseur de vitesse.
+- **Téléphone tenu à l'horizontale.** L'image remplit l'écran, le joystick est à droite et **Ranger** en bas à gauche. Remets le téléphone droit pour la session de jeu et le curseur de vitesse. Sur un téléphone, le bouton de rotation en haut à droite de l'image le fait pour toi : il passe en plein écran à l'horizontale, puis revient à la verticale. Là où le navigateur ne peut pas tourner la vue (iPhone), il te rappelle de tourner le téléphone.
 - **Loin de chez toi.** Avec l'[accès à distance](remote-access.fr.md), la page du robot s'ouvre mais pas l'image de la caméra : ton téléphone ne peut pas joindre la caméra depuis l'extérieur. Appuie sur **Joystick seul**.
 
 ## Trouver l'adresse de la caméra

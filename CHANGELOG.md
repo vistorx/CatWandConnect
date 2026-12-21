@@ -6,6 +6,10 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+### Highlights
+
+- **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
+
 ## 0.3.0-beta.2 - 2026-12-16
 
 **Watch your cat while you play, and set up Remote access in a few taps.** Add your IP camera and its image shows behind the joystick. Remote access gets a step-by-step setup with a QR code, and now runs on an ESP32-S3 with PSRAM: on a classic ESP32 it no longer crashes the robot.
