@@ -51,11 +51,13 @@ struct ReportData {
   std::string remoteDeviceName;  // its name there
   int64_t remoteKeyExpiry = 0;   // Unix time, 0 = never or not known
 
-  // The Camera address (personal: it may hold the camera's credentials) and
-  // how the Device interface loads it. Empty address: no camera.
+  // The Camera address (personal) and how the Device interface loads it.
+  // Empty address: no camera. Never the camera's password.
   std::string cameraAddress;
-  std::string cameraMode;  // camera::modeName()
-  std::string cameraHost;  // camera::hostOf(), hidden wherever it appears alone
+  std::string cameraMode;      // camera::modeName()
+  std::string cameraHost;      // camera::hostOf(), hidden wherever it appears alone
+  bool cameraRelayed = false;  // camera::relayed(): the phone loads it from the robot
+  std::string cameraUser;      // the camera's login user name, empty: none
 
   // Other personal values that may appear in the log, with their label, such
   // as a Wi-Fi network typed in the setup page but never saved.
@@ -63,7 +65,7 @@ struct ReportData {
 };
 
 // `redacted`: personal data replaced (see Redactor), for anything sent to
-// support. The MQTT password is never part of the report.
+// support. The MQTT and camera passwords are never part of the report.
 std::string reportText(const ReportData& data, bool redacted);
 
 // The Device ID for a random 32-bit number: 8 lowercase hex digits.

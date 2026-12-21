@@ -1,6 +1,6 @@
 {
   "name": "camera",
   "version": "0.0.0",
-  "description": "The robot's camera address: which camera image the Device interface shows, checked and kept in flash. Pure C++17.",
+  "description": "The robot's camera: which camera image the Device interface shows and its optional login, checked and kept in flash, and the pure parts of the Camera relay. Pure C++17.",
   "license": "GPL-3.0-or-later"
 }

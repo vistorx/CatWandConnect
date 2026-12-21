@@ -321,7 +321,7 @@ Off by default ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-acce
 | `address` | The robot's IPv4 address on the tailnet, `""` until known. Open `http://<address>/` from a device on the same tailnet. |
 | `deviceName` | The robot's name on the tailnet: its hostname. |
 | `keyExpiry` | When the robot's key expires (Unix time), `null` for never or not known yet. |
-| `routes` | The provider can offer routes to other devices of the home network (for the camera, later). |
+| `routes` | The provider can offer routes to other devices of the home network. Not used: the robot relays the camera's image itself ([Camera](#camera)). |
 | `viaRemoteAccess` | This request came over remote access (from `100.64.0.0/10`). |
 
 The auth key is never returned, logged or put in the Diagnostic report.
@@ -335,22 +335,30 @@ The auth key is never returned, logged or put in the Diagnostic report.
 
 ### Camera
 
-The Camera address: an IP camera whose image the Device interface shows behind the joystick ([Camera](camera.md)). The browser loads the image straight from the camera; the robot only keeps the address and never connects to the camera. `GET /api/camera` (no PIN: the main screen needs it) returns:
+The Camera address: an IP camera whose image the Device interface shows behind the joystick ([Camera](camera.md)), with the camera's optional login. On a board with PSRAM the robot relays the image (the Camera relay, below); otherwise the browser loads it straight from the camera. `GET /api/camera` (no PIN: the main screen needs it) returns:
 
 ```json
-{"address": "http://192.168.1.50:8080/video", "mode": "stream"}
+{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "relayed": true}
 ```
 
 | Field | Meaning |
 |---|---|
-| `address` | The image's address, `""` for no camera. |
+| `address` | The image's address, `""` for no camera. Never holds a login. |
 | `mode` | `stream`: an MJPEG stream, shown as is. `snapshot`: a JPEG image, fetched again about every second. |
+| `relay` | The owner's choice: show the image through the robot (on by default). |
+| `credentials` | Whether a camera login (user name and password) is saved. The login itself is never returned. |
+| `relayAvailable` | Whether this board can relay: it has PSRAM. Without it, no relay and no login. |
+| `relayed` | Whether the page loads the image from `GET /api/camera/stream`: the board can relay, the address is `http://`, and the relay is on (a login always turns it on). Otherwise it loads `address` itself. |
 
-Anyone who can open the robot's page can read the address, credentials included. It is personal data: the redacted Diagnostic report shows it as `<camera>` and its host as `<camera-host>`; the robot never logs it, and doesn't send it to Home Assistant.
+Anyone who can open the robot's page can read the address, never the login. The address is personal data: the redacted Diagnostic report shows it as `<camera>`, its host as `<camera-host>` and the user name as `<camera-user>`; the password is never in the report. The robot never logs them, and doesn't send them to Home Assistant.
 
-🔒 `PUT /api/camera` with `{"address":"http://192.168.1.50:8080/video","mode":"stream"}` saves it (kept in flash across restarts and updates) and returns the same object as `GET`. `{"address":""}` removes the camera. `mode` is optional (`stream` when left out).
+🔒 `PUT /api/camera` with `{"address":"http://192.168.1.50:8080/video","mode":"stream","user":"admin","password":"…"}` saves it (kept in flash across restarts and updates) and returns the same object as `GET`. `{"address":""}` removes the camera and its login. `mode` is optional (`stream` when left out); `relay` (`true`/`false`) is optional, kept when left out. `user` and `password` are optional: left out or empty, the saved ones are kept; `"credentials": false` forgets the login. A `user:password@` in the address is moved to the login.
 
-- **Invalid:** `400` with `invalid_camera_address` (not empty and not `http://` or `https://` with a host, more than 200 characters, or spaces, quotes, `<`, `>`, `\`, `` ` `` or non-ASCII characters; RTSP is refused, browsers can't play it) or `invalid_camera_mode`. `500 {"error":"storage"}` if the flash write failed.
+- **Invalid:** `400` with `invalid_camera_address` (not empty and not `http://` or `https://` with a host, more than 200 characters, or spaces, quotes, `<`, `>`, `\`, `` ` `` or non-ASCII characters; RTSP is refused, browsers can't play it), `invalid_camera_mode`, `invalid_camera_user` (more than 64 characters, a colon, non-ASCII characters, or a password without a user name), `invalid_camera_password` (more than 64 characters or non-ASCII characters), `camera_relay_unsupported` (a login on a board without PSRAM) or `camera_relay_https` (a login with an `https://` address: the relay speaks http only). `500 {"error":"storage"}` if the flash write failed.
+
+`GET /api/camera/stream` (no PIN, like `GET /api/camera`) is the Camera relay: the robot connects to the camera (3 s timeout), with Basic auth when a login is saved, and passes its answer on with the camera's `Content-Type`: the MJPEG stream as it comes for `stream`, one JPEG per request for `snapshot` (the page adds `?_=<time>` to skip the cache). The robot closes the camera connection as soon as the browser goes away. At most two relayed images at once.
+
+- **Errors:** `404 camera_not_relayed` (no camera, or `relayed` is `false`), `503 camera_busy` (two images already relayed, or the robot is short of memory), `502 camera_auth` (the camera answered 401 or 403: wrong login), `502 camera_unreachable` (no connection, or no answer within 3 s), `502 camera_bad_response` (another status, or not an image).
 
 ### Hardware
 

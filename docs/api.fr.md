@@ -321,7 +321,7 @@ Désactivé par défaut ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-re
 | `address` | L'adresse IPv4 du robot sur le tailnet, `""` tant qu'elle n'est pas connue. Ouvre `http://<address>/` depuis un appareil du même tailnet. |
 | `deviceName` | Le nom du robot sur le tailnet : son nom d'hôte. |
 | `keyExpiry` | Quand la clé du robot expire (temps Unix), `null` si jamais ou pas encore connu. |
-| `routes` | Le fournisseur peut proposer des routes vers d'autres appareils du réseau de la maison (pour la caméra, plus tard). |
+| `routes` | Le fournisseur peut proposer des routes vers d'autres appareils du réseau de la maison. Pas utilisé : le robot relaie lui-même l'image de la caméra ([Caméra](#caméra)). |
 | `viaRemoteAccess` | Cette requête est arrivée par l'accès à distance (depuis `100.64.0.0/10`). |
 
 La clé d'authentification n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapport de diagnostic.
@@ -335,22 +335,30 @@ La clé d'authentification n'est jamais renvoyée, ni écrite dans le journal, n
 
 ### Caméra
 
-L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'image derrière le joystick ([Caméra](camera.fr.md)). Le navigateur charge l'image directement depuis la caméra ; le robot garde seulement l'adresse et ne se connecte jamais à la caméra. `GET /api/camera` (sans PIN : l'écran principal en a besoin) renvoie :
+L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'image derrière le joystick ([Caméra](camera.fr.md)), avec l'identifiant facultatif de la caméra. Sur une carte avec PSRAM, le robot relaie l'image (le relais de la caméra, plus bas) ; sinon le navigateur la charge directement depuis la caméra. `GET /api/camera` (sans PIN : l'écran principal en a besoin) renvoie :
 
 ```json
-{"address": "http://192.168.1.50:8080/video", "mode": "stream"}
+{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "relayed": true}
 ```
 
 | Champ | Signification |
 |---|---|
-| `address` | L'adresse de l'image, `""` sans caméra. |
+| `address` | L'adresse de l'image, `""` sans caméra. Ne contient jamais d'identifiant. |
 | `mode` | `stream` : un flux MJPEG, affiché tel quel. `snapshot` : une image JPEG, rechargée environ chaque seconde. |
+| `relay` | Le choix du propriétaire : afficher l'image via le robot (activé par défaut). |
+| `credentials` | Si un identifiant de caméra (nom d'utilisateur et mot de passe) est enregistré. L'identifiant lui-même n'est jamais renvoyé. |
+| `relayAvailable` | Si cette carte peut relayer : elle a de la PSRAM. Sans elle, pas de relais ni d'identifiant. |
+| `relayed` | Si la page charge l'image depuis `GET /api/camera/stream` : la carte peut relayer, l'adresse est en `http://`, et le relais est activé (un identifiant l'active toujours). Sinon elle charge `address` elle-même. |
 
-Toute personne qui peut ouvrir la page du robot peut lire l'adresse, identifiants compris. C'est une donnée personnelle : le rapport de diagnostic caviardé l'affiche comme `<camera>` et son hôte comme `<camera-host>` ; le robot ne l'écrit jamais dans son journal et ne l'envoie pas à Home Assistant.
+Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'identifiant. L'adresse est une donnée personnelle : le rapport de diagnostic masqué l'affiche comme `<camera>`, son hôte comme `<camera-host>` et le nom d'utilisateur comme `<camera-user>` ; le mot de passe n'est jamais dans le rapport. Le robot ne les écrit jamais dans son log et ne les envoie pas à Home Assistant.
 
-🔒 `PUT /api/camera` avec `{"address":"http://192.168.1.50:8080/video","mode":"stream"}` l'enregistre (gardée en flash après les redémarrages et les mises à jour) et renvoie le même objet que `GET`. `{"address":""}` retire la caméra. `mode` est facultatif (`stream` s'il manque).
+🔒 `PUT /api/camera` avec `{"address":"http://192.168.1.50:8080/video","mode":"stream","user":"admin","password":"…"}` l'enregistre (gardée en flash après les redémarrages et les mises à jour) et renvoie le même objet que `GET`. `{"address":""}` retire la caméra et son identifiant. `mode` est facultatif (`stream` s'il manque) ; `relay` (`true`/`false`) est facultatif, gardé s'il manque. `user` et `password` sont facultatifs : absents ou vides, ceux enregistrés sont gardés ; `"credentials": false` oublie l'identifiant. Un `utilisateur:motdepasse@` dans l'adresse est déplacé dans l'identifiant.
 
-- **Invalide :** `400` avec `invalid_camera_address` (ni vide, ni `http://` ou `https://` avec un hôte, plus de 200 caractères, ou des espaces, guillemets, `<`, `>`, `\`, `` ` `` ou caractères non ASCII ; le RTSP est refusé, les navigateurs ne savent pas le lire) ou `invalid_camera_mode`. `500 {"error":"storage"}` si l'écriture en flash a échoué.
+- **Invalide :** `400` avec `invalid_camera_address` (ni vide ni `http://` ou `https://` avec un hôte, plus de 200 caractères, ou des espaces, guillemets, `<`, `>`, `\`, `` ` `` ou caractères non ASCII ; le RTSP est refusé, les navigateurs ne savent pas le lire), `invalid_camera_mode`, `invalid_camera_user` (plus de 64 caractères, un deux-points, des caractères non ASCII, ou un mot de passe sans nom d'utilisateur), `invalid_camera_password` (plus de 64 caractères ou des caractères non ASCII), `camera_relay_unsupported` (un identifiant sur une carte sans PSRAM) ou `camera_relay_https` (un identifiant avec une adresse `https://` : le relais ne parle que http). `500 {"error":"storage"}` si l'écriture en flash a échoué.
+
+`GET /api/camera/stream` (sans PIN, comme `GET /api/camera`) est le relais de la caméra : le robot se connecte à la caméra (délai de 3 s), avec l'authentification Basic quand un identifiant est enregistré, et transmet sa réponse avec le `Content-Type` de la caméra : le flux MJPEG au fur et à mesure pour `stream`, un JPEG par requête pour `snapshot` (la page ajoute `?_=<heure>` pour éviter le cache). Le robot ferme la connexion à la caméra dès que le navigateur s'en va. Deux images relayées à la fois au plus.
+
+- **Erreurs :** `404 camera_not_relayed` (pas de caméra, ou `relayed` vaut `false`), `503 camera_busy` (deux images déjà relayées, ou le robot manque de mémoire), `502 camera_auth` (la caméra a répondu 401 ou 403 : mauvais identifiant), `502 camera_unreachable` (pas de connexion, ou pas de réponse en 3 s), `502 camera_bad_response` (un autre statut, ou pas une image).
 
 ### Matériel
 

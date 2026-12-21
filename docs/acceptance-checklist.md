@@ -350,8 +350,28 @@ With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible
 - [ ] Phone upright with the camera on: a rotate button sits in the image's top right corner (not on a computer). On Android Chrome, tapping it goes full screen sideways; tapping it again comes back upright, and the phone turns freely afterwards. On an iPhone, it shows "Turn your phone sideways for the full-screen view." for a few seconds.
 - [ ] A snapshot address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, without flashing blank.
 - [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back and reload: the image is back.
-- [ ] An address with `user:password@`: Settings shows the warning about the password and go2rtc; on Chrome the main screen says the image doesn't load.
+- [ ] An address with `user:password@` typed or pasted: the user name and password move to their own fields (on a board with PSRAM, Save keeps them on the robot; on a classic ESP32, Save says a login needs a board with PSRAM).
 - [ ] An `rtsp://` address, or one with a space: Save says to use http:// or https:// (go2rtc for RTSP), and nothing changes.
 - [ ] Restart the robot: the camera is still set. Remove the camera: the main screen is back to the joystick alone, with no switch button.
-- [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>"; the redacted one shows "Camera: stream, <camera>" and nowhere the camera's address, host or password.
+- [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>, …"; the redacted one shows "Camera: stream, <camera>, …" and nowhere the camera's address, host or password.
 - [ ] Home Assistant: the robot's entities (MQTT and Native integration) are unchanged, with no camera entity; the ready-made dashboard's Camera card, pointed at the camera's own Home Assistant entity, shows it live.
+
+## Camera relay
+
+On an ESP32-S3 with PSRAM (N16R8 / N8R8), with an `http://` camera that asks for a login (an ESP32-CAM serving `/stream` and `/capture` with Basic auth, for example), Remote access set up, and a second phone if possible. Keep the serial monitor open.
+
+- [ ] Settings → Hardware → Camera: "Show the image through the robot" is ticked. Type the address, the user name and the password, Save: "Saved."; the login fields come back empty with "unchanged if empty", and "Forget the camera login" shows. The serial log shows `[camera] address and login saved`, never the address or the login.
+- [ ] Open `http://<robot>/api/camera` in a browser: `"credentials":true`, `"relayed":true`, and neither the user name nor the password anywhere.
+- [ ] Main screen at home: the camera's live image shows behind the joystick, loaded from the robot (the image's address is `/api/camera/stream`, not the camera's).
+- [ ] Phone on mobile data, Wi-Fi off, Tailscale on, page opened at the robot's remote address: the camera's image shows as at home, and the joystick moves the wand.
+- [ ] Snapshot: the `/capture` address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, at home and through Remote access.
+- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back after a reload.
+- [ ] Camera unplugged: within about 3 seconds, the main screen says "The robot can't reach the camera…"; the joystick still works.
+- [ ] Two phones show the image at once; a third one says "Too many phones are showing the camera…". Tap "Joystick only" on one of the two, reload the third: it shows the image.
+- [ ] Close the page (or tap "Joystick only"): within a couple of seconds the serial log shows `[camera] relay closed after … phone gone`, and the camera shows no viewer.
+- [ ] After 10 minutes of streaming to two phones: the Info page's free memory stays above 40 KB (note the value, and the value with no camera shown), the joystick stays smooth, and the robot has not restarted (uptime).
+- [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>, through the robot, login saved (<the user name>)" and never the password; the redacted one shows `<camera>` and `<camera-user>` instead, and nowhere the address, host, user name or password.
+- [ ] Untick "Show the image through the robot" (with no login saved), Save: the phone loads the image straight from the camera at home; through Remote access it doesn't load.
+- [ ] An `https://` address: the relay box is greyed out and the hint says the robot relays http:// only; typing a user name and saving says a login only works with http://.
+- [ ] Update from 0.3.0-beta.2 with a camera saved: the camera is still set after the update; an address saved with `user:password@` now shows without it, with the login saved.
+- [ ] On a classic ESP32 (no PSRAM): the hint says the relay and a login need a board with PSRAM, the box and the login fields are greyed out, and the phone loads the image straight from the camera as before.

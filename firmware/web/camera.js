@@ -1,13 +1,19 @@
 // Camera on the main screen: the image of an IP camera behind the joystick
-// (GET /api/camera, docs/camera.md). The browser loads it straight from the
-// camera; the robot only keeps the address. An MJPEG stream is shown as is, a
-// JPEG snapshot is fetched again about every second. Whether the image shows
-// is remembered per phone.
+// (GET /api/camera, docs/camera.md). When the robot relays it (`relayed`),
+// the page loads it from the robot (/api/camera/stream, a relative address,
+// so it works at home and through Remote access alike); otherwise straight
+// from the camera's address. An MJPEG stream is shown as is, a JPEG snapshot
+// is fetched again about every second. Whether the image shows is remembered
+// per phone.
 const Camera = (() => {
   const STORAGE_KEY = 'cwc.camera';  // 'hidden': joystick only
   const SNAPSHOT_MS = 1000;
 
-  let config = { address: '', mode: 'stream' };
+  const RELAY_URL = '/api/camera/stream';
+
+  let config = { address: '', mode: 'stream', relayed: false };
+  let diagnosed = false;  // why a relayed image failed, asked once per start
+  let errorText = '';     // the robot's reason, kept while the image fails
   let snapshotTimer = null;
   let running = false;
 
@@ -30,10 +36,13 @@ const Camera = (() => {
     }
   }
 
+  const imageUrl = () => (config.relayed ? RELAY_URL : config.address);
+
   // The snapshot again, past the browser's cache.
   function snapshotUrl() {
-    const separator = config.address.includes('?') ? '&' : '?';
-    return `${config.address}${separator}_=${Date.now()}`;
+    const base = imageUrl();
+    const separator = base.includes('?') ? '&' : '?';
+    return `${base}${separator}_=${Date.now()}`;
   }
 
   function nextSnapshot() {
@@ -50,8 +59,10 @@ const Camera = (() => {
     running = true;
     clearTimeout(snapshotTimer);
     el('camera-error').hidden = true;
+    diagnosed = false;
+    errorText = '';
     image.hidden = false;
-    image.src = config.mode === 'snapshot' ? snapshotUrl() : config.address;
+    image.src = config.mode === 'snapshot' ? snapshotUrl() : imageUrl();
   }
 
   // Drops the image, which also closes an MJPEG stream: some cameras serve
@@ -128,6 +139,8 @@ const Camera = (() => {
     const image = el('camera');
     el('camera-error').hidden = true;
     image.classList.remove('failed');
+    diagnosed = false;
+    errorText = '';
     // The stage takes the camera's shape (16:9 until the first image).
     if (image.naturalWidth && image.naturalHeight) {
       el('stage').style.setProperty('--camera-ratio', `${image.naturalWidth} / ${image.naturalHeight}`);
@@ -135,10 +148,30 @@ const Camera = (() => {
     nextSnapshot();
   }
 
+  // The robot says why it couldn't relay the image (wrong login, camera off,
+  // too many phones). Reading only the status closes the relay at once.
+  async function diagnose() {
+    if (diagnosed || !config.relayed) return;
+    diagnosed = true;
+    const controller = new AbortController();
+    try {
+      const response = await fetch(`${RELAY_URL}?_=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
+      if (response.ok) return controller.abort();
+      const { error } = await response.json();
+      const key = `camera.error.${error}`;
+      if (I18n.t(key) !== key) {
+        errorText = I18n.t(key);
+        el('camera-error-text').textContent = errorText;
+      }
+    } catch { /* offline: keep the general message */ }
+  }
+
   function onError() {
     if (!running || !el('camera').getAttribute('src')) return;
     el('camera').classList.add('failed');  // no broken-image icon
+    el('camera-error-text').textContent = errorText || I18n.t('camera.error');
     el('camera-error').hidden = false;
+    diagnose();
     // A snapshot camera may come back: keep trying at the same pace.
     nextSnapshot();
   }
