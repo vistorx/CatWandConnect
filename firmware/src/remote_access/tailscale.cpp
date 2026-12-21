@@ -35,7 +35,7 @@ bool TailscaleProvider::start(const std::string& key, const std::string& deviceN
   config.enable_stun = true;
   config.enable_disco = true;
   config.max_peers = 32;  // CONFIG_ML_MAX_PEERS, lib/microlink/config/microlink_kconfig.h
-  config.advertise_routes = "";  // the camera's route comes with #271
+  config.advertise_routes = "";  // no route: the camera goes through the robot (camera relay, ADR 0016)
 
   ml_ = microlink_init(&config);
   if (ml_ == nullptr) {
