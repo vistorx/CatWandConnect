@@ -243,6 +243,23 @@ void test_report_shows_remote_access_and_redacts_its_address_and_name() {
   TEST_ASSERT_TRUE(contains(redacted, "Remote access key expires: 2027-01-01\n"));
 }
 
+void test_report_shows_netbird_and_redacts_its_address() {
+  ReportData d = withRemoteAccess();
+  d.remoteProvider = "netbird, self-hosted";
+  d.remoteAddress = "100.92.4.7";
+  d.remoteKeyExpiry = 0;
+  d.log += "[   21.000] [remote] address 100.92.4.7\n";
+  std::string redacted = reportText(d, true);
+  TEST_ASSERT_FALSE(contains(redacted, "100.92.4.7"));
+  TEST_ASSERT_TRUE(contains(redacted, "Remote access: connected through the relay (netbird, self-hosted)\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "Remote access address: <netbird-ip> (<hostname>)\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "[remote] address <netbird-ip>\n"));
+
+  d.remoteState = "restart_required";
+  d.remoteAddress = "";
+  TEST_ASSERT_TRUE(contains(reportText(d, true), "Remote access: restarting the robot to start it (netbird, self-hosted)\n"));
+}
+
 void test_report_says_when_remote_access_is_off() {
   std::string report = reportText(sample(), true);
   TEST_ASSERT_TRUE(contains(report, "Remote access: off\n"));
@@ -315,6 +332,7 @@ int main() {
   RUN_TEST(test_report_carries_the_play_session_journal_even_when_redacted);
   RUN_TEST(test_tailnet_names_are_replaced_without_being_told);
   RUN_TEST(test_report_shows_remote_access_and_redacts_its_address_and_name);
+  RUN_TEST(test_report_shows_netbird_and_redacts_its_address);
   RUN_TEST(test_report_says_when_remote_access_is_off);
   RUN_TEST(test_report_shows_the_camera_and_redacts_its_address);
   RUN_TEST(test_report_says_when_no_camera_is_set);

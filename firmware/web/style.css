@@ -312,6 +312,10 @@ a.button-link.primary { background: var(--accent); color: #fff; }
 .qr { align-self: center; width: min(15rem, 70vw); margin: .75rem 0; border-radius: .5rem; overflow: hidden; }
 .qr svg { display: block; width: 100%; height: auto; }
 .remote-wizard #body > button.secondary { margin-top: .75rem; }
+.choices { display: grid; gap: .75rem; }
+label.choice { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; font-size: .95rem; }
+label.choice input { margin-top: .2rem; flex: none; }
+label.choice:has(input:checked) { border-color: var(--accent); }
 
 .link-button { display: inline-block; margin: .25rem 0 1rem; font-weight: 600; }
 .link-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; margin: .25rem 0 1rem; }

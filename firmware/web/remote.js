@@ -1,17 +1,29 @@
-// Remote access setup wizard: the Tailscale account, the auth key, the phone
-// app, then the robot's remote address with its QR code. Drives
-// GET/🔒PUT /api/remote-access (docs/api.md); the open step is in the URL
-// hash, so the main screen's banner can link to a step (remote.html#key).
+// Remote access setup wizard: the service (Tailscale or NetBird), its
+// account, the key, the phone app, then the robot's remote address with its
+// QR code. Drives GET/🔒PUT /api/remote-access (docs/api.md); the open step
+// is in the URL hash, so the main screen's banner can link to a step
+// (remote.html#key).
 const $ = id => document.getElementById(id);
 
-const STEPS = ['account', 'key', 'paste', 'connect', 'app', 'done'];
+const STEPS = ['provider', 'account', 'key', 'paste', 'connect', 'app', 'done'];
 const LINKS = {
-  signup: 'https://login.tailscale.com/start',
-  keys: 'https://login.tailscale.com/admin/settings/keys',
-  machines: 'https://login.tailscale.com/admin/machines',
-  appStore: 'https://apps.apple.com/app/tailscale/id1470499037',
-  googlePlay: 'https://play.google.com/store/apps/details?id=com.tailscale.ipn',
+  tailscale: {
+    signup: 'https://login.tailscale.com/start',
+    keys: 'https://login.tailscale.com/admin/settings/keys',
+    machines: 'https://login.tailscale.com/admin/machines',
+    appStore: 'https://apps.apple.com/app/tailscale/id1470499037',
+    googlePlay: 'https://play.google.com/store/apps/details?id=com.tailscale.ipn',
+  },
+  netbird: {
+    signup: 'https://app.netbird.io/',
+    keys: 'https://app.netbird.io/setup-keys',
+    appStore: 'https://apps.apple.com/app/netbird-p2p-vpn/id6469329339',
+    googlePlay: 'https://play.google.com/store/apps/details?id=io.netbird.client',
+  },
 };
+const KEY_PLACEHOLDER = { tailscale: 'tskey-auth-…', netbird: 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' };
+const NETBIRD_CLOUD = 'https://api.netbird.io';
+const PROVIDER_KEY = 'cwc.remote-provider';  // the service picked in step 1, until Connect saves it
 const POLL_MS = 2000;
 // The parts list's board advice, in the page's language.
 const WHICH_BOARD = {
@@ -22,6 +34,25 @@ const WHICH_BOARD = {
 let step = null;
 let remote = null;  // the last GET /api/remote-access
 let poll = null;
+
+// The service this setup is for: picked in step 1, else the robot's.
+function provider() {
+  let picked = null;
+  try { picked = sessionStorage.getItem(PROVIDER_KEY); } catch { /* private browsing */ }
+  const ids = (remote?.providers || []).filter(p => p.available).map(p => p.id);
+  if (picked && ids.includes(picked)) return picked;
+  return remote?.provider || 'tailscale';
+}
+function pick(id) {
+  try { sessionStorage.setItem(PROVIDER_KEY, id); } catch { /* private browsing */ }
+}
+const links = () => LINKS[provider()] || LINKS.tailscale;
+// The wizard's text for this service: NetBird has its own where it differs.
+function tk(name) {
+  const own = `remote.wizard.${provider()}.${name}`;
+  return I18n.t(own) !== own ? own : `remote.wizard.${name}`;
+}
+const tt = (name, vars) => I18n.t(tk(name), vars);
 
 const connected = () => !!remote && remote.state.startsWith('connected');
 const address = () => (remote && remote.address ? `http://${remote.address}/` : '');
@@ -75,8 +106,8 @@ function show(next) {
   poll = null;
   const n = STEPS.indexOf(step);
   $('progress').textContent = I18n.t('calibration.progress', { n: n + 1, total: STEPS.length });
-  $('step-title').textContent = I18n.t(`remote.wizard.${step}.title`);
-  $('step-text').textContent = I18n.t(`remote.wizard.${step}.text`);
+  $('step-title').textContent = tt(`${step}.title`);
+  $('step-text').textContent = tt(`${step}.text`);
 
   const primary = $('primary');
   const secondary = $('secondary');
@@ -92,30 +123,55 @@ function show(next) {
 }
 
 const RENDER = {
+  // One service at a time; both need PSRAM, so both are offered or neither.
+  provider() {
+    const ids = (remote?.providers || [{ id: 'tailscale', available: true }]).filter(p => p.available).map(p => p.id);
+    const chosen = provider();
+    $('body').innerHTML = `
+      <fieldset class="choices">
+        ${ids.map(id => `<label class="choice"><input type="radio" name="provider" value="${id}"${id === chosen ? ' checked' : ''}>
+          <span>${I18n.t(`remote.wizard.provider.${id}`)}</span></label>`).join('')}
+      </fieldset>`;
+    document.querySelectorAll('input[name=provider]').forEach(input => input.addEventListener('change', () => pick(input.value)));
+    $('primary').onclick = () => {
+      pick(document.querySelector('input[name=provider]:checked')?.value || chosen);
+      go('account');
+    };
+  },
+
   account() {
     $('body').innerHTML = `
-      ${external(LINKS.signup, 'remote.wizard.account.link')}
-      <p class="hint">${I18n.t('remote.wizard.account.have')}</p>`;
+      ${external(links().signup, tk('account.link'))}
+      <p class="hint">${tt('account.have')}</p>`;
   },
 
   key() {
     $('body').innerHTML = `
-      ${external(LINKS.keys, 'remote.wizard.key.link')}
+      ${external(links().keys, tk('key.link'))}
       <ol class="wizard-list">
-        ${['1', '2', '3', '4', '5'].map(i => `<li>${I18n.t(`remote.wizard.key.${i}`)}</li>`).join('')}
-      </ol>`;
+        ${['1', '2', '3', '4', '5'].map(i => `<li>${tt(`key.${i}`)}</li>`).join('')}
+      </ol>
+      ${provider() === 'netbird' ? `<p class="hint">${tt('key.self')}</p>` : ''}`;
   },
 
   paste() {
+    const netbird = provider() === 'netbird';
+    const same = remote?.enabled && remote.provider === provider();
+    const server = netbird && remote?.provider === 'netbird' && remote.managementUrl !== NETBIRD_CLOUD ? remote.managementUrl || '' : '';
     $('body').innerHTML = `
       <fieldset>
         <div class="field wide">
-          <label for="key">${I18n.t('remote.key')}</label>
-          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="tskey-auth-…">
+          <label for="key">${I18n.t(netbird ? 'remote.key.netbird' : 'remote.key')}</label>
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="${KEY_PLACEHOLDER[provider()] || ''}">
         </div>
+        ${netbird ? `<div class="field wide">
+          <label for="server">${I18n.t('remote.wizard.paste.server')}</label>
+          <input id="server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="${NETBIRD_CLOUD}" value="${escape(server)}">
+        </div>
+        <p class="hint">${I18n.t('remote.wizard.paste.server_hint')}</p>` : ''}
       </fieldset>
       <p class="hint">${I18n.t('remote.wizard.paste.private')}</p>
-      ${remote?.enabled ? `<p class="hint">${I18n.t('remote.wizard.paste.saved')}
+      ${same ? `<p class="hint">${I18n.t('remote.wizard.paste.saved')}
         <button type="button" class="text-button" id="keep">${I18n.t('remote.wizard.paste.keep')}</button></p>` : ''}`;
     $('keep')?.addEventListener('click', () => go('connect'));
     const primary = $('primary');
@@ -137,11 +193,11 @@ const RENDER = {
   app() {
     $('body').innerHTML = `
       <div class="link-stack store-links">
-        ${external(LINKS.appStore, 'remote.wizard.app.ios')}
-        ${external(LINKS.googlePlay, 'remote.wizard.app.android')}
+        ${external(links().appStore, tk('app.ios'))}
+        ${external(links().googlePlay, tk('app.android'))}
       </div>
       <ol class="wizard-list">
-        ${['1', '2', '3'].map(i => `<li>${I18n.t(`remote.wizard.app.${i}`)}</li>`).join('')}
+        ${['1', '2', '3'].map(i => `<li>${tt(`app.${i}`)}</li>`).join('')}
       </ol>`;
   },
 
@@ -167,18 +223,25 @@ const RENDER = {
   },
 };
 
+// An error in the chosen service's words when it has its own (error.invalid_key.netbird).
+function errorText(error) {
+  const own = `error.${error}.${provider()}`;
+  return I18n.t(I18n.t(own) !== own ? own : `error.${error}`);
+}
+
 // The key goes to the robot; the robot answers at once with `connecting`.
 async function connect() {
   const key = $('key').value.trim();
-  const body = { enabled: true };
+  const body = { enabled: true, provider: provider() };
   if (key) body.key = key;
+  if ($('server')) body.managementUrl = $('server').value.trim();
   $('primary').disabled = true;
   const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
   $('primary').disabled = false;
   if (data.error === 'pin_required') return;
   if (!ok) {
-    say('error', I18n.t(`error.${data.error || 'invalid_request'}`));
-    $('key').focus();
+    say('error', errorText(data.error || 'invalid_request'));
+    (data.error === 'invalid_url' ? $('server') : $('key')).focus();
     return;
   }
   remote = data;
@@ -191,7 +254,7 @@ function renderState() {
   if (step !== 'connect' || !remote) return;
   const state = remote.state;
   $('state').textContent = I18n.t(`remote.state.${state}`);
-  $('state-help').innerHTML = I18n.t(`remote.wizard.connect.${state}`, { report: `<a href="info.html">${I18n.t('nav.info')}</a>` });
+  $('state-help').innerHTML = tt(`connect.${state}`, { report: `<a href="info.html">${I18n.t('nav.info')}</a>` });
   $('primary').disabled = !connected();
   $('primary').textContent = I18n.t('remote.wizard.next');
   $('primary').onclick = () => go('app');
@@ -214,7 +277,7 @@ function renderExpiry() {
   }
   const date = new Date(remote.keyExpiry * 1000).toLocaleDateString(document.documentElement.lang);
   box.innerHTML = `<div class="note"><p>${I18n.t('remote.wizard.expiry', { date, name: `<b>${escape(remote.deviceName || '')}</b>` })}</p>
-    ${external(LINKS.machines, 'remote.wizard.expiry.link')}</div>`;
+    ${external(LINKS.tailscale.machines, 'remote.wizard.expiry.link')}</div>`;
 }
 
 // --- QR code, drawn here (qrcode.js), no outside service ---------------------------

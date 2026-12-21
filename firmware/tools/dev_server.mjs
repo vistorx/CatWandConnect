@@ -167,42 +167,78 @@ function relayCamera(request, response) {
 }
 // Remote access (GET/PUT /api/remote-access): a valid key connects through the
 // relay after 3 s. A key containing "expired" ends in key_expired instead,
-// "error" in error, "direct" in connected_direct, and "slow" stays connecting,
-// so the setup wizard (remote.html) can show every state.
+// "error" in error, "direct" in connected_direct (Tailscale only: NetBird is
+// always through its relay), and "slow" stays connecting, so the setup wizard
+// (remote.html) can show every state; NetBird setup keys are UUIDs, so there
+// the words go in hexadecimal: a key starting with "E" expires, with "0"
+// errs, with "5" stays slow.
 // REMOTE=<state> starts in that state (off, connecting, connected_direct,
-// connected_relay, key_expired, error, unsupported); REMOTE_VIA=1 treats every
-// request as coming over remote access, so a firmware update asks for its
-// second confirmation and the wizard offers the home-screen tip.
+// connected_relay, key_expired, error, unsupported, restart_required);
+// REMOTE_PROVIDER=netbird starts with NetBird chosen; REMOTE_VIA=1 treats
+// every request as coming over remote access, so a firmware update asks for
+// its second confirmation and the wizard offers the home-screen tip.
 // REMOTE_EXPIRY_DAYS=<n> makes the robot's key expire in n days (default 180,
 // negative = already past, `never` = no expiry), for the main screen's banner.
-const REMOTE_ADDRESS = '100.101.102.103';
+// Like the robot, NetBird's client starts once per boot: once it ran, a new
+// start shows restart_required for 3 s (the simulated restart), then connects.
+const REMOTE_ADDRESS = { tailscale: '100.101.102.103', netbird: '100.92.4.7' };
+const NETBIRD_CLOUD = 'https://api.netbird.io';
 const EXPIRY_DAYS = process.env.REMOTE_EXPIRY_DAYS ?? '180';
 const remoteExpiry = EXPIRY_DAYS === 'never' ? null : Math.floor(Date.now() / 1000 + Number(EXPIRY_DAYS) * 86400);
-let remote = { enabled: false, state: 'off', key: '', since: 0 };
+const remoteProvider = process.env.REMOTE_PROVIDER === 'netbird' ? 'netbird' : 'tailscale';
+let remote = { enabled: false, state: 'off', key: '', since: 0, provider: remoteProvider,
+  server: remoteProvider === 'netbird' ? NETBIRD_CLOUD : '' };
 if (process.env.REMOTE) {
-  remote = { enabled: process.env.REMOTE !== 'off' && process.env.REMOTE !== 'unsupported', state: process.env.REMOTE,
-    key: 'tskey-auth-simulated', since: 0 };
+  remote = { ...remote, enabled: process.env.REMOTE !== 'off' && process.env.REMOTE !== 'unsupported',
+    state: process.env.REMOTE, key: remoteProvider === 'netbird' ? 'A616097E-FCF0-48FA-9354-CA4A61142761' : 'tskey-auth-simulated',
+    since: process.env.REMOTE === 'restart_required' ? Date.now() : 0 };
 }
+let netbirdRan = remote.enabled && remote.provider === 'netbird';  // in this simulated boot
 const viaRemote = () => process.env.REMOTE_VIA === '1';
-const REMOTE_OUTCOMES = [['expired', 'key_expired'], ['error', 'error'], ['direct', 'connected_direct'], ['slow', 'connecting']];
+const REMOTE_OUTCOMES = {
+  tailscale: [['expired', 'key_expired'], ['error', 'error'], ['direct', 'connected_direct'], ['slow', 'connecting']],
+  netbird: [[/^E/i, 'key_expired'], [/^0/, 'error'], [/^5/, 'connecting']],
+};
+const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i };
+const REMOTE_SERVER = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/;
+const remoteAvailable = () => remote.state !== 'unsupported';
 function remoteView() {
+  if (remote.state === 'restart_required' && Date.now() - remote.since > 3000) {
+    remote.state = 'connecting';  // the simulated robot restarted
+    remote.since = Date.now();
+    netbirdRan = remote.provider === 'netbird';
+  }
   if (remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
-    remote.state = (REMOTE_OUTCOMES.find(([word]) => remote.key.includes(word)) || [])[1] || 'connected_relay';
+    const outcome = REMOTE_OUTCOMES[remote.provider].find(([word]) => (word instanceof RegExp ? word.test(remote.key) : remote.key.includes(word)));
+    remote.state = (outcome || [])[1] || 'connected_relay';
   }
   const connected = remote.state.startsWith('connected');
-  return { enabled: remote.enabled, state: remote.state, provider: 'tailscale',
-    address: connected ? REMOTE_ADDRESS : '', deviceName: info().hostname.replace(/\.local$/, ''),
-    keyExpiry: connected ? remoteExpiry : null, routes: true,
+  return { enabled: remote.enabled, state: remote.state, provider: remote.provider, managementUrl: remote.server,
+    providers: ['tailscale', 'netbird'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
+    address: connected ? REMOTE_ADDRESS[remote.provider] : '', deviceName: info().hostname.replace(/\.local$/, ''),
+    keyExpiry: connected && remote.provider === 'tailscale' ? remoteExpiry : null, routes: remote.provider === 'tailscale',
     viaRemoteAccess: viaRemote() };
 }
 function putRemote(body) {
   if (typeof body.enabled !== 'boolean') return [400, { error: 'invalid_request' }];
   const key = typeof body.key === 'string' ? body.key : '';
-  if (body.enabled && remote.state === 'unsupported') return [400, { error: 'unsupported' }];
-  if (body.enabled && !key && !remote.enabled) return [400, { error: 'key_required' }];
-  if (body.enabled && key && !/^tskey-[A-Za-z0-9-]{1,114}$/.test(key)) return [400, { error: 'invalid_key' }];
-  if (!body.enabled) remote = { enabled: false, state: 'off', key: '', since: 0 };
-  else if (key) remote = { enabled: true, state: 'connecting', key, since: Date.now() };
+  const provider = body.provider ?? remote.provider;
+  if (!(provider in REMOTE_KEYS)) return [400, { error: 'invalid_provider' }];
+  let server = '';
+  if (provider === 'netbird') {
+    server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
+    server ||= NETBIRD_CLOUD;
+  }
+  const sameDevice = remote.enabled && provider === remote.provider && server === remote.server;
+  if (body.enabled && !remoteAvailable()) return [400, { error: 'unsupported' }];
+  if (body.enabled && !key && !sameDevice) return [400, { error: 'key_required' }];
+  if (body.enabled && key && !REMOTE_KEYS[provider].test(key)) return [400, { error: 'invalid_key' }];
+  if (body.enabled && provider === 'netbird' && (server.length > 127 || !REMOTE_SERVER.test(server))) return [400, { error: 'invalid_url' }];
+  if (!body.enabled) remote = { ...remote, enabled: false, state: 'off', key: '', since: 0 };
+  else if (key) {
+    remote = { enabled: true, state: netbirdRan ? 'restart_required' : 'connecting', key, since: Date.now(), provider, server };
+    if (provider === 'netbird') netbirdRan = true;
+  }
   return [200, remoteView()];
 }
 let wrongPins = 0;
@@ -934,10 +970,11 @@ function remoteReport(full) {
   const r = remoteView();
   const words = { off: 'off', connecting: 'connecting', connected_direct: 'connected directly',
     connected_relay: 'connected through the relay', key_expired: 'key expired, a new key is needed',
-    error: 'error, retrying', unsupported: 'needs a board with PSRAM' };
+    error: 'error, retrying', unsupported: 'needs a board with PSRAM', restart_required: 'restarting the robot to start it' };
   if (r.state === 'off' || r.state === 'unsupported') return `Remote access: ${words[r.state]}\n`;
-  let text = `Remote access: ${words[r.state]} (tailscale)\n`;
-  if (r.address) text += `Remote access address: ${full ? r.address : '<tailnet-ip>'} (${r.deviceName})\n`;
+  const selfHosted = r.provider === 'netbird' && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
+  let text = `Remote access: ${words[r.state]} (${r.provider}${selfHosted})\n`;
+  if (r.address) text += `Remote access address: ${full ? r.address : `<${r.provider === 'netbird' ? 'netbird' : 'tailnet'}-ip>`} (${r.deviceName})\n`;
   if (r.keyExpiry) text += `Remote access key expires: ${new Date(r.keyExpiry * 1000).toISOString().slice(0, 10)}\n`;
   return text;
 }

@@ -309,11 +309,44 @@ async function mqttSection() {
 
 // --- Remote access (/api/remote-access) -------------------------------------------
 
+// What differs between the Remote access providers on this form.
+const REMOTE_PROVIDERS = {
+  tailscale: { key: 'remote.key', hint: 'remote.key.hint', link: 'remote.key.link',
+    keys: 'https://login.tailscale.com/admin/settings/keys', placeholder: 'tskey-auth-…' },
+  netbird: { key: 'remote.key.netbird', hint: 'remote.key.hint.netbird', link: 'remote.key.link.netbird',
+    keys: 'https://app.netbird.io/setup-keys', placeholder: 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' },
+};
+const NETBIRD_CLOUD = 'https://api.netbird.io';
+let remoteSaved = null;  // the last GET/PUT /api/remote-access
+
 function remoteState(data) {
   return I18n.t(`remote.state.${data.state}`);
 }
 
+// An error in the chosen provider's words when it has its own (error.invalid_key.netbird).
+function remoteError(error, provider) {
+  const own = `error.${error}.${provider}`;
+  return I18n.t(I18n.t(own) !== own ? own : `error.${error}`);
+}
+
+// Key and server fields for the provider picked in the list.
+function showRemoteProvider() {
+  const provider = $('remote-provider').value;
+  const p = REMOTE_PROVIDERS[provider] || REMOTE_PROVIDERS.tailscale;
+  const netbird = provider === 'netbird';
+  $('remote-server-row').hidden = !netbird;
+  $('remote-server-hint').hidden = !netbird;
+  $('remote-key-label').textContent = I18n.t(p.key);
+  $('remote-key-hint-text').textContent = I18n.t(p.hint);
+  $('remote-key-link').textContent = I18n.t(p.link);
+  $('remote-key-link').href = p.keys;
+  // Already on with this provider: a new key is only needed to replace an expired one.
+  const same = remoteSaved?.enabled && remoteSaved.provider === provider;
+  $('remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
+}
+
 function showRemote(data) {
+  remoteSaved = data;
   const unsupported = data.state === 'unsupported';
   $('remote-unsupported').hidden = !unsupported;
   $('remote-wizard').hidden = unsupported;
@@ -321,6 +354,14 @@ function showRemote(data) {
   $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
   $('remote-enabled').disabled = unsupported;
   $('remote-enabled').checked = data.enabled;
+  // The providers this board can run (both need PSRAM).
+  const providers = (data.providers || [{ id: data.provider, available: !unsupported }]).filter(p => p.available || p.id === data.provider);
+  const list = $('remote-provider');
+  list.innerHTML = providers.map(p => `<option value="${p.id}">${I18n.t(`remote.provider.${p.id}`)}</option>`).join('');
+  list.value = data.provider;
+  list.disabled = unsupported;
+  const server = data.managementUrl && data.managementUrl !== NETBIRD_CLOUD ? data.managementUrl : '';
+  $('remote-server').value = data.provider === 'netbird' ? server : '';
   $('remote-status').textContent = remoteState(data);
   $('remote-address').textContent = data.address ? `http://${data.address}/` : '';
   $('remote-address-row').hidden = !data.address;
@@ -329,8 +370,7 @@ function showRemote(data) {
   const expiry = data.keyExpiry ? new Date(data.keyExpiry * 1000) : null;
   $('remote-expiry').textContent = expiry ? expiry.toLocaleDateString(document.documentElement.lang) : '';
   $('remote-expiry-row').hidden = !data.enabled || !expiry;
-  // Already on: a new key is only needed to replace an expired one.
-  $('remote-key').placeholder = data.enabled ? I18n.t('remote.key.keep') : 'tskey-auth-…';
+  showRemoteProvider();
 }
 
 async function remoteSection() {
@@ -340,14 +380,20 @@ async function remoteSection() {
     showRemote((await Api.call('GET', '/api/remote-access')).data);
   }, 3000);
 
+  $('remote-provider').addEventListener('change', showRemoteProvider);
   $('remote').addEventListener('submit', async event => {
     event.preventDefault();
+    const provider = $('remote-provider').value;
     const body = { enabled: $('remote-enabled').checked };
     const key = $('remote-key').value.trim();
-    if (body.enabled && key) body.key = key;
+    if (body.enabled) {
+      body.provider = provider;
+      if (key) body.key = key;
+      if (provider === 'netbird') body.managementUrl = $('remote-server').value.trim();
+    }
     const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
     if (data.error === 'pin_required') return;
-    if (!ok) return report($('remote'), 'error', I18n.t(`error.${data.error}`));
+    if (!ok) return report($('remote'), 'error', remoteError(data.error, provider));
     $('remote-key').value = '';
     showRemote(data);
     report($('remote'), 'ok', I18n.t(body.enabled ? 'settings.saved' : 'remote.turned_off'));

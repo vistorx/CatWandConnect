@@ -165,10 +165,20 @@
           <input id="remote-enabled" type="checkbox">
         </div>
         <div class="field wide">
-          <label for="remote-key" data-i18n="remote.key"></label>
+          <label for="remote-provider" data-i18n="remote.provider"></label>
+          <select id="remote-provider"></select>
+        </div>
+        <p class="hint" data-i18n="remote.provider.hint"></p>
+        <div class="field wide" id="remote-server-row" hidden>
+          <label for="remote-server" data-i18n="remote.server"></label>
+          <input id="remote-server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="https://api.netbird.io">
+        </div>
+        <p class="hint" id="remote-server-hint" data-i18n="remote.server.hint" hidden></p>
+        <div class="field wide">
+          <label for="remote-key" id="remote-key-label" data-i18n="remote.key"></label>
           <input id="remote-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="tskey-auth-…">
         </div>
-        <p class="hint" id="remote-key-hint"><span data-i18n="remote.key.hint"></span> <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener" data-i18n="remote.key.link"></a></p>
+        <p class="hint" id="remote-key-hint"><span id="remote-key-hint-text" data-i18n="remote.key.hint"></span> <a id="remote-key-link" href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener" data-i18n="remote.key.link"></a></p>
         <div class="field wide">
           <span data-i18n="remote.status"></span>
           <output id="remote-status"></output>
