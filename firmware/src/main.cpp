@@ -16,6 +16,7 @@
 #include "ota.h"
 #include "play_log.h"
 #include "remote_access/service.h"
+#include "remote_access/tls_memory.h"
 #include "servo_driver.h"
 #include "web/web_ui.h"
 
@@ -103,6 +104,7 @@ void setup() {
   Serial.begin(115200);
   logLine("CatWandConnect %s starting, last reset: %s", CWC_VERSION, resetReason());
   storage.begin();
+  tlsMemoryInPsram();  // before any TLS connection (Remote access)
   logLine("Device ID %s", deviceId().c_str());
   cwc::HardwareConfig hardware = cwc::loadHardware(storage, kChip);
   String name = loadDeviceName();

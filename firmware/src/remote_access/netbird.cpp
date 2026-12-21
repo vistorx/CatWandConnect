@@ -9,8 +9,11 @@
 
 #include <netbird_lite.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#include "../log.h"
 
 using remote_access::Link;
 
@@ -80,6 +83,18 @@ remote_access::ProviderStatus NetbirdProvider::status() const {
   if (!running_) return s;
   nbl_status_t st;
   nbl_get_status(&st);
+  // What the client is doing, in the robot's log each time it changes: the
+  // client itself only writes to the serial console.
+  static char logged[200] = "";
+  char line[200];
+  std::snprintf(line, sizeof line, "[netbird] state %d, signal %s, relay %s, peers %d/%d, relay reconnects %u%s%s",
+                static_cast<int>(st.state), st.signal_up ? "up" : "down", st.relay_up ? "up" : "down", st.peers_up,
+                st.peers, static_cast<unsigned>(st.relay_reconnects), st.last_error[0] ? ", last error: " : "",
+                st.last_error);
+  if (std::strcmp(line, logged) != 0) {
+    std::strcpy(logged, line);
+    logLine("%s", line);
+  }
   s.address = parseAddress(st.ip, s.prefixLength);
   switch (st.state) {
     case NBL_SYNCED: s.link = st.relay_up ? Link::Connected : Link::Connecting; break;
