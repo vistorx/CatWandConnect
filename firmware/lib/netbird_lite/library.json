@@ -1,0 +1,42 @@
+{
+  "name": "netbird_lite",
+  "version": "0.3.0",
+  "description": "netbird_lite 0.3.0 (insight-it-gmbh/netbird-esp32, Apache-2.0), the NetBird client behind Remote access, built against Arduino-ESP32's precompiled ESP-IDF. upstream/ holds components/netbird_lite of commit 3d416effdd8978b7388ccfba22440bfe13cbcec5 (release v0.3.0 plus the component's LICENSE and NOTICE) unchanged (UPSTREAM.md lists the files); config/ replaces its Kconfig.",
+  "license": "Apache-2.0",
+  "platforms": ["espressif32"],
+  "frameworks": ["arduino"],
+  "build": {
+    "srcDir": ".",
+    "includeDir": "upstream/include",
+    "srcFilter": [
+      "-<*>",
+      "+<upstream/src/*.c>",
+      "-<upstream/src/nbl_h2.c>",
+      "+<upstream/proto_gen/*.c>",
+      "+<upstream/vendor/nanopb/*.c>",
+      "+<upstream/vendor/tweetnacl/*.c>",
+      "+<upstream/vendor/wireguard-lwip/*.c>",
+      "+<upstream/vendor/wireguard-lwip/crypto/refc/*.c>"
+    ],
+    "flags": [
+      "-include netbird_lite_kconfig.h",
+      "-include netbird_lite_names.h",
+      "-Iconfig",
+      "-Iupstream/src",
+      "-Iupstream/proto_gen",
+      "-Iupstream/vendor/nanopb",
+      "-Iupstream/vendor/tweetnacl",
+      "-Iupstream/vendor/wireguard-lwip",
+      "-Iupstream/vendor/wireguard-lwip/crypto/refc",
+      "-DPB_FIELD_32BIT=0",
+      "-DWIREGUARD_MAX_PEERS=8",
+      "-Wno-unused-function",
+      "-Wno-unused-variable",
+      "-Wno-format",
+      "-Wno-sign-compare",
+      "-Wno-stringop-overread",
+      "-Wno-error=array-parameter",
+      "-Wno-error=array-bounds"
+    ]
+  }
+}
