@@ -121,7 +121,7 @@ void setup() {
   network.begin(server, name, hostname, pin);
   mqtt.begin(server, pin, api, name, hostname);
   registerDiagnostics(server, api, mqtt, network, remote, pin, name, hostname);
-  remote.begin(server, pin, hostname);
+  remote.begin(server, pin, hostname, [] { api.restartSoon(); });
   server.begin();
 }
 

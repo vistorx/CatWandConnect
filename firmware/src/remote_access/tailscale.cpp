@@ -23,7 +23,7 @@ void wipe(std::string& text) {
 
 bool TailscaleProvider::available() const { return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0; }
 
-bool TailscaleProvider::start(const std::string& key, const std::string& deviceName) {
+bool TailscaleProvider::start(const std::string& key, const std::string& deviceName, const std::string&) {
   if (ml_ != nullptr) stop();
   key_ = key;
   deviceName_ = deviceName;

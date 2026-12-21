@@ -268,7 +268,7 @@ Recent log:
 🔒 `POST /api/update` avec un corps `multipart/form-data` contenant l'image de l'application (`firmware.bin`, le fichier `-ota.bin` d'une version publiée).
 
 - **Avant d'écrire**, le robot vérifie que le fichier est une image ESP compilée pour sa puce. Il refuse `not_firmware` et `wrong_chip` avec `400`.
-- **Par l'accès à distance** (la requête vient de `100.64.0.0/10`, une adresse de tailnet), l'envoi demande aussi l'en-tête `X-Remote-Confirm: 1`, que l'interface du robot envoie après une deuxième confirmation. Sans lui : `428 {"error":"remote_confirm_required"}`, rien n'est écrit.
+- **Par l'accès à distance** (la requête vient de `100.64.0.0/10`, une adresse de tailnet, ou du réseau NetBird du robot), l'envoi demande aussi l'en-tête `X-Remote-Confirm: 1`, que l'interface du robot envoie après une deuxième confirmation. Sans lui : `428 {"error":"remote_confirm_required"}`, rien n'est écrit.
 - **Pendant l'écriture**, il arrête le pilotage manuel et écrit l'image dans l'emplacement OTA inactif. Seule une image complète et vérifiée est marquée comme démarrable.
 - **Succès :** `200 {"ok":true,"restart":true}`, et le robot redémarre sur le nouveau firmware environ une seconde plus tard.
 - **Échec :** `400 {"error":"update_failed","detail":"…"}`. Si l'envoi est interrompu, le robot continue avec son firmware actuel.
@@ -306,32 +306,37 @@ Un canal sans version publiée est absent. Les images sont les fichiers `-ota.bi
 
 ### Accès à distance
 
-Désactivé par défaut ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)). `GET /api/remote-access` renvoie :
+Désactivé par défaut ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)). Le propriétaire choisit un fournisseur d'accès à distance : Tailscale ou NetBird. `GET /api/remote-access` renvoie :
 
 ```json
-{"enabled": true, "state": "connected_relay", "provider": "tailscale", "address": "100.101.102.103",
- "deviceName": "catwandconnect-3f9a", "keyExpiry": 1798761600, "routes": true, "viaRemoteAccess": false}
+{"enabled": true, "state": "connected_relay", "provider": "netbird", "managementUrl": "https://api.netbird.io",
+ "providers": [{"id": "tailscale", "available": true, "routes": true}, {"id": "netbird", "available": true, "routes": false}],
+ "address": "100.92.4.7", "deviceName": "catwandconnect-3f9a", "keyExpiry": null, "routes": false, "viaRemoteAccess": false}
 ```
 
 | Champ | Signification |
 |---|---|
 | `enabled` | Le propriétaire l'a activé. |
-| `state` | `off`, `connecting`, `connected_direct` (au moins un appareil joint le robot sans le relais du fournisseur), `connected_relay`, `key_expired` (le fournisseur a refusé la clé : en coller une nouvelle), `error` (le client n'a pas pu démarrer ; nouvel essai toutes les 30 s) ou `unsupported` (pas de client pour cette puce dans ce firmware). |
-| `provider` | `tailscale`. |
-| `address` | L'adresse IPv4 du robot sur le tailnet, `""` tant qu'elle n'est pas connue. Ouvre `http://<address>/` depuis un appareil du même tailnet. |
-| `deviceName` | Le nom du robot sur le tailnet : son nom d'hôte. |
-| `keyExpiry` | Quand la clé du robot expire (temps Unix), `null` si jamais ou pas encore connu. |
-| `routes` | Le fournisseur peut proposer des routes vers d'autres appareils du réseau de la maison. Pas utilisé : le robot relaie lui-même l'image de la caméra ([Caméra](#caméra)). |
-| `viaRemoteAccess` | Cette requête est arrivée par l'accès à distance (depuis `100.64.0.0/10`). |
+| `state` | `off`, `connecting`, `connected_direct` (au moins un appareil joint le robot sans le relais du fournisseur ; jamais avec NetBird), `connected_relay`, `key_expired` (le fournisseur a refusé la clé : en coller une nouvelle), `error` (le client n'a pas pu démarrer ; nouvel essai toutes les 30 s), `unsupported` (la carte n'a pas de PSRAM, dont l'accès à distance a besoin ; il reste désactivé même s'il avait été activé) ou `restart_required` (le client NetBird ne démarre qu'une fois par démarrage du robot : une fois qu'il a tourné, réactiver l'accès à distance, avec une nouvelle clé ou un autre fournisseur, demande un redémarrage ; le robot redémarre tout seul environ 3 s plus tard et se connecte après). |
+| `provider` | Le fournisseur choisi, même désactivé : `tailscale` (par défaut) ou `netbird`. |
+| `managementUrl` | Le serveur de gestion NetBird : `https://api.netbird.io` pour NetBird cloud, ou celui du propriétaire. `""` pour Tailscale. |
+| `providers` | Les fournisseurs de ce firmware : `id`, `available` (`false` sur une carte sans PSRAM) et `routes`. |
+| `address` | L'adresse IPv4 du robot sur le réseau privé (le tailnet ou le réseau NetBird), `""` tant qu'elle n'est pas connue. Ouvre `http://<address>/` depuis un appareil du même réseau. |
+| `deviceName` | Le nom du robot sur le réseau privé : son nom d'hôte. |
+| `keyExpiry` | Quand la clé du robot expire (temps Unix), `null` si jamais ou pas connu (toujours avec NetBird). |
+| `routes` | Le fournisseur choisi peut proposer des routes vers d'autres appareils du réseau de la maison (Tailscale oui, NetBird non). Pas utilisé : le robot relaie lui-même l'image de la caméra ([Caméra](#caméra)). |
+| `viaRemoteAccess` | Cette requête est arrivée par l'accès à distance : depuis `100.64.0.0/10` (Tailscale, et NetBird par défaut) ou depuis le réseau NetBird du robot. |
 
-La clé d'authentification n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapport de diagnostic.
+La clé n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapport de diagnostic. Le rapport masqué cache l'adresse et le nom du robot sur le réseau privé, et indique seulement `self-hosted` pour un serveur de gestion NetBird autre que NetBird cloud.
 
 🔒 `PUT /api/remote-access` :
 
-- `{"enabled":true,"key":"tskey-auth-…"}` enregistre la clé et rejoint le tailnet (une nouvelle clé alors qu'il est activé remplace l'appareil : le robot quitte le tailnet puis le rejoint avec elle). `{"enabled":true}` sans clé garde la clé actuelle.
-- `{"enabled":false}` déconnecte, efface les clés d'appareil du robot et oublie la clé d'authentification.
+- `{"enabled":true,"provider":"tailscale","key":"tskey-auth-…"}` enregistre la clé et rejoint le tailnet.
+- `{"enabled":true,"provider":"netbird","key":"A616097E-FCF0-48FA-9354-CA4A61142761","managementUrl":"https://netbird.example.com"}` enregistre la clé de configuration et rejoint le réseau NetBird. `managementUrl` est facultatif : `""` ou absent, c'est NetBird cloud (absent, le serveur actuel est gardé si NetBird est déjà le fournisseur).
+- `provider` est facultatif : absent, c'est le fournisseur choisi. Une nouvelle clé, un autre fournisseur ou un autre serveur alors qu'il est activé remplace l'appareil : le robot quitte le réseau puis le rejoint avec eux. `{"enabled":true}` sans clé garde la clé actuelle.
+- `{"enabled":false}` déconnecte, efface les clés d'appareil du robot et oublie la clé. Le choix du fournisseur et le serveur NetBird restent.
 - Renvoie le même objet que `GET`, avec `state` à `connecting` ou `off` tout de suite ; la connexion prend quelques secondes.
-- **Invalide :** `400` avec `invalid_request` (pas de booléen `enabled`), `key_required` (activation sans clé), `invalid_key` (pas `tskey-` suivi de lettres, chiffres et tirets, 120 caractères au plus) ou `unsupported`.
+- **Invalide :** `400` avec `invalid_request` (pas de booléen `enabled`), `invalid_provider` (ni `tailscale` ni `netbird`), `key_required` (activation sans clé, ou avec un autre fournisseur ou serveur), `invalid_key` (Tailscale : pas `tskey-` suivi de lettres, chiffres et tirets, 120 caractères au plus ; NetBird : pas une clé de configuration, un UUID comme `A616097E-FCF0-48FA-9354-CA4A61142761`), `invalid_url` (pas `https://` suivi d'un nom d'hôte ou d'une adresse IPv4, d'un port facultatif et d'un `/` final facultatif, 127 caractères au plus) ou `unsupported` (pas de PSRAM).
 
 ### Caméra
 

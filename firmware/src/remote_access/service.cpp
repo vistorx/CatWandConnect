@@ -5,8 +5,11 @@
 #include <Preferences.h>
 #include <WiFi.h>
 
+#include <cstring>
+
 #include "../log.h"
 #include "../pin_http.h"
+#include "netbird.h"
 #include "tailscale.h"
 
 using remote_access::Result;
@@ -41,12 +44,24 @@ void wipe(std::string& text) {
 }
 
 constexpr uint32_t kTickMs = 250;
+// Long enough for the page to see `restart_required` before the restart.
+constexpr uint32_t kRestartAfterMs = 3000;
+
+// The private network address's label in the redacted Diagnostic report.
+const char* addressLabel(const char* provider) {
+  return std::strcmp(provider, remote_access::kNetbird) == 0 ? "netbird-ip" : "tailnet-ip";
+}
 
 }  // namespace
 
-void RemoteAccessService::begin(AsyncWebServer& server, auth::PinGuard& pin, const String& hostname) {
+RemoteAccessService* RemoteAccessService::active_ = nullptr;
+
+void RemoteAccessService::begin(AsyncWebServer& server, auth::PinGuard& pin, const String& hostname,
+                                std::function<void()> restart) {
+  active_ = this;
   pin_ = &pin;
   hostname_ = hostname.c_str();
+  restart_ = std::move(restart);
 
   server.on("/api/remote-access", HTTP_GET, [this](AsyncWebServerRequest* request) { getStatus(request); });
   auto* put = new AsyncCallbackJsonWebHandler(
@@ -64,24 +79,28 @@ void RemoteAccessService::run() {
   static RemoteStorage storage;
   static ArduinoClock clock;
   static TailscaleProvider tailscale;
+  static NetbirdProvider netbird;
   storage.begin();
-  remote_access::RemoteAccess remote(tailscale, storage, clock);
+  remote_access::RemoteAccess remote({&tailscale, &netbird}, storage, clock);
   remote.begin(hostname_);
 
   State logged = State::Off;
   std::string loggedAddress;
+  uint32_t restartAt = 0;
   for (;;) {
     Change change;
-    std::string key;
+    std::string provider, key, server;
     {
       std::lock_guard<std::mutex> guard(lock_);
       change = pending_;
       pending_ = Change::None;
+      provider.swap(pendingProvider_);
       key.swap(pendingKey_);
+      server.swap(pendingServer_);
     }
     if (change == Change::On) {
-      Result result = remote.turnOn(key);
-      logLine("[remote] turned on (%s)%s", tailscale.id(),
+      Result result = remote.turnOn(provider, key, server);
+      logLine("[remote] turned on (%s)%s", provider.c_str(),
               result == Result::Ok ? "" : ", could not save the setting");
     } else if (change == Change::Off) {
       remote.turnOff();
@@ -95,11 +114,19 @@ void RemoteAccessService::run() {
     if (status.state != logged) {
       logged = status.state;
       logLine("[remote] %s", remote_access::stateName(status.state));
+      if (status.state == State::RestartRequired) {
+        logLine("[remote] restarting to start %s", status.provider);
+        restartAt = millis() + kRestartAfterMs;
+      }
+    }
+    if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) {
+      restartAt = 0;
+      if (restart_) restart_();
     }
     if (status.address != loggedAddress) {
       loggedAddress = status.address;
       if (!status.address.empty()) {
-        notePersonal(status.address.c_str(), "tailnet-ip");
+        notePersonal(status.address.c_str(), addressLabel(status.provider));
         logLine("[remote] address %s", status.address.c_str());
       }
     }
@@ -123,7 +150,8 @@ bool RemoteAccessService::viaRemoteAccess(AsyncWebServerRequest* request) {
   IPAddress from = request->client()->remoteIP();
   if (from.type() != IPv4) return false;
   uint32_t address = uint32_t(from[0]) << 24 | uint32_t(from[1]) << 16 | uint32_t(from[2]) << 8 | from[3];
-  return remote_access::isTailnetAddress(address);
+  if (active_ == nullptr) return remote_access::isTailnetAddress(address);
+  return remote_access::viaRemoteAccess(active_->status(), address);
 }
 
 void RemoteAccessService::getStatus(AsyncWebServerRequest* request) {
@@ -132,6 +160,14 @@ void RemoteAccessService::getStatus(AsyncWebServerRequest* request) {
   doc["enabled"] = s.enabled;
   doc["state"] = remote_access::stateName(s.state);
   doc["provider"] = s.provider;
+  doc["managementUrl"] = s.server;
+  JsonArray providers = doc["providers"].to<JsonArray>();
+  for (const auto& choice : s.providers) {
+    JsonObject p = providers.add<JsonObject>();
+    p["id"] = choice.id;
+    p["available"] = choice.available;
+    p["routes"] = choice.routes;
+  }
   doc["address"] = s.address;
   doc["deviceName"] = s.deviceName;
   if (s.keyExpiry > 0) {
@@ -154,14 +190,36 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
   }
   const bool enable = body["enabled"];
   std::string key = body["key"] | "";
-  const char* error = nullptr;
   remote_access::Status now = status();
-  if (enable && now.state == State::Unsupported) {
+  // The provider: the chosen one unless the body picks another.
+  std::string provider = body["provider"].is<const char*>() ? body["provider"].as<const char*>() : now.provider;
+  const remote_access::ProviderChoice* choice = nullptr;
+  for (const auto& p : now.providers) {
+    if (provider == p.id) choice = &p;
+  }
+  // NetBird's management URL: as sent ("" = NetBird cloud), else the current
+  // one when NetBird stays the provider, else NetBird cloud.
+  std::string server;
+  if (provider == remote_access::kNetbird) {
+    if (body["managementUrl"].is<const char*>()) {
+      server = body["managementUrl"].as<const char*>();
+    } else if (provider == now.provider) {
+      server = now.server;
+    }
+    if (server.empty()) server = remote_access::kNetbirdCloud;
+  }
+  const bool sameDevice = now.enabled && provider == now.provider && server == now.server;
+  const char* error = nullptr;
+  if (choice == nullptr) {
+    error = "invalid_provider";
+  } else if (enable && !choice->available) {
     error = "unsupported";
-  } else if (enable && key.empty() && !now.enabled) {
+  } else if (enable && key.empty() && !sameDevice) {
     error = "key_required";
-  } else if (enable && !key.empty() && !remote_access::validKey(key)) {
+  } else if (enable && !key.empty() && !remote_access::validKey(provider, key)) {
     error = "invalid_key";
+  } else if (enable && provider == remote_access::kNetbird && !remote_access::validServer(server)) {
+    error = "invalid_url";
   }
   if (error != nullptr) {
     wipe(key);
@@ -171,15 +229,29 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
   if (!enable || !key.empty()) {
     std::lock_guard<std::mutex> guard(lock_);
     pending_ = enable ? Change::On : Change::Off;
+    pendingProvider_ = provider;
     wipe(pendingKey_);
     pendingKey_.swap(key);
+    pendingServer_ = server;
     published_.enabled = enable;
+    if (enable) {
+      for (const auto& p : published_.providers) {
+        if (provider == p.id) {
+          published_.provider = p.id;
+          published_.routes = p.routes;
+        }
+      }
+      published_.server = server;
+    }
     if (!enable) {
       published_.state = State::Off;
       published_.address.clear();
       published_.keyExpiry = 0;
     } else {
       published_.state = State::Connecting;
+      published_.address.clear();
+      published_.prefixLength = 0;
+      published_.keyExpiry = 0;
     }
   }
   wipe(key);
