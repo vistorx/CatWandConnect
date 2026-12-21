@@ -25,7 +25,7 @@ constexpr uint32_t kStallTimeoutMs = 10000;
 constexpr size_t kMaxHeadBytes = 2048;
 constexpr size_t kBufferBytes = 32 * 1024;  // per image, in PSRAM
 constexpr size_t kReadBytes = 1436;
-constexpr uint32_t kTaskStackBytes = 6144;
+constexpr uint32_t kTaskStackBytes = 8192;
 // Internal RAM kept for the rest of the robot (web server, MQTT, Remote
 // access): below it, one more image is refused as busy.
 constexpr size_t kMinInternalFree = 40 * 1024;
@@ -35,10 +35,16 @@ constexpr TickType_t kFillWait = pdMS_TO_TICKS(20);
 
 camera::ViewerSlots slots(camera::kMaxViewers);
 
+// What the relay task found out about the camera's answer. The web server's
+// task reads it; only the relay task writes it, before setting `phase`.
+enum Phase : int { kWaiting, kStreaming, kFailed };
+
 struct Session {
-  AsyncWebServerRequestPtr request;
   camera::Camera cam;
-  StreamBufferHandle_t buffer = nullptr;
+  StreamBufferHandle_t buffer = nullptr;  // set before kStreaming
+  std::string contentType;                // set before kStreaming
+  camera::RelayError error = camera::RelayError::None;  // set before kFailed
+  std::atomic<int> phase{kWaiting};
   std::atomic<bool> cancelled{false};  // the phone went away
   std::atomic<bool> finished{false};   // nothing more will come from the camera
 
@@ -53,8 +59,9 @@ void sendError(AsyncWebServerRequest* request, camera::RelayError error) {
   request->send(camera::relayErrorStatus(error), "application/json", body);
 }
 
-void sendError(Session& session, camera::RelayError error) {
-  if (auto request = session.request.lock()) sendError(request.get(), error);
+void fail(Session& session, camera::RelayError error) {
+  session.error = error;
+  session.phase = kFailed;
 }
 
 bool endsWithBlankLine(const std::string& head) {
@@ -78,24 +85,68 @@ bool readHead(WiFiClient& client, Session& session, std::string& head) {
   return endsWithBlankLine(head);
 }
 
-// Hands the camera's answer to the phone: a chunked response that drains the
-// session's buffer, from the web server's task.
-bool startResponse(const std::shared_ptr<Session>& session, const std::string& contentType) {
-  auto request = session->request.lock();
-  if (!request) return false;
-  std::shared_ptr<Session> keep = session;
-  AsyncWebServerResponse* response = request->beginChunkedResponse(
-      contentType.c_str(), [keep](uint8_t* out, size_t maxLen, size_t) -> size_t {
-        size_t n = xStreamBufferReceive(keep->buffer, out, maxLen, 0);
-        if (n > 0) return n;
-        if (keep->finished) return xStreamBufferReceive(keep->buffer, out, maxLen, 0);  // 0: the end
-        n = xStreamBufferReceive(keep->buffer, out, maxLen, kFillWait);
-        return n > 0 ? n : RESPONSE_TRY_AGAIN;
-      });
-  response->addHeader("Cache-Control", "no-store");
-  request->send(response);
-  return true;
-}
+// The phone's response. Everything here runs on the web server's task (its
+// poll and ack events), never on the relay task: the relay task only fills
+// the session's buffer and sets its phase. Until the camera has answered,
+// the response sends nothing; then it hands over to a chunked response
+// carrying the camera's Content-Type, or to the error.
+//
+// The chunked response takes one "in flight" credit on every call and only
+// gets it back from the phone's acks: a call made on a poll while the buffer
+// is empty would lose a credit for good and stall the image. So polls are
+// passed on only when there is something to send.
+class RelayResponse : public AsyncWebServerResponse {
+ public:
+  explicit RelayResponse(std::shared_ptr<Session> session) : session_(std::move(session)) {}
+  ~RelayResponse() override { delete inner_; }
+
+  bool _sourceValid() const override { return true; }
+  bool _finished() const override { return inner_ && inner_->_finished(); }
+  bool _failed() const override { return inner_ && inner_->_failed(); }
+
+  void _respond(AsyncWebServerRequest* request) override {
+    _state = RESPONSE_HEADERS;
+    start(request);
+  }
+
+  size_t _ack(AsyncWebServerRequest* request, size_t len, uint32_t time) override {
+    if (!inner_) {
+      start(request);
+      return 0;
+    }
+    if (len == 0 && session_->phase == kStreaming && !session_->finished &&
+        xStreamBufferIsEmpty(session_->buffer) == pdTRUE) {
+      return 0;
+    }
+    return inner_->_ack(request, len, time);
+  }
+
+ private:
+  void start(AsyncWebServerRequest* request) {
+    int phase = session_->phase;
+    if (phase == kWaiting) return;
+    if (phase == kFailed) {
+      char body[48];
+      snprintf(body, sizeof body, "{\"error\":\"%s\"}", camera::relayErrorName(session_->error));
+      inner_ = request->beginResponse(camera::relayErrorStatus(session_->error), "application/json", body);
+    } else {
+      std::shared_ptr<Session> keep = session_;
+      inner_ = request->beginChunkedResponse(
+          session_->contentType.c_str(), [keep](uint8_t* out, size_t maxLen, size_t) -> size_t {
+            size_t n = xStreamBufferReceive(keep->buffer, out, maxLen, 0);
+            if (n > 0) return n;
+            if (keep->finished) return xStreamBufferReceive(keep->buffer, out, maxLen, 0);  // 0: the end
+            n = xStreamBufferReceive(keep->buffer, out, maxLen, kFillWait);
+            return n > 0 ? n : RESPONSE_TRY_AGAIN;
+          });
+      inner_->addHeader("Cache-Control", "no-store");
+    }
+    inner_->_respond(request);
+  }
+
+  std::shared_ptr<Session> session_;
+  AsyncWebServerResponse* inner_ = nullptr;
+};
 
 // Copies the camera's body into the buffer until the camera is done, the
 // phone went away, or either side stalls. Returns the bytes passed on.
@@ -143,13 +194,13 @@ size_t pump(WiFiClient& client, Session& session, const camera::ResponseHead& he
 void relay(const std::shared_ptr<Session>& session) {
   camera::Target target;
   if (!camera::parseTarget(session->cam.address, target)) {
-    sendError(*session, camera::RelayError::NotRelayed);
+    fail(*session, camera::RelayError::NotRelayed);
     return;
   }
   WiFiClient client;
   if (!client.connect(target.host.c_str(), target.port, kConnectTimeoutMs)) {
     logLine("[camera] relay: camera unreachable");
-    sendError(*session, camera::RelayError::Unreachable);
+    fail(*session, camera::RelayError::Unreachable);
     return;
   }
   {
@@ -163,7 +214,7 @@ void relay(const std::shared_ptr<Session>& session) {
     client.stop();
     if (session->cancelled) return;
     logLine("[camera] relay: no answer from the camera");
-    sendError(*session, camera::RelayError::Unreachable);
+    fail(*session, camera::RelayError::Unreachable);
     return;
   }
   camera::RelayError error = camera::parseResponseHead(text, head) ? camera::classify(head)
@@ -171,19 +222,17 @@ void relay(const std::shared_ptr<Session>& session) {
   if (error != camera::RelayError::None) {
     client.stop();
     logLine("[camera] relay: camera answered %d (%s)", head.status, camera::relayErrorName(error));
-    sendError(*session, error);
+    fail(*session, error);
     return;
   }
   session->buffer = xStreamBufferCreateWithCaps(kBufferBytes, 1, MALLOC_CAP_SPIRAM);
   if (!session->buffer) {
     client.stop();
-    sendError(*session, camera::RelayError::Busy);
+    fail(*session, camera::RelayError::Busy);
     return;
   }
-  if (!startResponse(session, head.contentType)) {
-    client.stop();
-    return;
-  }
+  session->contentType = head.contentType;
+  session->phase = kStreaming;
   uint32_t start = millis();
   size_t total = pump(client, *session, head);
   client.stop();
@@ -224,11 +273,11 @@ void CameraRelay::handle(AsyncWebServerRequest* request) {
   auto session = std::make_shared<Session>();
   session->cam = cam;
   request->onDisconnect([session] { session->cancelled = true; });
-  session->request = request->pause();
+  request->send(new RelayResponse(session));
   auto* holder = new std::shared_ptr<Session>(session);
   if (xTaskCreate(relayTask, "camera-relay", kTaskStackBytes, holder, 1, nullptr) != pdPASS) {
     delete holder;
     slots.release();
-    sendError(request, camera::RelayError::Busy);
+    fail(*session, camera::RelayError::Busy);
   }
 }
