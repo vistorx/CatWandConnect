@@ -130,7 +130,8 @@ play_journal::Source requestSource(AsyncWebServerRequest* request) {
 // A clock that moved by more than this is worth a log line.
 constexpr int64_t kClockLogDriftMs = 60000;
 
-// No Time slot starts a session this long after a firmware upload began.
+// No Time slot starts a session this long after the last bytes of a firmware
+// upload.
 constexpr uint32_t kUpdateBusyMs = 180000;
 
 void sendJson(AsyncWebServerRequest* request, int code, const JsonDocument& doc) {
@@ -895,9 +896,9 @@ bool DeviceApi::setAutomaticSessions(bool on) {
 
 // Starts the Time slot due now, if any, or journals why not.
 void DeviceApi::runSchedule() {
-  uint32_t updateStarted = updateStartedMs_;
-  bool updating = updateStarted != 0 && millis() - updateStarted < kUpdateBusyMs;
-  if (updateStarted != 0 && !updating) updateStartedMs_ = 0;
+  const uint32_t lastChunk = lastUpdateChunkMs_;
+  const bool updating = lastChunk != 0 && millis() - lastChunk < kUpdateBusyMs;
+  if (lastChunk != 0 && !updating) lastUpdateChunkMs_ = 0;
   cwc::Activity activity = robot_.activity();
   schedule::Decision due = scheduler_.tick(
       {activity == cwc::Activity::Idle && !updating, activity == cwc::Activity::Playing, robot_.settings().calibrated});
@@ -1028,7 +1029,12 @@ void DeviceApi::stopForUpdate() {
   inbox_.stop = true;
   inbox_.stopPlay = true;
   inbox_.move = false;
-  updateStartedMs_ = millis() | 1;
+  updateRunning();
+}
+
+void DeviceApi::updateRunning() {
+  const uint32_t now = millis();
+  lastUpdateChunkMs_ = now != 0 ? now : 1;
 }
 
 void DeviceApi::restartSoon() { restartAt_ = millis() + kRestartDelayMs; }

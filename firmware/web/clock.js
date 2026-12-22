@@ -38,6 +38,11 @@ const RobotTime = (() => {
   // "today 18:00", "tomorrow 07:30", "Saturday 10:00"; needs I18n loaded.
   function when(epochS, zone) {
     const lang = document.documentElement.lang;
+    try {
+      if (zone) new Intl.DateTimeFormat(lang, { timeZone: zone });
+    } catch {
+      zone = '';  // unknown to this browser: its own zone
+    }
     const date = new Date(epochS * 1000);
     const options = zone ? { timeZone: zone } : {};
     const time = date.toLocaleTimeString(lang, { ...options, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

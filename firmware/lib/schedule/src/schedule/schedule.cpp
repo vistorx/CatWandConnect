@@ -203,11 +203,13 @@ const char* applyJson(JsonObjectConst in, Config& config) {
   }
   JsonVariantConst quiet = in["quietHours"];
   if (!quiet.isNull()) {
+    if (!quiet.is<JsonObjectConst>()) return "invalid_request";
     if (!readFlag(quiet["enabled"], c.quiet)) return "invalid_request";
     if (!quiet["from"].isNull() && !readTime(quiet["from"], c.quietFrom)) return "quiet_hours_invalid";
     if (!quiet["to"].isNull() && !readTime(quiet["to"], c.quietTo)) return "quiet_hours_invalid";
   }
   // The zone comes with its offsets; the saved name alone (as GET returns it) changes nothing.
+  if (!in["zone"].isNull() ? !in["zone"].is<const char*>() : !in["offsets"].isNull()) return "invalid_request";
   const char* zone = in["zone"].as<const char*>();
   if (zone != nullptr && (c.zone != zone || !in["offsets"].isNull())) {
     c.zone = zone;

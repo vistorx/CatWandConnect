@@ -13,7 +13,8 @@
 
 #include <functional>
 
-// `onStart` runs when a valid upload begins (to stop the robot); `onDone` when
-// it succeeded and the board should restart.
+// `onStart` runs when a valid upload begins (to stop the robot), `onChunk` each
+// time some of it arrives, `onDone` when it succeeded and the board should
+// restart.
 void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, std::function<void()> onStart,
-                 std::function<void()> onDone);
+                 std::function<void()> onChunk, std::function<void()> onDone);

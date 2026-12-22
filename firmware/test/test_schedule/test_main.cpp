@@ -443,6 +443,9 @@ void test_refuses_bad_values_and_changes_nothing() {
   const Case cases[] = {
       {R"({"enabled":1})", "invalid_request"},
       {R"({"slots":{}})", "invalid_request"},
+      {R"({"quietHours":5})", "invalid_request"},
+      {R"({"zone":5})", "invalid_request"},
+      {R"({"offsets":[[1792771200,60]]})", "invalid_request"},
       {R"({"slots":["18:00"]})", "slot_start_invalid"},
       {R"({"slots":[{"start":"24:00","days":1}]})", "slot_start_invalid"},
       {R"({"slots":[{"start":"18:60","days":1}]})", "slot_start_invalid"},

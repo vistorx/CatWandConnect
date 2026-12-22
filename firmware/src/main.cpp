@@ -137,7 +137,8 @@ void setup() {
   robot.begin();
 
   api.begin(server, hardware, name, hostname, legacyHostname);
-  registerOta(server, pin, kChip, [] { api.stopForUpdate(); }, [] { api.restartSoon(); });
+  registerOta(server, pin, kChip, [] { api.stopForUpdate(); }, [] { api.updateRunning(); },
+              [] { api.restartSoon(); });
   registerWebUi(server, [] { return network.inSetup(); });
   network.begin(server, name, hostname, pin);
   mqtt.begin(server, pin, api, name, hostname);

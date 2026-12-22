@@ -5,6 +5,7 @@ const Schedule = (() => {
   const DAY = 24 * 60;
   let sessionMinutes = 10;  // the robot's Session duration
   let calibrated = true;
+  let saved = null;  // as last loaded; null until the robot answered
 
   const minutesOf = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
   const timeOf = minutes => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -150,6 +151,7 @@ const Schedule = (() => {
   }
 
   function show(data) {
+    saved = data;
     $('schedule-enabled').checked = data.enabled;
     $('schedule-automatic').checked = data.automatic;
     $('schedule-slots').replaceChildren();
@@ -173,7 +175,19 @@ const Schedule = (() => {
       return report(form, 'error', I18n.t('error.invalid_zone'));
     }
     if (!body.quietHours.enabled) delete body.quietHours.from, delete body.quietHours.to;
-    const { ok, data } = await Api.call('PUT', '/api/schedule', body);
+    // The switches are in Home Assistant too: one not touched here stays as it
+    // is on the robot now, not as this page loaded it.
+    for (const flag of ['enabled', 'automatic']) if (body[flag] === saved[flag]) delete body[flag];
+    let answer;
+    form.inert = true;  // an edit made meanwhile would be lost
+    try {
+      answer = await Api.call('PUT', '/api/schedule', body);
+    } catch {
+      return report(form, 'error', I18n.t('link.offline'));
+    } finally {
+      form.inert = false;
+    }
+    const { ok, data } = answer;
     if (data.error === 'pin_required') return;
     if (!ok) return report(form, 'error', I18n.t(`error.${data.error}`));
     show(data);
@@ -184,9 +198,17 @@ const Schedule = (() => {
     sessionMinutes = settings.sessionMinutes;
     calibrated = settings.calibrated;
     await RobotTime.sent;  // so the next start is known
-    const { ok, data } = await Api.call('GET', '/api/schedule');
-    if (!ok) return;
-    show(data);
+    const load = async () => {
+      try {
+        const { ok, data } = await Api.call('GET', '/api/schedule');
+        return ok ? data : null;
+      } catch {
+        return null;  // no connection
+      }
+    };
+    const first = await load();
+    if (first) show(first);
+    else $('schedule').inert = true;  // nothing to edit yet: the poll below tries again
     $('schedule-add').addEventListener('click', () => {
       addSlot(newSlot()).querySelector('.slot-start').focus();
       refresh();
@@ -194,10 +216,18 @@ const Schedule = (() => {
     $('schedule').addEventListener('input', () => { report($('schedule'), '', ''); refresh(); });
     $('schedule').addEventListener('submit', event => { event.preventDefault(); save(); });
     // The status only: never what is being edited.
-    setInterval(async () => {
-      const latest = await Api.call('GET', '/api/schedule');
-      if (latest.ok) showStatus(latest.data);
-    }, 30000);
+    if (!first) $('schedule-status').textContent = I18n.t('link.offline');
+    const poll = async () => {
+      const latest = await load();
+      if (latest && !saved) {
+        show(latest);
+        $('schedule').inert = false;
+      } else if (latest) {
+        showStatus(latest);
+      }
+      setTimeout(poll, saved ? 30000 : 3000);
+    };
+    setTimeout(poll, saved ? 30000 : 3000);
   }
 
   return { init };

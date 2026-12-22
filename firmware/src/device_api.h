@@ -105,6 +105,10 @@ class DeviceApi {
   // safe from any task.
   void stopForUpdate();
 
+  // More of the firmware arrived: no Time slot starts meanwhile. Safe from
+  // any task.
+  void updateRunning();
+
   // Restarts the board shortly, after the current response has gone out.
   void restartSoon();
 
@@ -167,7 +171,7 @@ class DeviceApi {
   auth::PinGuard& pin_;  // only touched from the network task
   PlayLog& play_;        // under robotLock_
   schedule::Scheduler scheduler_;  // under robotLock_
-  std::atomic<uint32_t> updateStartedMs_{0};  // a firmware upload began; 0 = none
+  std::atomic<uint32_t> lastUpdateChunkMs_{0};  // a firmware upload's last bytes; 0 = none
   uint32_t pushedJournalId_ = 0;  // newest journal event sent on /ws
   std::mutex robotLock_;
   cwc::HardwareConfig hardware_{};       // as saved, applied after restart

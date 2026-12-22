@@ -54,7 +54,7 @@ bool remoteConfirmed(AsyncWebServerRequest* request) {
 }  // namespace
 
 void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, std::function<void()> onStart,
-                 std::function<void()> onDone) {
+                 std::function<void()> onChunk, std::function<void()> onDone) {
   server.on(
       // Exact: /api/update/available is another route (device_api.cpp).
       AsyncURIMatcher::exact("/api/update"), HTTP_POST,
@@ -79,7 +79,7 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
         request->send(code, "application/json", body);
       },
       // Runs for each chunk of the uploaded file.
-      [&pin, chip, onStart](AsyncWebServerRequest* request, const String&, size_t index, uint8_t* data, size_t len,
+      [&pin, chip, onStart, onChunk](AsyncWebServerRequest* request, const String&, size_t index, uint8_t* data, size_t len,
                             bool final) {
         if (index == 0) {
           if (upload.request != nullptr && upload.request != request) return;
@@ -105,6 +105,7 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
           }
         }
         if (upload.request != request || !upload.active) return;
+        onChunk();
 
         if (Update.write(data, len) != len) {
           upload.error = "update_failed";

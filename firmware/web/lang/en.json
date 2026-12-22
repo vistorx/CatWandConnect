@@ -643,7 +643,7 @@
   "remote.wizard.wireguard.connect.title": "Connecting to your server",
   "remote.wizard.wireguard.connect.text": "The robot calls your WireGuard server. It usually takes a few seconds.",
   "remote.wizard.wireguard.connect.connecting": "Nothing after 2 minutes? Check that your server is running and that its UDP port is open to the internet.",
-  "remote.wizard.wireguard.connect.connected": "Your server answered: the tunnel is up. The robot's traffic goes through your server.",
+  "remote.wizard.wireguard.connect.connected": "Your server answered: the tunnel is up. Only the addresses in AllowedIPs go through it.",
   "remote.wizard.wireguard.connect.error": "The tunnel isn't up. The robot keeps trying. If it lasts, open the {report} page and send the Diagnostic report.",
   "remote.wizard.wireguard.app.title": "Install WireGuard on your phone",
   "remote.wizard.wireguard.app.text": "Your phone connects to the same server to reach the robot.",
