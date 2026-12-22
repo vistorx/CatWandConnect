@@ -182,6 +182,15 @@ void test_the_saved_form_reads_back_the_same_and_fits() {
   TEST_ASSERT_LESS_OR_EQUAL(kMaxSaved, serialize(longest).size());
 }
 
+// The robot starts from the saved form: 0.0.0.0/0, what most servers' clients
+// have, must survive it.
+void test_the_saved_form_keeps_everything_allowed() {
+  Config again = parsed(serialize(parsed(with("10.8.0.0/24, 192.168.50.0/24", "0.0.0.0/0"))));
+  TEST_ASSERT_EQUAL(1, again.allowed.size());
+  TEST_ASSERT_EQUAL(0, again.allowed[0].address);
+  TEST_ASSERT_EQUAL(0, again.allowed[0].prefix);
+}
+
 void test_keys_decode_to_32_bytes() {
   uint8_t key[32];
   TEST_ASSERT_TRUE(decodeKey(kPrivate, key));
@@ -340,6 +349,7 @@ int main() {
   RUN_TEST(test_at_most_eight_ranges);
   RUN_TEST(test_everything_allowed_needs_the_tunnels_network);
   RUN_TEST(test_the_saved_form_reads_back_the_same_and_fits);
+  RUN_TEST(test_the_saved_form_keeps_everything_allowed);
   RUN_TEST(test_keys_decode_to_32_bytes);
   RUN_TEST(test_only_allowed_ips_go_through_the_tunnel);
   RUN_TEST(test_everything_means_the_tunnels_own_network_only);

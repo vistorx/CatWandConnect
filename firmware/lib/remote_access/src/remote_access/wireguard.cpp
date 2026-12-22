@@ -164,7 +164,10 @@ ParseError parsePeer(const std::string& key, const std::string& value, Config& c
   return ParseError::Ok;
 }
 
-std::string networkText(const Network& n) { return addressText(n.address) + "/" + std::to_string(n.prefix); }
+// addressText() says "" for 0.0.0.0, no address: here it is a network.
+std::string networkText(const Network& n) {
+  return (n.address == 0 ? "0.0.0.0" : addressText(n.address)) + "/" + std::to_string(n.prefix);
+}
 
 }  // namespace
 
