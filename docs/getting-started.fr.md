@@ -4,7 +4,7 @@ Comment reprendre CatWandConnect sur une nouvelle machine, que tu sois le mainte
 
 ## Où en est le projet
 
-Le firmware dédié de `firmware/` remplace l'ancienne preuve de concept ESPHome. La V1 ([issue #1](https://github.com/vistorx/CatWandConnect/issues/1)) est terminée : la v0.1.0, première version stable, a passé la [checklist de recette](acceptance-checklist.fr.md) sur un ESP32 classique. Les versions pour ESP32-S3 et ESP32-C3 sont testées automatiquement, mais pas encore sur du vrai matériel. Le travail prévu porte le label [`future`](https://github.com/vistorx/CatWandConnect/issues?q=is%3Aopen+label%3Afuture).
+Le firmware dédié de `firmware/` remplace l'ancienne preuve de concept ESPHome. La V1 ([issue #1](https://github.com/vistorx/CatWandConnect/issues/1)) est terminée : la v0.1.0, première version stable, a passé la [checklist de recette](acceptance-checklist.fr.md) sur un ESP32 classique. La version ESP32-S3 tourne aussi sur une vraie carte (N16R8) ; la version ESP32-C3 est testée automatiquement, mais pas encore sur du vrai matériel. Le travail prévu porte le label [`future`](https://github.com/vistorx/CatWandConnect/issues?q=is%3Aopen+label%3Afuture).
 
 ## À lire d'abord
 
@@ -154,7 +154,7 @@ Les skills en commande slash sont propres à Claude Code. Les agents qui ne les 
 
 ## Comment le travail avance
 
-1. Choisis un ticket ouvert qui n'a aucun bloqueur ouvert. Les tickets marqués `ready-for-agent` sont entièrement spécifiés.
+1. Choisis un ticket ouvert qui n'a aucun bloqueur ouvert. Les tickets marqués `ready-for-dev` sont entièrement spécifiés.
 2. Crée une branche depuis `main`, implémente en écrivant les tests d'abord quand le Robot core est concerné, et ouvre une PR qui référence le ticket.
 3. La CI doit passer. Le comportement que les tests ne peuvent pas couvrir va dans la checklist de recette physique.
 4. Si tu fixes un nouveau terme ou une nouvelle décision, mets à jour `CONTEXT.md` ou ajoute un ADR dans la même PR.

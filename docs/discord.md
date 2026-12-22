@@ -17,7 +17,7 @@ curl -s "https://discord.com/api/v10/invites/Rbqge3v9dk?with_expiration=true"
 | Category | Channel | Type | Purpose |
 |---|---|---|---|
 | Information | `#welcome` | Text, read-only | Pinned welcome message: web flasher, where to get help, security reporting. |
-| Information | `#announcements` | Text, read-only | Firmware releases, posted automatically by GitHub. |
+| Information | `#announcements` | Text, read-only | Firmware releases, posted automatically by the Release workflow. |
 | Support | `#support` | Forum | One post per problem or question. Tags: `bug`, `installation`, `question`, `idea`, aligned with the GitHub labels. |
 | Community | One channel per language | Text | Chat in the members' own language, named `<flag>・<language>` with a topic written in that language. Only languages the maintainers can moderate. |
 | Community | `📸・showroom` | Forum, gallery | One post per build, with photos or a video. Tags: `Mk3`, `custom build`, `ESP32`, `ESP32-S3`, `ESP32-C3`, `video`. |
@@ -30,10 +30,10 @@ A `#support` post that turns out to be a confirmed bug becomes a GitHub issue th
 
 ## Release announcements
 
-GitHub posts each published release to `#announcements` through a Discord webhook:
+The Release workflow posts the version's pitch and highlights, taken from `CHANGELOG.md`, to `#announcements` (see [Releasing](releasing.md#changelog)). It uses a Discord webhook:
 
 1. In `#announcements`: Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL.
-2. In the repository: Settings → Webhooks → Add webhook. Payload URL is the copied URL followed by `/github`, content type `application/json`, and only the **Releases** event.
+2. In the repository: Settings → Secrets and variables → Actions, save that URL as the secret `DISCORD_ANNOUNCE_WEBHOOK`.
 
 The webhook URL is a secret: anyone who has it can post in the channel. Never paste it into an issue, a commit or a chat. If it leaks, delete the webhook in Discord and create a new one.
 

@@ -52,7 +52,7 @@ The Support relay workflow registers `/issue` on the server at every deploy.
 
 ## Setup (maintainer, once)
 
-The agent never sees the secrets. They are pasted only into the repository's Actions secrets.
+The secrets are pasted only into the repository's Actions secrets.
 
 1. **Cloudflare.**
    - In Workers & Pages, pick a `workers.dev` subdomain if the account has none. The relay will be `https://catwandconnect-support.<subdomain>.workers.dev`.

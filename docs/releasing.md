@@ -13,7 +13,7 @@ There are two release channels:
 
 A version normally goes through one or more betas (`v0.2.0-beta.1`, `v0.2.0-beta.2`…), then becomes stable once the [acceptance checklist](acceptance-checklist.md) passes on a beta. The stable tag points at the same commit as the last good beta, or at a later commit with only fixes from that beta's testing.
 
-The web flasher offers both channels: **Stable** is the newest non-pre-release, **Beta** the newest release of any kind. Publishing a beta never replaces the stable install. Before the first stable release, the flasher offers Beta only.
+The web flasher offers both channels: **Stable** is the newest non-pre-release, **Beta** the newest release of any kind. Publishing a beta never replaces the stable install.
 
 A robot that is already installed is offered the newest version of its own Update channel (Settings → Robot → Firmware update) on its main screen, and installs it in one tap; the browser reads the Update feed (`flasher/channels.json`) and downloads the `-ota.bin` copied there ([ADR 0012](adr/0012-the-browser-fetches-updates-for-the-robot.md)). Uploading a release's `-ota.bin` by hand still works. Settings and Calibration are kept.
 
@@ -23,7 +23,7 @@ Pushing a `vX.Y.Z` or `vX.Y.Z-beta.N` tag runs `.github/workflows/release.yml`:
 
 1. Runs the Robot core tests, the language check and the flasher tests. If any fails, nothing is published.
 2. Builds the three chips with `CWC_VERSION` set from the tag (`0.1.0` or `0.1.0-beta.1`).
-3. Waits for the owner's approval: the publishing job runs in the `release` environment, whose only required reviewer is the owner. GitHub emails a review request; open the run (**Actions → Release**) and click **Review deployments → Approve**. Until then nothing is published, so a tag pushed by mistake (or by an agent) has no effect; reject the run and delete the tag.
+3. Waits for the owner's approval: the publishing job runs in the `release` environment, whose only required reviewer is the owner. Open the run (**Actions → Release**) and click **Start all waiting jobs** in the *Deployment protection rules* box at the bottom of the page. Until then nothing is published, so a tag pushed by mistake has no effect; cancel the run and delete the tag.
 4. Publishes a GitHub release with two files per chip, marked as a pre-release for a beta tag:
    - `catwandconnect-<chip>-factory.bin`: the full flash image, written at offset 0 by `esptool`. It also covers the settings partition (NVS) with blank bytes, so writing it whole wipes the robot's settings;
    - `catwandconnect-<chip>-ota.bin`: the app only, for **Settings → Robot → Firmware update**.
@@ -73,7 +73,7 @@ uvx --with-requirements website/requirements.txt mkdocs serve -f website/mkdocs.
    git push origin v0.1.0-beta.1
    ```
 
-3. Approve the run in **Actions → Release → Review deployments** once the builds pass.
+3. Approve the run (**Actions → Release → Start all waiting jobs**) once the builds pass.
 4. Check that the release is marked as a pre-release with the changelog as its notes, the Discord announcement, that the Pages workflow ran, and that the web flasher's Beta channel shows the new version.
 5. Install it (web flasher, or OTA from Settings) and run the [acceptance checklist](acceptance-checklist.md). Each fix gets a new beta.
 
@@ -87,7 +87,7 @@ uvx --with-requirements website/requirements.txt mkdocs serve -f website/mkdocs.
    git push origin v0.1.0
    ```
 
-3. Approve the run in **Actions → Release → Review deployments**.
+3. Approve the run (**Actions → Release → Start all waiting jobs**).
 4. Check the release page and the Discord announcement.
 5. Open the web flasher: Stable is selected by default and shows the new version. Install on a board to check it.
 

@@ -282,6 +282,7 @@ Utilise un Home Assistant avec le module Mosquitto et l'intégration MQTT ([conf
 - [ ] L'appareil affiche aussi un événement Play session et Sessions today. Démarrer, arrêter et faire refuser des sessions depuis l'écran principal et depuis Home Assistant déclenche chaque fois l'événement avec les bons `event_type`, `source` et `reason` (Outils de développement → États), et jamais un ancien événement quand Home Assistant ou le robot redémarre.
 - [ ] Après un redémarrage du robot, Sessions today est inconnu jusqu'à ce qu'on ouvre la page du robot sur un téléphone, puis affiche les sessions lancées aujourd'hui.
 - [ ] Changer Session duration dans Home Assistant met à jour la durée sur l'écran principal, et elle est toujours là après un redémarrage. Une valeur de 0 ou 61 est refusée.
+- [ ] Speed (`number.catwandconnect_speed`) correspond au curseur de vitesse de l'écran principal ; le bouger dans Home Assistant bouge le curseur sur une page ouverte du robot, bouger le curseur le change dans Home Assistant, et le joystick va plus ou moins vite en conséquence.
 - [ ] Pendant une session de jeu, `sensor.catwandconnect_play_session_end` (Play session end) indique quand elle se termine (« dans 9 minutes » pour une session de 10 minutes, comme le décompte de l'écran principal à quelques secondes près) ; après Arrêter ou à la fin du temps, il affiche *Inconnu*. Redémarrer Home Assistant pendant une session fait revenir la même heure de fin.
 - [ ] Les interrupteurs Schedule et Automatic sessions suivent la page du robot dans les deux sens, en une seconde environ. Next Play session affiche le même démarrage que l'écran principal, et *Inconnu* avec un interrupteur éteint ou, après un redémarrage du robot, tant que sa page n'a pas été ouverte.
 
@@ -307,6 +308,7 @@ Utilise un Home Assistant 2026.10 ou plus récent avec HACS, sur le réseau du r
 - [x] Déplacer la baguette avec le joystick met à jour les deux positions en moins d'une seconde. Régler une position dans Home Assistant y déplace l'axe en douceur ; le curseur ne couvre que les limites de course.
 - [x] Changer une vitesse maximale dans Home Assistant se voit dans Réglages → Mouvement sur le robot ; un changement dans les Réglages du robot se voit dans Home Assistant après avoir rechargé la page de l'appareil.
 - [x] Durée de session est égale à celle de l'écran principal ; la changer dans Home Assistant met à jour l'écran principal, et 0 ou 61 est refusé.
+- [ ] Avec une intégration plus récente que la 0.2.0, Vitesse (`number.catwandconnect_speed`) correspond au curseur de vitesse de l'écran principal ; le bouger dans Home Assistant bouge le curseur sur une page ouverte du robot, et inversement ; la carte joystick suit la nouvelle vitesse.
 - [ ] Avec une intégration plus récente que la 0.2.0, Fin de la session de jeu (`sensor.catwandconnect_play_session_end`) indique quand la session de jeu en cours se termine, comme le décompte de l'écran principal à quelques secondes près, et ne bouge pas pendant le décompte ; après Arrêter ou à la fin du temps, il affiche *Inconnu*.
 - [x] Sur un robot calibré, allumer Session de jeu lance une session pour la durée de session ; l'éteindre range la baguette et l'interrupteur reste éteint. Une session lancée depuis l'écran principal allume l'interrupteur, qui s'éteint tout seul à la fin de la session.
 - [x] Avant la calibration, allumer Session de jeu affiche une erreur qui dit que le robot n'est pas calibré, et l'interrupteur reste éteint.
@@ -406,7 +408,7 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird clou
 
 ## Accès à distance (WireGuard)
 
-Pas encore testé avec un vrai robot et un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur WireGuard joignable depuis internet, une configuration client pour le robot, une autre pour un téléphone, et les clients autorisés à se joindre entre eux. Garde le moniteur série ouvert.
+Testé sur une vraie ESP32-S3 face à un pair WireGuard de test, pas encore avec un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur WireGuard joignable depuis internet, une configuration client pour le robot, une autre pour un téléphone, et les clients autorisés à se joindre entre eux. Garde le moniteur série ouvert.
 
 - [ ] Étape 1 de la configuration : choisis WireGuard. Étape 4 : « hello », une configuration sans sa ligne Endpoint et une avec deux parties `[Peer]` sont refusées, chacune avec son message.
 - [ ] Avec la configuration du robot : « Connecté à ton serveur » en moins de 30 secondes ; `wg show` sur le serveur affiche un échange récent ; le log série indique « [wireguard] handshake done, lwIP stack left: … » avec plus de 500 octets restants.
@@ -433,7 +435,7 @@ Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible un
 - [ ] Sur un ordinateur, fenêtre d'au moins 1000 px de large, caméra affichée : l'image remplit la gauche de la fenêtre sans défilement, le joystick dans son coin en bas à droite bouge la baguette à la souris, « Joystick seul » en bas à gauche ; positions, vitesse, session de jeu et Ranger dans une colonne à droite. Rétrécir la fenêtre revient à la disposition du téléphone.
 - [ ] Téléphone droit avec la caméra : un bouton de rotation est en haut à droite de l'image (pas sur un ordinateur). Sur Android avec Chrome, le toucher passe en plein écran à l'horizontale ; le toucher de nouveau revient à la verticale, et le téléphone tourne ensuite librement. Sur un iPhone, il affiche « Tourne ton téléphone à l'horizontale pour la vue plein écran. » quelques secondes.
 - [ ] Une adresse d'instantané avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, sans clignoter en blanc.
-- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la et recharge : l'image revient.
+- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la : l'image revient toute seule.
 - [ ] Une adresse avec `utilisateur:motdepasse@` tapée ou collée : le nom d'utilisateur et le mot de passe vont dans leurs propres champs (sur une carte avec PSRAM, Enregistrer les garde sur le robot ; sur un ESP32 classique, Enregistrer dit qu'un identifiant demande une carte avec PSRAM).
 - [ ] Une adresse `rtsp://`, ou avec un espace : Enregistrer dit d'utiliser http:// ou https:// (go2rtc pour le RTSP), et rien ne change.
 - [ ] Redémarre le robot : la caméra est toujours réglée. Retire la caméra : l'écran principal revient au joystick seul, sans bouton de bascule.
@@ -449,7 +451,7 @@ Sur une ESP32-S3 avec PSRAM (N16R8 / N8R8), avec une caméra en `http://` qui de
 - [ ] Écran principal à la maison : l'image en direct de la caméra s'affiche derrière le joystick, chargée depuis le robot (l'adresse de l'image est `/api/camera/stream`, pas celle de la caméra).
 - [ ] Téléphone en données mobiles, Wi-Fi coupé, Tailscale activé, page ouverte à l'adresse à distance du robot : l'image de la caméra s'affiche comme à la maison, et le joystick bouge la baguette.
 - [ ] Instantané : l'adresse `/capture` avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, à la maison et avec l'accès à distance.
-- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth)`. Le bon mot de passe ramène l'image après un rechargement.
+- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth)`. Le bon mot de passe ramène l'image.
 - [ ] Caméra débranchée : en 3 secondes environ, l'écran principal dit « Le robot n'arrive pas à joindre la caméra… » ; le joystick fonctionne toujours.
 - [ ] Deux téléphones affichent l'image en même temps ; un troisième dit « Trop de téléphones affichent la caméra… ». Appuie sur « Joystick seul » sur l'un des deux, recharge le troisième : il affiche l'image.
 - [ ] Ferme la page (ou appuie sur « Joystick seul ») : en une ou deux secondes, le log série affiche `[camera] relay closed after … phone gone`, et la caméra n'indique plus de spectateur.

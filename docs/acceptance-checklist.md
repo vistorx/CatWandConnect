@@ -406,7 +406,7 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud acc
 
 ## Remote access (WireGuard)
 
-Not tested on a real robot and server yet. On an ESP32-S3 with 8 MB of PSRAM, with a WireGuard server reachable from the internet, one client configuration for the robot, another for a phone, and clients allowed to reach each other. Keep the serial monitor open.
+Tested on a real ESP32-S3 against a test WireGuard peer, not with a real server yet. On an ESP32-S3 with 8 MB of PSRAM, with a WireGuard server reachable from the internet, one client configuration for the robot, another for a phone, and clients allowed to reach each other. Keep the serial monitor open.
 
 - [ ] Setup step 1: pick WireGuard. Step 4: "hello", a configuration without its Endpoint line, and one with two `[Peer]` parts are each refused with their own message.
 - [ ] With the robot's configuration: "Connected to your server" within 30 seconds; the server's `wg show` has a recent handshake; the serial log says "[wireguard] handshake done, lwIP stack left: …" with more than 500 bytes left.
@@ -433,7 +433,7 @@ With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible
 - [ ] On a computer, window at least 1000 px wide, camera on: the image fills the left of the window without scrolling, the joystick in its bottom right corner moves the wand with the mouse, "Joystick only" bottom left; positions, speed, Play session and Stow in a column on the right. Narrowing the window goes back to the phone layout.
 - [ ] Phone upright with the camera on: a rotate button sits in the image's top right corner (not on a computer). On Android Chrome, tapping it goes full screen sideways; tapping it again comes back upright, and the phone turns freely afterwards. On an iPhone, it shows "Turn your phone sideways for the full-screen view." for a few seconds.
 - [ ] A snapshot address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, without flashing blank.
-- [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back and reload: the image is back.
+- [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back: the image comes back by itself.
 - [ ] An address with `user:password@` typed or pasted: the user name and password move to their own fields (on a board with PSRAM, Save keeps them on the robot; on a classic ESP32, Save says a login needs a board with PSRAM).
 - [ ] An `rtsp://` address, or one with a space: Save says to use http:// or https:// (go2rtc for RTSP), and nothing changes.
 - [ ] Restart the robot: the camera is still set. Remove the camera: the main screen is back to the joystick alone, with no switch button.
@@ -449,7 +449,7 @@ On an ESP32-S3 with PSRAM (N16R8 / N8R8), with an `http://` camera that asks for
 - [ ] Main screen at home: the camera's live image shows behind the joystick, loaded from the robot (the image's address is `/api/camera/stream`, not the camera's).
 - [ ] Phone on mobile data, Wi-Fi off, Tailscale on, page opened at the robot's remote address: the camera's image shows as at home, and the joystick moves the wand.
 - [ ] Snapshot: the `/capture` address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, at home and through Remote access.
-- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back after a reload.
+- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back.
 - [ ] Camera unplugged: within about 3 seconds, the main screen says "The robot can't reach the camera…"; the joystick still works.
 - [ ] Two phones show the image at once; a third one says "Too many phones are showing the camera…". Tap "Joystick only" on one of the two, reload the third: it shows the image.
 - [ ] Close the page (or tap "Joystick only"): within a couple of seconds the serial log shows `[camera] relay closed after … phone gone`, and the camera shows no viewer.

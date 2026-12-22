@@ -97,7 +97,7 @@ A guard of Automatic sessions: a daily time span, possibly across midnight, in w
 _Avoid_: Night mode, do not disturb
 
 **Robot clock**:
-The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). With its time zone's offsets for the years to come, so local time stays right across summer-time changes (ADR 0017); the zone saved with the Schedule wins over the one of whoever sets the clock. Never from NTP or anything else on the internet (ADR 0013). In memory only: unset after every boot until one of them sets it.
+The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). With its time zone's offsets for the years to come, so local time stays right across summer-time changes (ADR 0017); the zone saved with the Schedule wins over the one of whoever sets the clock. Never from the internet (ADR 0013): the NTP time that NetBird and WireGuard need for their encryption doesn't set it. In memory only: unset after every boot until one of them sets it.
 _Avoid_: RTC, NTP time, system time
 
 **Calibration**:
@@ -109,7 +109,7 @@ Connecting the robot to Home Assistant through an MQTT broker and MQTT discovery
 _Avoid_: MQTT mode, legacy integration
 
 **Native integration**:
-The CatWandConnect Home Assistant integration (V2, installed through HACS from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Support for it happens in this repository.
+The CatWandConnect Home Assistant integration (V2, installed from Home Assistant's Marketplace, HACS before Home Assistant 2026.11, from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Support for it happens in this repository.
 _Avoid_: HACS integration, custom component, add-on, app (an add-on/app is something else in Home Assistant)
 
 **API version**:
@@ -117,11 +117,11 @@ The version number of the documented Device API contract (`docs/api.md`), starti
 _Avoid_: Protocol version, firmware version (that is `version`)
 
 **Remote access**:
-Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird, the tunnel of his own server for WireGuard) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account (for WireGuard, a client configuration from his server), and turning it off disconnects the robot and forgets the key. The only outbound connection the robot makes (ADR 0015).
+Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird, the tunnel of his own server for WireGuard) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account (for WireGuard, a client configuration from his server), and turning it off disconnects the robot and forgets the key. The only connection the robot makes to the internet (ADR 0015).
 _Avoid_: VPN (the mechanism, not the feature), cloud access, port forwarding, remote control
 
 **Remote access provider**:
-The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server) or NetBird (NetBird cloud or the owner's own NetBird server), or the owner's own WireGuard server, which the robot reaches through one tunnel. The owner picks one at a time. The owner's account or server, not the project's.
+The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server), NetBird (NetBird cloud or the owner's own NetBird server), or the owner's own WireGuard server, which the robot reaches through one tunnel. The owner picks one at a time. The owner's account or server, not the project's.
 _Avoid_: Headscale as a provider of its own (it is Tailscale with another server), VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
 
 **Camera address**:

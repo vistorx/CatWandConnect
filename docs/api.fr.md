@@ -14,7 +14,17 @@ La version de l'API n'augmente que quand un changement casserait une intégratio
 
 | Version de l'API | Premier firmware | Ce qu'elle contient |
 |------------------|------------------|---------------------|
-| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page, dont `api` et `id` dans `GET /api/info`, `POST /api/position` et le service `_catwandconnect._tcp`. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. Ajoutés depuis, sans nouvelle version de l'API : `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages et `POST /api/update/available` (0.2.0-beta.4) ; `GET /api/journal`, `POST /api/time`, le message WebSocket `journal`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le message WebSocket `hello` et le topic d'événement de session de jeu (non publié, #239) ; `stopButtonPin` dans `/api/hardware` et la source `stop_button` du journal (non publié, #238) ; `GET`/`PUT /api/schedule`, `schedule` dans `state`, `offsets` dans `POST /api/time` et les topics MQTT de la programmation (non publié, #176). |
+| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. |
+
+Ajouts depuis, sans nouvelle version de l'API :
+
+| Firmware | Ajouts |
+|----------|--------|
+| 0.2.0-beta.4 | `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages, `POST /api/update/available`. |
+| 0.3.0-beta.1 | `GET /api/journal`, `POST /api/time`, les messages WebSocket `journal` et `hello`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le topic d'événement de session de jeu, `/api/remote-access`. |
+| 0.3.0-beta.2 | `/api/camera`. |
+| 0.3.0-beta.3 | `GET /api/camera/stream` et l'identifiant de la caméra ; NetBird dans `/api/remote-access`. |
+| Prochaine version | `/api/schedule`, `schedule` dans `state`, `offsets` dans `POST /api/time` et les topics MQTT de la programmation ; `stopButtonPin` dans `/api/hardware` et la source `stop_button` du journal ; WireGuard et Headscale dans `/api/remote-access`. |
 
 ## Découverte (mDNS)
 
@@ -202,7 +212,7 @@ Un démarrage avec une durée de session hors limites (`400`) n'est pas un refus
 
 ### Horloge du robot
 
-Le robot n'a pas d'horloge à lui et ne va jamais sur Internet (docs/adr/0013). Après chaque démarrage, son horloge n'est pas réglée tant qu'on ne lui donne pas l'heure :
+Le robot n'a pas d'horloge à lui et ne prend jamais l'heure sur internet ([ADR 0013](adr/0013-the-robot-clock-comes-from-the-browser-and-home-assistant.md), en anglais). L'heure NTP dont NetBird et WireGuard ont besoin pour leur chiffrement ne la règle pas. Après chaque démarrage, son horloge n'est pas réglée tant qu'on ne lui donne pas l'heure :
 
 `POST /api/time` (sans code PIN) avec `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` la règle et renvoie `{"set":true,"sessionsToday":2}`. `epochMs` est en millisecondes depuis 1970 UTC, `offset` le décalage UTC actuel en minutes (UTC+02:00 donne `120`, UTC-05:00 donne `-300`), `zone` le nom de fuseau horaire IANA, facultatif. `offsets`, facultatif, donne les décalages UTC du fuseau pour les années à venir, pour que le robot suive les changements d'heure tout seul : 1 à 12 paires `[from, offset]` dans l'ordre, chaque décalage valant à partir de ce moment (secondes depuis 1970 UTC) jusqu'au suivant, par exemple `[[1792166400,120],[1792890000,60],[1806195600,120]]`. Sans lui, `offset` est gardé jusqu'au prochain appel. Une fois que la [programmation](#programmation) a un fuseau, un appel pour un autre fuseau ne règle que l'heure. L'interface du robot l'envoie à chaque chargement de page, l'intégration native en se connectant. Une heure avant 2024 ou après 2099, un décalage hors de -720…840 ou un fuseau avec d'autres caractères que des lettres, des chiffres, `/`, `_`, `+` et `-` (64 au plus) ou une liste `offsets` incorrecte renvoie `400 {"error":"invalid_time"}` ; un champ manquant ou du mauvais type `400 {"error":"invalid_request"}`.
 

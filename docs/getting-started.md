@@ -4,7 +4,7 @@ How to pick up CatWandConnect on a new machine, whether you are the maintainer o
 
 ## Where things stand
 
-The dedicated firmware in `firmware/` replaces the old ESPHome proof of concept. V1 ([issue #1](https://github.com/vistorx/CatWandConnect/issues/1)) is complete: v0.1.0, the first stable release, passed the [acceptance checklist](acceptance-checklist.md) on a classic ESP32. The ESP32-S3 and ESP32-C3 builds are tested automatically, not yet on real hardware. Planned work carries the [`future`](https://github.com/vistorx/CatWandConnect/issues?q=is%3Aopen+label%3Afuture) label.
+The dedicated firmware in `firmware/` replaces the old ESPHome proof of concept. V1 ([issue #1](https://github.com/vistorx/CatWandConnect/issues/1)) is complete: v0.1.0, the first stable release, passed the [acceptance checklist](acceptance-checklist.md) on a classic ESP32. The ESP32-S3 build also runs on a real board (N16R8); the ESP32-C3 build is tested automatically, not yet on real hardware. Planned work carries the [`future`](https://github.com/vistorx/CatWandConnect/issues?q=is%3Aopen+label%3Afuture) label.
 
 ## What to read first
 
@@ -154,7 +154,7 @@ The slash-command skills are specific to Claude Code. Agents without them follow
 
 ## How work flows
 
-1. Pick an open ticket that has no open blocker. Tickets labelled `ready-for-agent` are fully specified.
+1. Pick an open ticket that has no open blocker. Tickets labelled `ready-for-dev` are fully specified.
 2. Branch from `main`, implement test-first where the Robot core is involved, and open a PR that references the ticket.
 3. CI must pass. Behaviour that tests cannot cover goes in the physical acceptance checklist.
 4. If you settle a new term or decision, update `CONTEXT.md` or add an ADR in the same PR.

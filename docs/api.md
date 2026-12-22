@@ -14,7 +14,17 @@ The API version goes up only when a change would break an existing integration: 
 
 | API version | First firmware | What it has |
 |-------------|----------------|-------------|
-| 1 | 0.2.0-beta.2 | Everything on this page, including `api` and `id` in `GET /api/info`, `POST /api/position` and the `_catwandconnect._tcp` service. A robot whose `/api/info` has no `api` predates it. Added since, without a new API version: `channel` and `chipFamily` in `/api/info`, `channel` in the settings and `POST /api/update/available` (0.2.0-beta.4); `GET /api/journal`, `POST /api/time`, the `journal` WebSocket message, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the `hello` WebSocket message and the Play session event topic (Unreleased, #239); `stopButtonPin` in `/api/hardware` and the journal source `stop_button` (Unreleased, #238); `GET`/`PUT /api/schedule`, `schedule` in `state`, `offsets` in `POST /api/time` and the Schedule's MQTT topics (Unreleased, #176). |
+| 1 | 0.2.0-beta.2 | Everything on this page. A robot whose `/api/info` has no `api` predates it. |
+
+Added since, without a new API version:
+
+| Firmware | Added |
+|----------|-------|
+| 0.2.0-beta.4 | `channel` and `chipFamily` in `/api/info`, `channel` in the settings, `POST /api/update/available`. |
+| 0.3.0-beta.1 | `GET /api/journal`, `POST /api/time`, the `journal` and `hello` WebSocket messages, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the Play session event topic, `/api/remote-access`. |
+| 0.3.0-beta.2 | `/api/camera`. |
+| 0.3.0-beta.3 | `GET /api/camera/stream` and the camera login; NetBird in `/api/remote-access`. |
+| Next version | `/api/schedule`, `schedule` in `state`, `offsets` in `POST /api/time` and the Schedule's MQTT topics; `stopButtonPin` in `/api/hardware` and the journal source `stop_button`; WireGuard and Headscale in `/api/remote-access`. |
 
 ## Discovery (mDNS)
 
@@ -202,7 +212,7 @@ A start with a Session duration out of range (`400`) is not a refusal and is not
 
 ### Robot clock
 
-The robot has no clock of its own and never asks the internet (docs/adr/0013). After every boot its clock is unset until it is given the time:
+The robot has no clock of its own and never takes the time from the internet ([ADR 0013](adr/0013-the-robot-clock-comes-from-the-browser-and-home-assistant.md)). The NTP time that NetBird and WireGuard need for their encryption doesn't set it. After every boot its clock is unset until it is given the time:
 
 `POST /api/time` (no PIN) with `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` sets it and returns `{"set":true,"sessionsToday":2}`. `epochMs` is milliseconds since 1970 UTC, `offset` the current UTC offset in minutes (UTC+02:00 is `120`, UTC-05:00 is `-300`), `zone` the IANA time zone name, optional. `offsets`, optional, is the zone's UTC offsets for the years to come, so the robot follows summer-time changes on its own: 1 to 12 pairs `[from, offset]` in order, each offset holding from that moment (seconds since 1970 UTC) until the next, for example `[[1792166400,120],[1792890000,60],[1806195600,120]]`. Without it, `offset` is kept until the next call. Once the [Schedule](#schedule) has a zone, a call for another zone only sets the time. The Device interface sends it on every page load, the Native integration when it connects. A time before 2024 or after 2099, an offset outside -720…840 or a zone with other characters than letters, digits, `/`, `_`, `+` and `-` (64 at most) or a bad `offsets` list returns `400 {"error":"invalid_time"}`; a missing or mistyped field `400 {"error":"invalid_request"}`.
 

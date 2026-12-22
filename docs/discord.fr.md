@@ -17,7 +17,7 @@ curl -s "https://discord.com/api/v10/invites/Rbqge3v9dk?with_expiration=true"
 | Catégorie | Salon | Type | Rôle |
 |---|---|---|---|
 | Information | `#welcome` | Texte, lecture seule | Message d'accueil épinglé : flasher web, où trouver de l'aide, signalement de sécurité. |
-| Information | `#announcements` | Texte, lecture seule | Versions du firmware, publiées automatiquement par GitHub. |
+| Information | `#announcements` | Texte, lecture seule | Versions du firmware, publiées automatiquement par le workflow Release. |
 | Support | `#support` | Forum | Un post par problème ou question. Tags : `bug`, `installation`, `question`, `idea`, alignés sur les labels GitHub. |
 | Community | Un salon par langue | Texte | Discussion dans la langue des membres, nommé `<drapeau>・<langue>` avec un sujet écrit dans cette langue. Seulement les langues que les mainteneurs peuvent modérer. |
 | Community | `📸・showroom` | Forum, galerie | Un post par montage, avec photos ou vidéo. Tags : `Mk3`, `custom build`, `ESP32`, `ESP32-S3`, `ESP32-C3`, `video`. |
@@ -30,10 +30,10 @@ Un post `#support` qui s'avère être un bug confirmé devient une issue GitHub 
 
 ## Annonces des versions
 
-GitHub publie chaque version dans `#announcements` via un webhook Discord :
+Le workflow Release publie l'accroche et les points forts de la version, tirés de `CHANGELOG.md`, dans `#announcements` (voir [Releasing](releasing.md#changelog), en anglais). Il utilise un webhook Discord :
 
 1. Dans `#announcements` : Modifier le salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL du webhook.
-2. Dans le dépôt : Settings → Webhooks → Add webhook. Payload URL est l'URL copiée suivie de `/github`, content type `application/json`, et seulement l'événement **Releases**.
+2. Dans le dépôt : Settings → Secrets and variables → Actions, enregistre cette URL comme secret `DISCORD_ANNOUNCE_WEBHOOK`.
 
 L'URL du webhook est un secret : quiconque la possède peut poster dans le salon. Ne la colle jamais dans une issue, un commit ou une discussion. Si elle fuite, supprime le webhook dans Discord et crée-en un nouveau.
 
