@@ -5,6 +5,7 @@
   --surface: #ffffff;
   --line: #d2d2d7;
   --accent: #d9480f;
+  --accent-text: #bf3f0b;  /* links and text buttons: 4.5:1 on --bg and --surface */
   --ok: #2f855a;
   --warn: #c05621;
   --danger: #c53030;
@@ -23,6 +24,7 @@
     --surface: #1c1c1f;
     --line: #3a3a3f;
     --accent: #e8590c;
+    --accent-text: #ff8a4c;
     --ok: #68d391;
     --warn: #f6ad55;
     --danger: #fc8181;
@@ -31,18 +33,20 @@
   }
 }
 
-/* Interface colour (theme.js, Settings → Robot). Orange is the default above. */
-:root[data-accent="blue"] { --accent: #1c64d1; }
-:root[data-accent="green"] { --accent: #2b7a3d; }
-:root[data-accent="purple"] { --accent: #7048e8; }
-:root[data-accent="pink"] { --accent: #c2255c; }
-:root[data-accent="teal"] { --accent: #0b7285; }
+/* Interface colour (theme.js, Settings → Robot). Orange is the default above.
+   --accent carries white text, --accent-text is text: both at least 4.5:1,
+   except the brand orange under its white button text. */
+:root[data-accent="blue"] { --accent: #1c64d1; --accent-text: #1c64d1; }
+:root[data-accent="green"] { --accent: #2b7a3d; --accent-text: #2b7a3d; }
+:root[data-accent="purple"] { --accent: #7048e8; --accent-text: #7048e8; }
+:root[data-accent="pink"] { --accent: #c2255c; --accent-text: #c2255c; }
+:root[data-accent="teal"] { --accent: #0b7285; --accent-text: #0b7285; }
 @media (prefers-color-scheme: dark) {
-  :root[data-accent="blue"] { --accent: #2f6fdb; }
-  :root[data-accent="green"] { --accent: #2f8a46; }
-  :root[data-accent="purple"] { --accent: #7c55ee; }
-  :root[data-accent="pink"] { --accent: #d6336c; }
-  :root[data-accent="teal"] { --accent: #0c8599; }
+  :root[data-accent="blue"] { --accent: #2f6fdb; --accent-text: #7aa9f7; }
+  :root[data-accent="green"] { --accent: #2c8343; --accent-text: #5cc47a; }
+  :root[data-accent="purple"] { --accent: #7c55ee; --accent-text: #a98bff; }
+  :root[data-accent="pink"] { --accent: #d6336c; --accent-text: #f783ac; }
+  :root[data-accent="teal"] { --accent: #0b7f92; --accent-text: #3bc9db; }
 }
 
 * { box-sizing: border-box; }
@@ -67,7 +71,7 @@ header {
 
 h1 { font-size: 1.25rem; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-a { color: var(--accent); }
+a { color: var(--accent-text); }
 .nav { text-decoration: none; font-weight: 600; }
 
 .link { font-size: .85rem; color: var(--muted); white-space: nowrap; }
@@ -165,7 +169,7 @@ button.text-button {
   padding: .25rem 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -265,6 +269,7 @@ button.secondary {
 }
 
 .wizard h2 { font-size: 1.2rem; margin-top: .25rem; }
+#step-title:focus { outline: none; }
 .wizard .progress { color: var(--muted); font-size: .85rem; margin: 0; }
 .wizard legend output { margin-left: .5rem; font-variant-numeric: tabular-nums; color: var(--muted); }
 .note { margin: .5rem 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .75rem; font-size: .9rem; }
@@ -374,7 +379,8 @@ label.choice:has(input:checked) { border-color: var(--accent); }
 .advanced .hint .text-button { margin-left: .25rem; }
 .full-report .hint { margin: .5rem 0; }
 
-.field.wide { grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr); }
+/* min-content: the label's longest word fits, on a 360 px phone too. */
+.field.wide { grid-template-columns: minmax(min-content, 38%) minmax(0, 1fr); }
 .field.wide input, .field.wide select { text-align: left; }
 .field.wide output { text-align: right; overflow-wrap: anywhere; }
 
@@ -534,7 +540,7 @@ a.button-link.secondary { background: var(--surface); color: var(--fg); border: 
 .hs-dialog .hint { text-align: left; margin: .75rem 0 0; }
 .hs-steps { margin: .75rem 0 0; padding-left: 1.4rem; line-height: 1.5; }
 .hs-steps li + li { margin-top: .4rem; }
-.hs-icon { width: 1.4em; height: 1.4em; vertical-align: -.35em; padding: .1em; border: 1px solid var(--line); border-radius: .35em; background: var(--surface); color: var(--accent); }
+.hs-icon { width: 1.4em; height: 1.4em; vertical-align: -.35em; padding: .1em; border: 1px solid var(--line); border-radius: .35em; background: var(--surface); color: var(--accent-text); }
 .hs-dialog .note { overflow-wrap: anywhere; margin-top: .75rem; }
 .hs-switch { margin-top: .5rem; text-align: left; }
 .hs-dialog .actions { margin-top: 1rem; }

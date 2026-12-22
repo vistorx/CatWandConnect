@@ -99,14 +99,32 @@ const cameraRelayed = () => RELAY_AVAILABLE && !!camera.address && /^http:\/\//i
 // As GET /api/camera: never the login, only whether one is saved.
 const cameraView = () => ({ address: camera.address, mode: camera.mode, relay: camera.relay,
   credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
+// The address's host and port as lib/camera reads them, null when it has none.
+function cameraHost(address) {
+  const authority = (/^https?:\/\/([^/?#]*)/i.exec(address) || ['', ''])[1].replace(/^.*@/, '');
+  const [, ipv6, name, port] = /^(?:\[([^\]]*)\]|([^:]*))(.*)$/.exec(authority);
+  return ipv6 || (name && name[0] !== '[') ? { host: (ipv6 || name).toLowerCase(), port } : null;
+}
+function sameCamera(a, b) {
+  const key = address => {
+    const https = /^https:/i.test(address);
+    const { host, port } = cameraHost(address);
+    return [https, host, Number(port.slice(1)) || (https ? 443 : 80)].join();
+  };
+  return !!a && !!b && key(a) === key(b);
+}
+// Only complete %XX are decoded, the rest stays as typed.
+const percentDecoded = text => text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 // lib/camera's rules (applyUpdate): empty, or http(s):// with a host, printable
 // ASCII without spaces, quotes or angle brackets, at most 200 characters; a
 // login in the address moves to the login fields; an empty user name or
-// password keeps the saved one; a login needs PSRAM and http://.
+// password keeps the saved one, as long as the scheme, host and port stay the
+// same; a login needs PSRAM and http:// (a typed one is refused without them,
+// a saved one is dropped).
 function putCamera(body) {
   let address = body.address;
   if (typeof address !== 'string' || address.length > 200
-    || (address && (!/^https?:\/\/([^/?#@]*@)?[^/?#:@]+/i.test(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
+    || (address && (!cameraHost(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
     return [400, { error: 'invalid_camera_address' }];
   }
   if (body.mode !== undefined && !['stream', 'snapshot'].includes(body.mode)) return [400, { error: 'invalid_camera_mode' }];
@@ -114,12 +132,12 @@ function putCamera(body) {
   const next = { address, mode: body.mode ?? 'stream', relay: body.relay ?? (camera.address ? camera.relay : true),
     user: '', password: '' };
   if (address) {
-    if (body.credentials !== false) Object.assign(next, { user: camera.user, password: camera.password });
-    const inline = /^(https?:\/\/)([^/?#@]*)@/i.exec(address);
+    if (body.credentials !== false && sameCamera(camera.address, address)) Object.assign(next, { user: camera.user, password: camera.password });
+    const inline = /^(https?:\/\/)([^/?#]*)@/i.exec(address);
     if (inline) {
       const [user, ...rest] = inline[2].split(':');
-      Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: decodeURIComponent(user),
-        password: decodeURIComponent(rest.join(':')) });
+      Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: percentDecoded(user),
+        password: percentDecoded(rest.join(':')) });
     }
     if (body.user) next.user = body.user;
     if (body.password) next.password = body.password;
@@ -128,6 +146,10 @@ function putCamera(body) {
       || (!next.user && next.password)) return [400, { error: 'invalid_camera_user' }];
     if (typeof next.password !== 'string' || next.password.length > 64 || !printable(next.password)) {
       return [400, { error: 'invalid_camera_password' }];
+    }
+    const typed = !!(inline || body.user || body.password);
+    if (next.user && !typed && !(RELAY_AVAILABLE && /^http:\/\//i.test(next.address))) {
+      Object.assign(next, { user: '', password: '' });
     }
     if (next.user) {
       if (!RELAY_AVAILABLE) return [400, { error: 'camera_relay_unsupported' }];
@@ -149,7 +171,15 @@ function relayCamera(request, response) {
   const release = () => { if (!released) { released = true; relayViewers--; } };
   const headers = { 'User-Agent': 'CatWandConnect' };
   if (camera.user) headers.Authorization = `Basic ${Buffer.from(`${camera.user}:${camera.password}`).toString('base64')}`;
-  const upstream = httpGet(camera.address, { headers, timeout: 3000 }, answer => {
+  let target;
+  try {
+    target = new URL(camera.address);
+  } catch {  // a port that isn't one, for example
+    release();
+    return fail(404, 'camera_not_relayed');
+  }
+  const upstream = httpGet(target, { headers, timeout: 3000 }, answer => {
+    upstream.setTimeout(10000);  // the robot ends a stalled image after 10 s
     const type = answer.headers['content-type'] || '';
     const error = answer.statusCode === 401 || answer.statusCode === 403 ? 'camera_auth'
       : answer.statusCode < 200 || answer.statusCode > 299 || !/^(image|multipart)\//i.test(type) ? 'camera_bad_response' : '';

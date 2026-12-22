@@ -127,7 +127,8 @@ const Updates = (() => {
   // Over remote access nobody may be near the robot to power it back if an
   // update goes wrong: ask a second time (the robot refuses without it).
   // Resolves { ok, header }: whether to go on, and with the confirmation.
-  async function confirmRemote() {
+  // `message`: the question's i18n key.
+  async function confirmRemote(message = 'remote.update_confirm') {
     let via = false;
     try {
       via = (await (await fetch('/api/remote-access', { cache: 'no-store' })).json()).viaRemoteAccess === true;
@@ -135,7 +136,7 @@ const Updates = (() => {
       // Firmware without remote access: nothing to confirm.
     }
     if (!via) return { ok: true, header: false };
-    return { ok: window.confirm(I18n.t('remote.update_confirm')), header: true };
+    return { ok: window.confirm(I18n.t(message)), header: true };
   }
 
   // POST /api/update; XHR rather than fetch, for upload progress. Asks for the

@@ -167,12 +167,22 @@ function moveLoginOutOfAddress() {
   input.value = match[1] + input.value.trim().slice(match[0].length);
 }
 
+// The saved login stays with its camera: the robot forgets it when the
+// address's scheme, host or port changes (null while there is no whole address).
+function cameraOrigin(address) {
+  try { return new URL(address).origin; } catch { return null; }
+}
+
 // The relay checkbox and the login follow the board and the address: no
 // relay without PSRAM or for https://, and a login always relays.
 function renderCameraRelay() {
   const address = $('camera-address').value.trim();
   const https = /^https:/i.test(address);
-  const login = cameraState.credentials || !!$('camera-user').value.trim();
+  const moved = cameraState.credentials && !!address && cameraOrigin(address) !== cameraOrigin(cameraState.address);
+  const kept = cameraState.credentials && !moved;
+  $('camera-login-moved').hidden = !moved;
+  $('camera-user').placeholder = $('camera-password').placeholder = kept ? I18n.t('camera.login_kept') : '';
+  const login = kept || !!$('camera-user').value.trim();
   const canRelay = cameraState.relayAvailable && !https;
   $('camera-relay').disabled = !canRelay || login;
   if (!canRelay) $('camera-relay').checked = false;
@@ -192,9 +202,6 @@ function showCamera(camera) {
   $('camera-relay').checked = camera.relay !== false;
   $('camera-user').value = '';
   $('camera-password').value = '';
-  const kept = camera.credentials ? I18n.t('camera.login_kept') : '';
-  $('camera-user').placeholder = kept;
-  $('camera-password').placeholder = kept;
   $('camera-remove').hidden = !camera.address;
   $('camera-forget').hidden = !camera.credentials;
   renderCameraRelay();
@@ -218,7 +225,7 @@ async function cameraSection() {
     moveLoginOutOfAddress();
     const body = { address: $('camera-address').value.trim(), mode: $('camera-mode').value };
     if (!$('camera-relay').disabled) body.relay = $('camera-relay').checked;
-    // Left empty: the robot keeps the saved login.
+    // Left empty: the robot keeps the saved login, for the same camera.
     if ($('camera-user').value.trim()) body.user = $('camera-user').value.trim();
     if ($('camera-password').value) body.password = $('camera-password').value;
     saveCamera(body);
@@ -367,13 +374,29 @@ function showRemoteProvider() {
   $(p.config ? 'remote-config' : 'remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
 }
 
+// What the robot reports, followed by the poll; the choices being made on the
+// form are showRemote()'s.
+function showRemoteStatus(data) {
+  // Connected: the wizard opens on the address and its QR code.
+  $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
+  $('remote-status').textContent = remoteState(data);
+  $('remote-problem').hidden = !data.problem;
+  $('remote-problem').textContent = data.problem ? I18n.t(`remote.problem.${data.problem}`) : '';
+  $('remote-address').textContent = data.address ? `http://${data.address}/` : '';
+  $('remote-address-row').hidden = !data.address;
+  $('remote-name').textContent = data.deviceName || '';
+  $('remote-name-row').hidden = !data.enabled || !data.deviceName;
+  const expiry = data.keyExpiry ? new Date(data.keyExpiry * 1000) : null;
+  $('remote-expiry').textContent = expiry ? expiry.toLocaleDateString(document.documentElement.lang) : '';
+  $('remote-expiry-row').hidden = !data.enabled || !expiry;
+}
+
+// The whole form, on the first load and after a save.
 function showRemote(data) {
   remoteSaved = data;
   const unsupported = data.state === 'unsupported';
   $('remote-unsupported').hidden = !unsupported;
   $('remote-wizard').hidden = unsupported;
-  // Connected: the wizard opens on the address and its QR code.
-  $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
   $('remote-enabled').disabled = unsupported;
   $('remote-enabled').checked = data.enabled;
   // The providers this board can run (all need PSRAM).
@@ -387,24 +410,17 @@ function showRemote(data) {
   const headscale = data.provider === 'tailscale' ? server : '';
   $('remote-headscale-url').value = headscale;
   if (headscale) $('remote-headscale').open = true;
-  $('remote-status').textContent = remoteState(data);
-  $('remote-problem').hidden = !data.problem;
-  $('remote-problem').textContent = data.problem ? I18n.t(`remote.problem.${data.problem}`) : '';
-  $('remote-address').textContent = data.address ? `http://${data.address}/` : '';
-  $('remote-address-row').hidden = !data.address;
-  $('remote-name').textContent = data.deviceName || '';
-  $('remote-name-row').hidden = !data.enabled || !data.deviceName;
-  const expiry = data.keyExpiry ? new Date(data.keyExpiry * 1000) : null;
-  $('remote-expiry').textContent = expiry ? expiry.toLocaleDateString(document.documentElement.lang) : '';
-  $('remote-expiry-row').hidden = !data.enabled || !expiry;
+  // A key or a configuration, which holds a private key, doesn't stay on the page.
+  $('remote-key').value = '';
+  $('remote-config').value = '';
+  showRemoteStatus(data);
   showRemoteProvider();
 }
 
 async function remoteSection() {
   showRemote((await Api.call('GET', '/api/remote-access')).data);
   setInterval(async () => {
-    if (document.activeElement?.closest('#remote')) return;  // don't overwrite what is being typed
-    showRemote((await Api.call('GET', '/api/remote-access')).data);
+    showRemoteStatus((await Api.call('GET', '/api/remote-access')).data);
   }, 3000);
 
   $('remote-provider').addEventListener('change', showRemoteProvider);
@@ -419,11 +435,13 @@ async function remoteSection() {
       if (provider === 'netbird') body.managementUrl = $('remote-server').value.trim();
       if (provider === 'tailscale') body.managementUrl = $('remote-headscale-url').value.trim();
     }
+    // Turned off, or on with a new key or another service: the robot leaves
+    // the network this page may have been opened through.
+    const leaves = !body.enabled || body.key || provider !== remoteSaved.provider;
+    if (leaves && !(await Updates.confirmRemote('remote.leave_confirm')).ok) return;
     const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
     if (data.error === 'pin_required') return;
     if (!ok) return report($('remote'), 'error', remoteError(data.error, provider));
-    $('remote-key').value = '';
-    $('remote-config').value = '';
     showRemote(data);
     report($('remote'), 'ok', I18n.t(body.enabled ? 'settings.saved' : 'remote.turned_off'));
   });

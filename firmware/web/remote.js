@@ -40,9 +40,12 @@ const WHICH_BOARD = {
 let step = null;
 let remote = null;  // the last GET /api/remote-access
 let poll = null;
+let shown = null;   // what step 5's state box says
 
-// The service this setup is for: picked in step 1, else the robot's.
+// The service this setup is for: picked in step 1, else the robot's. Once
+// connecting, the steps are about the one the robot uses.
 function provider() {
+  if (['connect', 'app', 'done'].includes(step)) return remote?.provider || 'tailscale';
   let picked = null;
   try { picked = sessionStorage.getItem(PROVIDER_KEY); } catch { /* private browsing */ }
   const ids = (remote?.providers || []).filter(p => p.available).map(p => p.id);
@@ -51,6 +54,9 @@ function provider() {
 }
 function pick(id) {
   try { sessionStorage.setItem(PROVIDER_KEY, id); } catch { /* private browsing */ }
+}
+function unpick() {
+  try { sessionStorage.removeItem(PROVIDER_KEY); } catch { /* private browsing */ }
 }
 const links = () => LINKS[provider()] || LINKS.tailscale;
 // The wizard's text for this service: NetBird has its own where it differs.
@@ -109,6 +115,7 @@ function unsupported() {
 // --- Steps ------------------------------------------------------------------
 
 function show(next) {
+  const first = step === null;
   step = STEPS.includes(next) ? next : STEPS[0];
   if (location.hash.slice(1) !== step) history.replaceState(null, '', `#${step}`);
   clearInterval(poll);
@@ -128,6 +135,9 @@ function show(next) {
   secondary.textContent = I18n.t('nav.back');
   secondary.onclick = () => go(STEPS[n - 1]);
   RENDER[step]();
+  // The button that was tapped now belongs to the next step: screen readers
+  // go on from its title.
+  if (!first) $('step-title').focus();
   window.scrollTo(0, 0);
 }
 
@@ -137,7 +147,7 @@ const RENDER = {
     const ids = (remote?.providers || [{ id: 'tailscale', available: true }]).filter(p => p.available).map(p => p.id);
     const chosen = provider();
     $('body').innerHTML = `
-      <fieldset class="choices">
+      <fieldset class="choices" aria-labelledby="step-title">
         ${ids.map(id => `<label class="choice"><input type="radio" name="provider" value="${id}"${id === chosen ? ' checked' : ''}>
           <span>${I18n.t(`remote.wizard.provider.${id}`)}</span></label>`).join('')}
       </fieldset>`;
@@ -205,7 +215,8 @@ const RENDER = {
   },
 
   connect() {
-    $('body').innerHTML = '<div class="note remote-state"><p><strong id="state"></strong></p><p id="state-help"></p><p id="state-problem" hidden></p></div><div id="expiry"></div>';
+    $('body').innerHTML = '<div class="note remote-state" role="status"><p><strong id="state"></strong></p><p id="state-help"></p><p id="state-problem" hidden></p></div><div id="expiry"></div>';
+    shown = null;
     renderState();
     poll = setInterval(async () => { await load(); renderState(); }, POLL_MS);
   },
@@ -257,9 +268,20 @@ async function connect() {
   const body = { enabled: true, provider: provider() };
   if (key) body.key = key;
   if ($('server')) body.managementUrl = $('server').value.trim();
+  // The robot leaves the network this page was opened through.
+  if (remote?.viaRemoteAccess && (key || body.provider !== remote.provider) && !window.confirm(I18n.t('remote.leave_confirm'))) return;
   $('primary').disabled = true;
-  const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
-  $('primary').disabled = false;
+  say('', '');
+  let answer;
+  try {
+    answer = await Api.call('PUT', '/api/remote-access', body);
+  } catch {
+    say('error', I18n.t('link.offline'));
+    return;
+  } finally {
+    $('primary').disabled = false;
+  }
+  const { ok, data } = answer;
   if (data.error === 'pin_required') return;
   if (!ok) {
     say('error', errorText(data.error || 'invalid_request'));
@@ -267,6 +289,7 @@ async function connect() {
     return;
   }
   remote = data;
+  unpick();
   go('connect');
 }
 
@@ -275,10 +298,15 @@ async function connect() {
 function renderState() {
   if (step !== 'connect' || !remote) return;
   const state = remote.state;
-  $('state').textContent = I18n.t(`remote.state.${state}`);
-  $('state-help').innerHTML = tt(`connect.${state}`, { report: `<a href="info.html">${I18n.t('nav.info')}</a>` });
-  $('state-problem').hidden = !remote.problem;
-  $('state-problem').textContent = remote.problem ? I18n.t(`remote.problem.${remote.problem}`) : '';
+  // Only what changed: the box is read aloud each time it is written.
+  const problem = remote.problem ? I18n.t(`remote.problem.${remote.problem}`) : '';
+  if (shown !== state + problem) {
+    shown = state + problem;
+    $('state').textContent = I18n.t(`remote.state.${state}`);
+    $('state-help').innerHTML = tt(`connect.${state}`, { report: `<a href="info.html">${I18n.t('nav.info')}</a>` });
+    $('state-problem').hidden = !problem;
+    $('state-problem').textContent = problem;
+  }
   $('primary').disabled = !connected();
   $('primary').textContent = I18n.t('remote.wizard.next');
   $('primary').onclick = () => go('app');
@@ -286,7 +314,10 @@ function renderState() {
   if (state === 'key_expired' || state === 'off') {
     $('primary').disabled = false;
     $('primary').textContent = I18n.t(state === 'off' ? 'remote.wizard.connect.paste' : 'remote.wizard.connect.new_key');
-    $('primary').onclick = () => go(state === 'off' ? 'paste' : 'key');
+    $('primary').onclick = () => {
+      unpick();  // a key for the robot's service, not one picked and left
+      go(state === 'off' ? 'paste' : 'key');
+    };
   }
   renderExpiry();
 }

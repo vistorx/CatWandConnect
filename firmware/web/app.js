@@ -6,6 +6,7 @@ const SEND_INTERVAL_MS = 100;  // well under the robot's 500 ms Manual control t
 let socket = null;
 
 let offlineSince = null;
+let connectedBefore = false;
 
 function setLink(state) {
   const link = $('link');
@@ -20,7 +21,11 @@ function setLink(state) {
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onopen = () => setLink('online');
+  socket.onopen = () => {
+    setLink('online');
+    if (connectedBefore) Camera.reconnected();
+    connectedBefore = true;
+  };
   socket.onclose = () => {
     setLink('offline');
     setTimeout(connect, 2000);
