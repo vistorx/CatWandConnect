@@ -688,6 +688,6 @@ The robot's MQTT topics are documented in the [Device API](api.md#home-assistant
 
 ### Still stuck?
 
-See [Getting help](../SUPPORT.md), or open **Help** in the robot's Settings → Robot. Bugs in the Native integration are reported in [CatWandConnect's issues](https://github.com/vistorx/CatWandConnect/issues/new/choose) too: pick *Home Assistant integration (HACS)* as the area.
+See [Getting help](../SUPPORT.md), or open **Help** in the robot's Settings → Robot. Bugs in the Native integration are reported in [its own repository](https://github.com/vistorx/ha-catwandconnect/issues/new/choose); those of the MQTT connection, in [CatWandConnect's issues](https://github.com/vistorx/CatWandConnect/issues/new/choose).
 
 Next: play! Every feature is described in [Features](features.md).

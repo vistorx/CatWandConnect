@@ -109,7 +109,7 @@ Connecting the robot to Home Assistant through an MQTT broker and MQTT discovery
 _Avoid_: MQTT mode, legacy integration
 
 **Native integration**:
-The CatWandConnect Home Assistant integration (V2, installed from Home Assistant's Marketplace, HACS before Home Assistant 2026.11, from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Support for it happens in this repository.
+The CatWandConnect Home Assistant integration (V2, installed from Home Assistant's Marketplace, HACS before Home Assistant 2026.11, from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Its bugs are reported in its own repository.
 _Avoid_: HACS integration, custom component, add-on, app (an add-on/app is something else in Home Assistant)
 
 **API version**:
