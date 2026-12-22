@@ -167,14 +167,14 @@ A small push button that Stows the wand at once, without a phone. You can add it
 
 **It is a convenience, not an emergency stop:** it asks the robot to Stow and doesn't cut the servos' power. To cut the power, unplug the charger.
 
-**The current printed parts have no hole for it.** Drill one yourself (12 mm for a 12 mm button) or leave the button outside the body.
+**The current printed parts have no hole for it.** Drill one yourself (12 mm for a 12 mm button) or leave the button outside the body. It has not been tested with a real button yet: [tell us how it goes](../SUPPORT.md).
 
 You need one 12 mm momentary push button (it springs back when you let go; not a latching one) and two wires with a female Dupont connector.
 
 1. Unplug the charger.
 2. Solder one wire to each leg of the button. On a button with more than two legs, use the two marked **NO** and **C** (normally open).
 3. Push one wire onto a free **GND** pin of the board and the other onto a free GPIO: **GPIO 27** on an ESP32, **GPIO 6** on an S3 or C3, for example. Either way round; no resistor needed. Never connect the button to 5 V or 3.3 V.
-4. Once the software is installed, choose that pin in **Settings → Hardware → Wiring → Stop button** and save. The robot restarts; Calibration is kept.
+4. Once the software is installed, choose that pin in **Settings → Hardware → Wiring → Stop button → Button pin** and save. The robot restarts; Calibration is kept.
 5. Move the wand with the joystick, let go, then press the button: the wand goes back to its Stow position.
 
 If nothing happens, check the pin in Settings and the two wires. A button that is held down while the robot starts does nothing until you let go of it once.
@@ -203,11 +203,9 @@ The buck converter's 5 V output feeds the two servos and the board. Each MG996R 
 | Board 5V / VIN pin | +5 V |
 | Board GND pin | GND |
 
-Use a small terminal block, a Wago-style connector or a perfboard as the +5 V and GND "rails" that everything plugs into.
-
 ![Wiring: a USB-C charger (30–45 W) feeds a PD trigger board set to 20 V, which feeds a buck converter set to 5 V; the buck converter feeds a +5 V rail and a GND rail; both servos' red and brown wires and the board's 5V and GND pins connect to the rails; GPIO 18 goes to the horizontal servo's orange wire and GPIO 19 to the vertical servo's; a capacitor sits across the rails near the servos.](images/wiring.svg)
 
-- The board takes its power from its **5V/VIN** pin. The firmware drives the servos with 50 Hz PWM pulses; the board only sends the signals.
+- The board takes its power from its **5V/VIN** pin. It only sends the servos their signals.
 - Plug the board's USB into a computer only to flash or read logs. Most dev boards have a diode that keeps the external 5 V from flowing back into the computer, but not all: if you're not sure about yours, unplug the USB-C charger first.
 
 </details>
@@ -233,7 +231,7 @@ Set both boards **before** you connect the servos or the board:
 
 ### Choosing the charger
 
-Take a good USB-C PD charger that offers 20 V: **30 W minimum, 45 W much better**. Two MG996R can each draw over 1 A when they stall, and the two boards lose a little power converting it. 30 W covers that; 45 W leaves headroom so the charger doesn't cut out when both servos start together.
+Take a good USB-C PD charger that offers 20 V: **30 W minimum, 45 W much better**, so it doesn't cut out when both servos start together.
 
 </details>
 
@@ -244,9 +242,8 @@ Take a good USB-C PD charger that offers 20 V: **30 W minimum, 45 W much better*
 
 - **Common ground.** The board's GND must be connected to the buck converter's output −, or the servos will jitter or ignore the signal.
 - **Never power the servos from the board.** Not from its 3.3 V pin, and not from its 5 V pin when it runs on USB. An MG996R can draw over 1 A when it stalls.
-- **Size the power.** Allow 5 A or more at 5 V for two MG996R: a buck converter of 5 A or more, a charger of 30 W or more (or a plain 5 V supply of 3 A or more). Weak power resets the board when both servos start together, often seen as the robot rebooting when the wand moves.
+- **Size the power.** Allow 5 A or more at 5 V for two MG996R: a buck converter of 5 A or more, a charger of 30 W or more (or a plain 5 V supply of 3 A or more). Weak power makes the robot restart when the wand moves: add the [capacitor](#other-options) if it happens.
 - **Thick power wires.** Keep the 5 V and ground wires to the servos short and reasonably thick.
-- **Capacitor.** If the board resets or motion stutters, add a capacitor (470–1000 µF, 10 V or more) across the +5 V and GND rails, close to the servos.
 
 </details>
 
@@ -269,6 +266,6 @@ On the S3 and C3, GPIO 18 and 19 carry USB, so the defaults differ. To wire diff
 
 ## Servo pulse range
 
-The defaults come from the proof of concept: 400–2200 µs for the Horizontal servo and 600–2400 µs for the Vertical one, mapped to 0°–180°. If your servos don't reach their full travel, or buzz at an end, adjust the pulse range in **Settings → Hardware → Wiring**. The same section reverses an axis whose direction is mirrored. Either change resets Calibration, so run it again afterwards.
+The defaults are 400–2200 µs for the Horizontal servo and 600–2400 µs for the Vertical one, mapped to 0°–180°. If your servos don't reach their full travel, or buzz at an end, adjust the pulse range in **Settings → Hardware → Wiring**. The same section reverses an axis whose direction is mirrored. Either change resets Calibration, so run it again afterwards.
 
 </details>

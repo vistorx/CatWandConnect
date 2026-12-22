@@ -39,7 +39,10 @@ Câblée à l'[étape 2](wiring.fr.md).
 | Le robot à la maison et dans Home Assistant | N'importe quelle carte ESP32, ESP32-S3 ou ESP32-C3. Un ESP32 classique est le moins cher. |
 | L'[accès à distance](remote-access.fr.md) en plus, ou une [caméra](camera.fr.md) avec mot de passe | Une ESP32-S3 avec 8 Mo de PSRAM : ESP32-S3-DevKitC-1 **N16R8** ou **N8R8**, environ 8 à 12 €. Le **R8** du nom, c'est la PSRAM. |
 
-L'accès à distance a besoin de cette mémoire en plus : sur un ESP32 classique, le robot a environ 110 Ko de RAM libre, et le client Tailscale à lui seul en prend davantage. Tu as déjà monté le tien ? Ta carte garde toutes les fonctions qu'elle a aujourd'hui.
+L'accès à distance a besoin de cette mémoire en plus ; tout le reste marche sur n'importe laquelle de ces cartes, y compris une caméra sans mot de passe.
+
+> [!WARNING]
+> L'ESP32-S3-DevKitC-1 ne rentre pas encore dans le corps du Mk3 : pour l'instant, elle doit rester à l'extérieur.
 
 Des exemples d'annonces pour les servos, la carte de déclenchement et le convertisseur sont dans les [Exemples de composants](wiring.fr.md#exemples-de-composants) du guide de câblage. Pour [installer le logiciel](install.fr.md) (étape 3), il ne faut rien de plus qu'un câble USB de données et un ordinateur avec Chrome ou Edge.
 

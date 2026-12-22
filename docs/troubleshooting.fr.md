@@ -1,6 +1,6 @@
 # Dépannage
 
-Quand quelque chose ne va pas, ouvre d'abord le moniteur série. Branche la carte en USB et lance `pio device monitor` depuis `firmware/` (115200 bauds). Le robot écrit dans le log ce qu'il fait, par exemple `[wifi] connected, open http://192.168.1.20/`.
+Cherche ton problème ci-dessous. Il n'y est pas ? Voir [Toujours bloqué ?](#toujours-bloqué-).
 
 ## Installer avec le flasher web
 
@@ -35,12 +35,13 @@ Va sur `http://192.168.4.1/`. Certains téléphones demandent aussi s'il faut «
 Vérifie le nom du réseau et le mot de passe. L'ESP32 ne gère que le Wi-Fi **2,4 GHz** ; si ta box a des réseaux 2,4 GHz et 5 GHz séparés, choisis le 2,4 GHz.
 
 **Comment faire passer le robot sur un autre réseau Wi-Fi ?**
-Ouvre **Réglages → Réseau** : le bloc Wi-Fi affiche le réseau actuel, l'adresse IP du robot et son adresse `.local`. Touche **Changer de réseau Wi-Fi**, lis l'avertissement, puis choisis le nouveau réseau et saisis son mot de passe. Une fois qu'il l'a rejoint, mets ton téléphone sur ce réseau et ouvre l'adresse affichée. S'il n'y arrive pas (mauvais mot de passe, réseau 5 GHz, hors de portée), il revient sur le réseau actuel en une minute environ et rien ne change ; si ça échoue aussi, son hotspot `CatWandConnect-XXXX` s'ouvre, comme à la première installation. Avec un code PIN de réglages, le changement le demande.
+Ouvre **Réglages → Réseau**, touche **Changer de réseau Wi-Fi**, puis choisis le nouveau réseau et saisis son mot de passe. Mets ton téléphone sur ce réseau et ouvre l'adresse affichée. Si le robot n'arrive pas à le rejoindre, il revient sur le réseau actuel en une minute environ ; si ça échoue aussi, son hotspot s'ouvre.
 
 **L'adresse `.local` du robot ne s'ouvre pas.**
-Vérifie l'adresse exacte : elle est affichée à la fin de la configuration, dans les Réglages et sur la page Infos. Avec le nom par défaut, elle se termine par 4 caractères propres au robot, par exemple `catwandconnect-3f9a.local` (les robots installés avant la version 0.2.1 gardent `catwandconnect.local`). Si tu as renommé le robot, son adresse a changé aussi, par exemple `catwandconnect-salon.local`.
-Certains téléphones Android et d'anciens PC Windows ne résolvent pas les noms en `.local`. Utilise l'adresse IP affichée à la fin de la configuration ou dans Réglages → Réseau, ou trouve-la dans la liste des appareils de ta box ou dans le moniteur série. Vérifie aussi que ton téléphone est sur le même Wi-Fi que le robot, pas en données mobiles ni sur un réseau invité.
-Ouverte par son adresse IP, la page du robot vérifie si ce téléphone ou cet ordinateur arrive à ouvrir l'adresse `.local` : si oui, elle propose d'y aller ; sinon, elle le signale et propose la suite. Donne alors au robot une adresse fixe dans ta box (une *réservation DHCP*, en général dans les appareils connectés ou les réglages du réseau local) pour que l'adresse IP, et l'icône de l'écran d'accueil qui l'utilise, continuent de marcher.
+
+- Vérifie que ton téléphone est sur le même Wi-Fi que le robot, pas en données mobiles ni sur un réseau invité.
+- Vérifie l'adresse : elle est dans **Réglages → Réseau** et sur la page Infos. Elle se termine par 4 caractères propres au robot, comme `catwandconnect-3f9a.local`, et change si tu renommes le robot. Les robots installés avant la version 0.2.1 gardent `catwandconnect.local`.
+- Certains téléphones Android et d'anciens PC Windows n'ouvrent pas les adresses en `.local`. Utilise plutôt l'adresse IP du robot, dans **Réglages → Réseau** ou dans la liste des appareils de ta box. Réserve ensuite cette adresse dans ta box (une *réservation DHCP*), pour qu'elle ne change pas.
 
 **Le robot repasse sans cesse sur son hotspot.**
 Le signal est trop faible ou la box a changé. Rapproche le robot, ou saisis le nouveau mot de passe sur la page de configuration du hotspot. Tant que personne n'est connecté au hotspot, le robot réessaie ton réseau toutes les 2 minutes.
@@ -48,6 +49,7 @@ Le signal est trop faible ou la box a changé. Rapproche le robot, ou saisis le 
 ## Mouvements
 
 **Les servos ne bougent pas du tout.**
+
 - Vérifie la masse commune entre la carte et l'alimentation des servos.
 - Vérifie que les fils de signal sont sur les broches indiquées dans Réglages → Matériel → Câblage (les valeurs par défaut sont dans [Câbler l'électronique](wiring.fr.md#broches-par-défaut)).
 - Au démarrage, le robot rejoint très lentement (10 °/s) sa position de repos, puis relâche les servos. C'est normal.
@@ -56,6 +58,7 @@ Le signal est trop faible ou la box a changé. Rapproche le robot, ou saisis le 
 L'alimentation est trop faible ou les fils trop fins. Utilise un chargeur USB-C de 30 W ou plus (45 W c'est mieux) avec un convertisseur abaisseur de 5 A ou plus, ou une alimentation 5 V de 3 A ou plus, et ajoute un condensateur de 470–1000 µF entre les rails +5 V et GND. Voir [Alimentation](wiring.fr.md#alimentation).
 
 **Le joystick ne fait rien.**
+
 - Vérifie que le coin en haut à droite indique « Connecté ».
 - Si le bouton Ranger indique « Rangement… », le robot est en train de se ranger, et rien n'interrompt le rangement. Attends qu'il ait fini.
 
@@ -69,7 +72,7 @@ Le maximum d'un axe doit être au-dessus de son minimum, et la position de repos
 Le plus simple : lance la calibration et coche **Inverser cet axe** à l'étape du minimum de cet axe ; le bras ne bouge pas et rien ne redémarre. Ou coche **Inverser le sens** dans Réglages → Matériel → Câblage, puis relance la calibration.
 
 **J'ai choisi les mauvaises broches et les servos ne bougent pas.**
-Recâble sur les broches indiquées dans Réglages → Matériel → Câblage, ou choisis les broches que tu as câblées. Si tu ne peux plus ouvrir l'interface, efface et reflashe la carte (`pio run -e <chip> -t erase`, puis téléverse) pour revenir aux valeurs par défaut.
+Recâble sur les broches indiquées dans Réglages → Matériel → Câblage, ou choisis les broches que tu as câblées. Si tu ne peux plus ouvrir la page du robot, [réinstalle-le en cochant **Erase device**](install.fr.md#5-installe-le-firmware) pour revenir aux valeurs par défaut.
 
 ## Mises à jour du firmware
 
@@ -83,12 +86,12 @@ Chaque puce a son propre fichier. La page Infos indique ta puce (ESP32, ESP32-S3
 Le robot garde son firmware actuel : le nouveau n'est utilisé qu'une fois reçu entièrement et vérifié. Recharge la page et réessaie, plus près de la box si le Wi-Fi est faible.
 
 **Le robot ne revient pas après une mise à jour.**
-Reflashe-le en USB avec le flasher web (ou PlatformIO). Les réglages sont conservés, sauf si tu choisis d'effacer.
+[Réinstalle-le en USB](install.fr.md#étapes) avec le flasher web, en décochant **Erase device** pour garder ses réglages.
 
 ## Code PIN des réglages
 
 **J'ai oublié le code PIN.**
-Il ne peut pas être récupéré par le réseau. Efface et reflashe le robot (`pio run -e <chip> -t erase`, puis téléverse). Tout revient aux réglages d'usine, y compris le Wi-Fi et la calibration.
+Il ne peut pas être récupéré. [Réinstalle le firmware](install.fr.md#5-installe-le-firmware) en cochant **Erase device** : tout revient aux réglages d'usine, y compris le Wi-Fi et la calibration.
 
 **« Trop de codes incorrects ».**
 Après 5 codes faux, le robot refuse les nouveaux essais pendant 30 s, puis plus longtemps après chaque nouvel échec, jusqu'à 15 minutes. Attends et réessaie. Jouer et ranger fonctionnent toujours en attendant.
@@ -102,8 +105,10 @@ Ton téléphone ne joint plus le robot, donc sa propre page Aide ne peut pas s'o
 - Vérifie que ton téléphone est sur le même Wi-Fi que le robot, pas en données mobiles ni sur un réseau invité.
 - Si le robot a perdu ton Wi-Fi, il ouvre son hotspot `CatWandConnect-XXXX` : connecte-toi et ouvre `http://192.168.4.1/` (voir [Wi-Fi](#wi-fi)).
 - Débranche le robot quelques secondes et rebranche-le. La page se reconnecte toute seule.
-- Toujours rien : branche-le sur un ordinateur et ouvre « Logs & Console » sur le [flasher web](https://vistorx.github.io/CatWandConnect/flasher/) pour lire ce qu'il dit, puis demande sur [Discord](https://discord.gg/Rbqge3v9dk) ou [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) avec ce log.
+- Toujours rien : voir [Toujours bloqué ?](#toujours-bloqué-).
 
 ## Toujours bloqué ?
 
-Voir [Obtenir de l'aide](../SUPPORT.fr.md) : demande sur le [serveur Discord](https://discord.gg/Rbqge3v9dk), sans compte GitHub, ou [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose). Joins le **rapport de diagnostic** de la page Infos (Réglages → Robot → Ouvrir Info → Copier le rapport) : il contient déjà le log récent du robot, avec le nom de ton Wi-Fi et tes adresses masqués. Les problèmes de sécurité se signalent [en privé](../SECURITY.md), jamais en public.
+Voir [Obtenir de l'aide](../SUPPORT.fr.md) : demande sur le [serveur Discord](https://discord.gg/Rbqge3v9dk), sans compte GitHub, ou [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose). Joins le **rapport de diagnostic** (Réglages → Infos → **Copier le rapport**) : il contient le log récent du robot, avec le nom de ton Wi-Fi et tes adresses masqués. Les problèmes de sécurité se signalent [en privé](../SECURITY.md), jamais en public.
+
+La page du robot ne s'ouvre pas ? Branche la carte sur un ordinateur, ouvre **Logs & Console** sur le [flasher web](https://vistorx.github.io/CatWandConnect/flasher/) et copie ce qui s'affiche.

@@ -43,7 +43,7 @@ The board doesn't show up later, or its LED stays off? Try another cable, then s
 In **Chrome or Edge** on the computer, open the website, go to **Build → Install the software**, then press **Install in your browser**. Or open the [web flasher](https://vistorx.github.io/CatWandConnect/flasher/) directly.
 
 > [!NOTE]
-> The web flasher installs the **Stable** version by default. The **Beta** channel gets new changes first and may still have bugs. See [release channels](releasing.md#channels).
+> Keep the **Stable** version, chosen by default. **Beta** gets new features first and may still have bugs.
 
 <p>
   <img src="../media/screenshots/install-step-03a-website.png" alt="The website's home page, with the Build tab framed." width="49%">
@@ -99,11 +99,10 @@ Press **Visit device**: the robot's page opens. From your phone, open the same a
 <details markdown="1">
 <summary>About the address, the name and the home screen</summary>
 
-- With the default name, the robot's `.local` address ends with 4 characters of its own, so two robots never clash; robots set up before version 0.2.1 keep `catwandconnect.local`.
-- Opened by IP, the page first offers **Use the robot's permanent address**: tap **Go** to switch to the `.local` address, which keeps working when the IP changes. It only offers it when your phone or computer can open it; otherwise see [the `.local` address doesn't open](troubleshooting.md#wi-fi).
-- Name the robot in Settings; its address follows, for example `http://catwandconnect-salon.local/`.
-- On a phone, the first visit shows how to add the robot to your home screen for an app-like icon (**Got it** hides the tip; Settings → Robot or Help → **Add to your home screen** shows it again).
-- Settings → Network shows the robot's IP address, and **Change Wi-Fi network** moves it to another network later (new router, new home).
+- **It ends with 4 characters of its own**, so two robots never clash. Robots set up before version 0.2.1 keep `catwandconnect.local`.
+- **Opened by IP address**, the page offers **Use the robot's permanent address**: tap **Go** to switch to the `.local` one, which keeps working when the IP changes. If it doesn't open, see [Troubleshooting](troubleshooting.md#wi-fi).
+- **Name the robot** in Settings → Robot; its address follows, for example `http://catwandconnect-salon.local/`.
+- **On a phone**, the first visit shows how to add the robot to your home screen. To see it again: Settings → Robot → **Add to your home screen**.
 
 </details>
 
@@ -127,21 +126,32 @@ Then press **Stow**: both servos go back to the middle. Take the servo horns off
 
 ## Calibrate
 
-Do this once the robot is [assembled](assembly.md). The main screen invites you to. The wizard has you nudge each axis to the ends of its safe travel and pick the Stow position, then sweeps the new envelope slowly so you can check nothing touches. Once the limits are saved, it sweeps each axis while you set its minimum and maximum speed, then makes short moves while you set its acceleration (Skip keeps a value as it is). Until then, movement stays within a conservative 60°–120° range on each axis.
+Do this once the robot is [assembled](assembly.md); the main screen invites you to. The wizard guides you:
 
-Then **play**: drag the joystick to move the wand and let go to stop. Press **Stow** to put it away.
+1. Move each axis to the ends of its safe travel, then pick the Stow position.
+2. Watch the robot sweep these limits slowly, and check that nothing touches.
+3. Choose each axis's speeds and acceleration while the robot shows them, or skip to keep them as they are.
+
+Then **play**: drag the joystick to move the wand, let go to stop, and press **Stow** to put it away.
 
 ## Updating, building from source
 
-- **Update a robot that is already installed:** when a new version is out, the robot's main screen shows *Version X available* with **What's new** and **Update**. Tap **Update**, then **Install now**: your phone downloads the version for the robot's chip and sends it to the robot, which restarts on it about a minute later. Keep the page open until it says the robot is back. Settings and Calibration are kept. The same is in **Settings → Robot → Firmware update**, where *Couldn't check for updates* means your phone has no Internet access (tap **Retry**). Finish or stop a Play session or Calibration first.
-- **Stable or Beta:** **Settings → Robot → Firmware update → Update channel** chooses which versions the robot is offered ([release channels](releasing.md#channels)). The robot keeps it across restarts and updates. Until you choose, it follows the version installed: a beta offers betas.
-- **No Internet on your phone** (for example on the robot's hotspot): download the `-ota.bin` file for your chip from the [releases](https://github.com/vistorx/CatWandConnect/releases) beforehand, then upload it in **Settings → Robot → Firmware update → Install from a file**.
-- **Build from source** with [PlatformIO](https://platformio.org/); [Getting started](getting-started.md) covers the tools:
+When a new version is out, the robot's main screen shows *Version X available*. Tap **Update**, then **Install now**, and keep the page open until it says the robot is back, about a minute later. Settings and Calibration are kept. Finish or stop a Play session or a Calibration first.
+
+<details markdown="1">
+<summary>Stable or Beta, updating without Internet, building from source</summary>
+
+- **Stable or Beta:** choose in **Settings → Robot → Firmware update → Update channel** ([release channels](releasing.md#channels)). Until you choose, the robot follows the version installed: a beta offers betas.
+- ***Couldn't check for updates*:** your phone has no Internet access. Get it back online and tap **Retry**.
+- **No Internet on your phone**, for example on the robot's hotspot: download the `-ota.bin` file for your chip from the [releases](https://github.com/vistorx/CatWandConnect/releases) beforehand, then upload it in **Settings → Robot → Firmware update → Install from a file**.
+- **Build from source** with [PlatformIO](https://platformio.org/) (see [Getting started](getting-started.md)):
 
   ```sh
   cd firmware
   pio run -e esp32 -t upload   # or esp32s3 / esp32c3
   ```
+
+</details>
 
 Something wrong? See [Troubleshooting](troubleshooting.md), then [Getting help](../SUPPORT.md).
 
