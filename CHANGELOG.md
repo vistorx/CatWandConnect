@@ -6,17 +6,22 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
-- **Play sessions on a schedule.** Your robot now plays with your cat by itself at the times you choose: up to 8 Time slots in Settings → Schedule, each with its days and its own duration, and a switch that pauses them all while you are away. The main screen says when the next session starts. After a power cut, open the robot's page once (or let Home Assistant's Native integration connect) so it knows the time again; a missed slot is skipped, never caught up. Summer time is followed on its own.
-- **Rules for your cat's wellbeing.** Sessions the robot starts by itself leave a Rest time after any session (30 min), stop at a Daily limit (8 a day) and can respect Quiet hours; you can change or turn off each one, or block all automatic sessions with one switch. Sessions you start yourself are never limited. A skipped slot and its reason show in Info → Journal.
-- **The Schedule in Home Assistant.** New *Schedule* and *Automatic sessions* switches and a *Next Play session* sensor, over MQTT and with the Native integration (its next version), and on the ready-made dashboards.
-- **Sessions today counts every session.** It no longer stops counting on days with more than about 25 Play sessions.
-- **A Stop button on the robot (optional).** Add a small push button to the robot and choose its pin in Settings → Hardware → Wiring: one press Stows the wand at once, whatever the robot is doing, without a phone. The journal and Home Assistant show when a Play session was stopped that way. It is there for convenience, not as an emergency stop: it doesn't cut the servos' power. The printed parts have no hole for it yet. Without a button, nothing changes. See [Stop button](https://vistorx.github.io/CatWandConnect/wiring/#stop-button).
-- **Remote access with your own WireGuard server.** You already run a WireGuard server, on your router or elsewhere? In Settings → Network → Remote access, pick WireGuard and paste a client configuration made for the robot: no account needed. The robot stays reachable at home, and the tunnel gives no access to your other devices. Needs a board with PSRAM. Not tested on a real server yet: tell us how it goes. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/#with-your-own-wireguard-server).
-- **Remote access with your own Headscale server.** You run Headscale instead of using a Tailscale account? In Settings → Network → Remote access, with Tailscale picked, open "Your own Headscale server", type its `https://` address and paste one of its pre-auth keys. The robot then never logs in to Tailscale's server. Not tested on a real Headscale server yet: tell us how it goes. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/#with-tailscale-and-your-own-headscale-server).
+- **Play sessions on a Schedule.** Your robot now plays with your cat by itself at the times you choose: up to 8 Time slots in Settings → Schedule, each with its days and its duration, and a switch that pauses them all while you are away. After a power cut, open the robot's page once so it knows the time again (Home Assistant's Native integration does it for you, from its next version).
+- **Rules for your cat's wellbeing.** Sessions the robot starts by itself leave a Rest time after any session (30 minutes), stop at a Daily limit (8 a day) and can respect Quiet hours. Change or turn off each rule as you like; sessions you start yourself are never limited.
+- **The Schedule in Home Assistant.** New *Schedule* and *Automatic sessions* switches and a *Next Play session* sensor, over MQTT and with the Native integration (its next version), and on the ready-made dashboards: copy them again to get them.
+- **A Stop button on the robot (optional).** Wire a small push button and choose its pin in Settings → Hardware → Wiring: one press Stows the wand at once, without a phone. It is a convenience, not an emergency stop: it doesn't cut the servos' power. See [Stop button](https://vistorx.github.io/CatWandConnect/wiring/#stop-button).
+- **Remote access with your own server.** You run a WireGuard server, on your router or elsewhere? Paste a client configuration made for the robot, no account needed. You run Headscale? The robot uses it instead of Tailscale's server. Both need a board with PSRAM. See [WireGuard](https://vistorx.github.io/CatWandConnect/remote-access/#with-your-own-wireguard-server) and [Headscale](https://vistorx.github.io/CatWandConnect/remote-access/#with-tailscale-and-your-own-headscale-server).
 
 ### Fixes
 
-- **Firmware updates.** An empty update request restarted the robot, without asking for the Settings PIN: it is now refused. And after an interrupted upload, the robot takes the next one without a restart first.
+- **Safer firmware updates.** An empty update request could restart the robot without the Settings PIN: it is now refused. After an interrupted upload, you can try again without restarting the robot.
+- **The camera image comes back by itself.** When it stops, the main screen says why and keeps trying, without a reload.
+- **Sessions today counts every session**, even on days with more than about 25 of them.
+
+### Known issues
+
+- The Schedule has not run on a real robot yet, and the Stop button has not been tested with a real button. The printed parts have no hole for the button yet.
+- WireGuard was tested on a real ESP32-S3 against a test peer, not with a real server yet. Headscale has not been tested yet. Tell us how it goes.
 
 ## 0.3.0-beta.3 - 2026-12-22
 
