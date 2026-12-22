@@ -2,29 +2,30 @@
 
 Remote access opens the robot's page when you are away from home: check on it, start a Play session or Stow it from work or on holiday. It is optional and off until you turn it on.
 
-The robot joins a private network for your own devices, run by a service you pick: [Tailscale](https://tailscale.com/) or [NetBird](https://netbird.io/). The robot joins your network as a device of its own, and your phone joins it with the service's app. Only your devices can reach the robot; nothing is opened on your router and no CatWandConnect service sits in the middle.
+The robot joins a private network for your own devices, run by a service you pick, [Tailscale](https://tailscale.com/) or [NetBird](https://netbird.io/), or by your own [WireGuard](https://www.wireguard.com/) server. The robot joins your network as a device of its own, and your phone joins it with the service's app. Only your devices can reach the robot; nothing is opened on your router (except for your own server, if you run one) and no CatWandConnect service sits in the middle.
 
 ## Which service?
 
 Pick one; you can switch later with a key from the other one.
 
-| | Tailscale | NetBird |
-|---|---|---|
-| Account | Free for personal use, or your own [Headscale](https://headscale.net/) server (open source) | Free NetBird cloud plan, or your own NetBird server (open source) |
-| Path | Direct when possible, else through Tailscale's relays | Always through your NetBird relay |
-| Devices the robot knows | Up to 32 | Up to 8 |
-| Camera through remote access | Yes, relayed by the robot | Yes, relayed by the robot |
-| Key | Auth key, `tskey-auth-…` | Setup key, like `A616097E-FCF0-48FA-9354-CA4A61142761` |
+| | Tailscale | NetBird | WireGuard |
+|---|---|---|---|
+| Account | Free for personal use, or your own [Headscale](https://headscale.net/) server (open source) | Free NetBird cloud plan, or your own NetBird server (open source) | None: a WireGuard server you already run |
+| Path | Direct when possible, else through Tailscale's relays | Always through your NetBird relay | Always through your server |
+| Devices the robot knows | Up to 32 | Up to 8 | All those your server lets through |
+| Camera through remote access | Yes, relayed by the robot | Yes, relayed by the robot | Yes, relayed by the robot |
+| Key | Auth key, `tskey-auth-…` | Setup key, like `A616097E-FCF0-48FA-9354-CA4A61142761` | A client configuration, `[Interface]` … `[Peer]` … |
+| Port to open on a router | None | None (NetBird cloud) | Your server's UDP port |
 
-Not sure? Take Tailscale: it is the simplest. Take NetBird if you already use it. Both let you run your own server: Headscale for Tailscale, NetBird's for NetBird.
+Not sure? Take Tailscale: it is the simplest. Take NetBird if you already use it. Both let you run your own server: Headscale for Tailscale, NetBird's for NetBird. Take WireGuard only if you already run a WireGuard server, on your router or elsewhere.
 
 ## What you need
 
 | What | Notes |
 |------|-------|
-| A board with PSRAM | An ESP32-S3 with 8 MB of PSRAM, like the ESP32-S3-DevKitC-1 **N16R8** or **N8R8** (the **R8** in the name is the PSRAM). Remote access needs the extra memory, with either service: on a board without PSRAM it stays off and the setup is not offered. See [Which board?](bom.md#which-board). |
+| A board with PSRAM | An ESP32-S3 with 8 MB of PSRAM, like the ESP32-S3-DevKitC-1 **N16R8** or **N8R8** (the **R8** in the name is the PSRAM). Remote access needs the extra memory, with any service: on a board without PSRAM it stays off and the setup is not offered. See [Which board?](bom.md#which-board). |
 | A phone or computer on the robot's Wi-Fi | For the setup, about ten minutes. |
-| A Tailscale or NetBird account | The setup creates it with you. |
+| A Tailscale or NetBird account, or a WireGuard server | The setup creates the account with you, not the server. |
 | The service's app on your phone | The setup links to the App Store and Google Play. |
 
 ## Set it up
@@ -33,7 +34,7 @@ On the robot's page, open **Settings → Network → Remote access** and tap **S
 
 ### 1. Choose a service
 
-Pick **Tailscale** or **NetBird** (see [Which service?](#which-service)) and tap **Next**. The next steps are for that service.
+Pick **Tailscale**, **NetBird** or **WireGuard** (see [Which service?](#which-service)) and tap **Next**. The next steps are for that service.
 
 <!-- screenshot: step 1 -->
 
@@ -125,9 +126,65 @@ As with Tailscale, the last step shows the robot's remote address and its QR cod
 
 If your NetBird network uses access control policies, allow your phone to reach the robot (TCP port 80, or all).
 
+### With your own WireGuard server
+
+The robot connects to a WireGuard server you already run (a router, a home server, a rented one), and your phone reaches the robot through that server.
+
+#### 2 and 3. Create the robot's configuration
+
+On your server, add a client (a *peer*) for the robot, the way you do for a phone:
+
+- **One just for the robot.** Two devices with the same configuration cut each other off.
+- **`Address`**: one IPv4 address, free on the tunnel's network, like `10.8.0.5/24`. That network must not be your home network's.
+- **`AllowedIPs`**: the tunnel's network, like `10.8.0.0/24`.
+- **`Endpoint`**: your server's name or IPv4 address and its UDP port, open to the internet.
+- **Clients must reach each other** on the server, or your phone won't reach the robot.
+
+It looks like this:
+
+```ini
+[Interface]
+PrivateKey = (the robot's private key)
+Address = 10.8.0.5/24
+
+[Peer]
+PublicKey = (your server's public key)
+PresharedKey = (optional)
+AllowedIPs = 10.8.0.0/24
+Endpoint = vpn.example.com:51820
+```
+
+`ListenPort`, `MTU` and `PersistentKeepalive` are optional. `DNS` and the lines only `wg-quick` uses are ignored.
+
+#### 4. Paste the configuration
+
+Paste the whole text and tap **Connect** (type the Settings PIN if one is set). A mistake is refused right there, with what is wrong. The robot never shows the configuration again.
+
+#### 5. Wait for your server to answer
+
+*Connected to your server* means the server really answered (a WireGuard handshake). If it doesn't within a minute and a half, the status says *Error, retrying* with what to check, and the robot keeps trying.
+
+#### 6 and 7. Your phone, and the robot's address
+
+Install the WireGuard app, add **another** configuration made on your server for the phone, and turn it on away from home. The robot's remote address is the `Address` of its configuration, like `http://10.8.0.5/`.
+
+#### What goes through the tunnel
+
+The robot stays reachable at home, whatever the configuration says:
+
+- **Only `AllowedIPs` use the tunnel.** The robot's other traffic (Home Assistant, updates, the camera) never does. Devices in `AllowedIPs` can open the robot's page; the robot itself only calls devices on the tunnel's own network.
+- **`0.0.0.0/0` (everything) counts as the tunnel's own network**, here `10.8.0.0/24`. If `Address` ends with `/32`, that network isn't known and the configuration is refused: write the network in `AllowedIPs`.
+- **Ranges that overlap your home network are left out**, and the page says so. If the tunnel itself uses your home network's addresses, the robot doesn't open it: give the tunnel another range on your server.
+- **The tunnel stops at the robot.** It gives no access to the other devices of your home network.
+
+Limits: one server, one IPv4 address, at most 8 ranges in `AllowedIPs`, no IPv6 (neither in the tunnel nor to reach the server).
+
+!!! note "Not tested on a real server yet"
+    The robot's WireGuard connection has not been tried on a real robot and server yet. Tell us how it goes.
+
 ## If the key expires
 
-Tailscale only: NetBird's setup key is used once, and the robot's NetBird device key doesn't expire.
+Tailscale only: a WireGuard configuration doesn't expire, NetBird's setup key is used once, and the robot's NetBird device key doesn't expire.
 
 Two weeks before the robot's key expires, the main screen shows a banner with the date. **What to do** opens the step where you turn its expiry off. If the key has expired, the banner says so and **New key** opens the key step: create a new key and paste it. **×** hides the banner for a day. There is no banner when remote access is off or the key never expires.
 
@@ -135,19 +192,19 @@ Two weeks before the robot's key expires, the main screen shows a banner with th
 
 ## Change the service or the key
 
-Run the setup again and pick the other service, or paste a new key: the robot leaves the network it was on, then joins with the new key. With NetBird, the robot restarts by itself to start the new connection (*Restarting the robot…*), then joins: about 20 seconds. Remove the robot from the old network's admin console or dashboard too.
+Run the setup again and pick another service, or paste a new key or configuration: the robot leaves the network it was on, then joins with the new key. With NetBird, the robot restarts by itself to start the new connection (*Restarting the robot…*), then joins: about 20 seconds. Remove the robot from the old network's admin console or dashboard too.
 
 ## Turn it off
 
-In **Settings → Network → Remote access**, untick **Enabled** and tap **Save**. The robot leaves your network at once and forgets its key and its device keys. Remove the robot from the Tailscale admin console or the NetBird dashboard too. To use Remote access again, run the setup with a new key.
+In **Settings → Network → Remote access**, untick **Enabled** and tap **Save**. The robot leaves your network at once and forgets its key and its device keys. Remove the robot from the Tailscale admin console, the NetBird dashboard or your WireGuard server too. To use Remote access again, run the setup with a new key or configuration.
 
 ## Good to know
 
 - **Firmware updates from afar ask twice.** If the update goes wrong, nobody may be near the robot to power it back. You can still update; the page asks you to confirm a second time.
-- **The key stays on the robot.** It is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's address and name on your private network too, and the address of your own server.
-- **The camera works too.** When the robot relays the camera's image (a board with PSRAM and an `http://` camera, see [Camera](camera.md#through-the-robot-or-straight-from-the-camera)), the main screen shows it away from home as at home: the robot fetches it from the camera on your home network. Your phone needs nothing more than the Tailscale or NetBird app.
+- **The key stays on the robot.** The key, or the WireGuard configuration, is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's address and name on your private network too, and the address of your own server.
+- **The camera works too.** When the robot relays the camera's image (a board with PSRAM and an `http://` camera, see [Camera](camera.md#through-the-robot-or-straight-from-the-camera)), the main screen shows it away from home as at home: the robot fetches it from the camera on your home network. Your phone needs nothing more than the service's app.
 - **The QR code is made on the page.** No outside service sees the robot's address.
-- **What the robot connects to.** When it is on, and only then, the robot connects to your service's servers to find your devices, and to your devices: with Tailscale, its coordination server (or your Headscale server), the relays it announces (Tailscale's, unless your server has its own), and Tailscale's and Google's address-discovery (STUN) servers, which tell the robot its public address; with NetBird, its management, signal and relay servers (NetBird cloud's or yours), and an internet time server (`pool.ntp.org`) when the robot doesn't know the time yet, which NetBird needs for its encryption. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
+- **What the robot connects to.** When it is on, and only then, the robot connects to your service's servers to find your devices, and to your devices: with Tailscale, its coordination server (or your Headscale server), the relays it announces (Tailscale's, unless your server has its own), and Tailscale's and Google's address-discovery (STUN) servers, which tell the robot its public address; with NetBird, its management, signal and relay servers (NetBird cloud's or yours), and an internet time server (`pool.ntp.org`) when the robot doesn't know the time yet, which NetBird needs for its encryption; with WireGuard, your server only, a name lookup to find it, and the same time server when the robot doesn't know the time, which WireGuard needs too. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
 - **Up to 32 devices with Tailscale, 8 with NetBird.** The robot keeps the address of that many devices of your network. With more, use access controls ([Tailscale](https://tailscale.com/kb/1018/acls), [NetBird](https://docs.netbird.io/manage/access-control)) so that only your phone can reach the robot: the robot then only gets told about the devices allowed to reach it.
 - **NetBird always goes through its relay.** The robot's NetBird client makes no direct connections, so the page is a little slower than over a direct Tailscale path.
 
@@ -158,5 +215,6 @@ In **Settings → Network → Remote access**, untick **Enabled** and tap **Save
 | *Connecting…* for more than 2 minutes | Check that the robot's Wi-Fi reaches the internet. Some guest or school networks block Tailscale or NetBird. With your own server, check its address: the page says so when a Headscale server can't be reached. |
 | *Key expired: paste a new key* | The key was already used, expired or revoked (with NetBird, also: the robot was removed from your network). Tap **Create a new key** and paste the new one. |
 | *Restarting the robot…* | Normal after changing the NetBird key or the service: the robot restarts, then joins. If it stays, reload the page after a minute. |
+| *Error, retrying* with WireGuard | The page says why. Your server doesn't answer: check that it runs, that its UDP port is open, that the keys match on both sides, and that no other device uses the robot's configuration. |
 | *Error, retrying* | The robot retries every 30 seconds. If it lasts, [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) with the Diagnostic report from the Info page. |
 | *Needs a board with PSRAM* | Your board has no PSRAM, so Remote access stays off. It needs an ESP32-S3 with PSRAM: see [Which board?](bom.md#which-board). |

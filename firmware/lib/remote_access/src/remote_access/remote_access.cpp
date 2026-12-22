@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "remote_access/wireguard.h"
+
 namespace remote_access {
 
 namespace {
@@ -22,6 +24,18 @@ struct Record {
   char key[kMaxKeyLength] = {};
   uint8_t serverLength = 0;
   char server[kMaxServerLength] = {};
+};
+
+// A WireGuard configuration doesn't fit in the record's key: it has a record
+// of its own, all zeros when WireGuard is off or not the choice.
+constexpr const char* kWireguardKey = "wgconf";
+constexpr uint8_t kWireguardVersion = 1;
+
+struct WireguardRecord {
+  uint8_t version = 0;
+  uint8_t reserved = 0;
+  uint16_t length = 0;
+  char text[wireguard::kMaxSaved] = {};
 };
 
 // Version 1, before NetBird: Tailscale only.
@@ -120,6 +134,7 @@ const char* stateName(State state) {
   switch (state) {
     case State::Off: return "off";
     case State::Connecting: return "connecting";
+    case State::Connected: return "connected";
     case State::ConnectedDirect: return "connected_direct";
     case State::ConnectedRelay: return "connected_relay";
     case State::KeyExpired: return "key_expired";
@@ -148,6 +163,10 @@ const char* errorCode(Result result) {
 bool validKey(const std::string& provider, const std::string& key, const std::string& server) {
   if (provider == kTailscale) return server.empty() ? validTailscaleKey(key) : validHeadscaleKey(key);
   if (provider == kNetbird) return validNetbirdKey(key);
+  if (provider == kWireguard) {
+    wireguard::Config config;
+    return wireguard::parse(key, config) == wireguard::ParseError::Ok;
+  }
   return false;
 }
 
@@ -222,9 +241,13 @@ bool parseServerKey(const std::string& answer, uint8_t key[32]) {
 
 bool isTailnetAddress(uint32_t address) { return (address & 0xffc00000u) == ((100u << 24) | (64u << 16)); }
 
-bool viaRemoteAccess(const Status& status, uint32_t from) {
+bool viaRemoteAccess(const Status& status, uint32_t from, uint32_t to) {
   if (isTailnetAddress(from)) return true;
+  for (const Network& network : status.networks) {
+    if (network.contains(from)) return true;
+  }
   const uint32_t own = parseAddress(status.address);
+  if (own != 0 && to == own) return true;
   if (own == 0 || status.prefixLength == 0 || status.prefixLength > 32) return false;
   const uint32_t mask = status.prefixLength == 32 ? 0xffffffffu : ~(0xffffffffu >> status.prefixLength);
   return (from & mask) == (own & mask);
@@ -253,6 +276,15 @@ void RemoteAccess::begin(const std::string& deviceName) {
       std::string id(record.provider);
       std::string key(record.key, record.keyLength);
       std::string server(record.server, record.serverLength);
+      if (id == kWireguard) {
+        WireguardRecord saved;
+        key.clear();
+        if (storage_.read(kWireguardKey, &saved, sizeof(saved)) && saved.version == kWireguardVersion &&
+            saved.length <= sizeof(saved.text)) {
+          key.assign(saved.text, saved.length);
+        }
+        saved = WireguardRecord{};
+      }
       for (size_t i = 0; i < providers_.size(); ++i) {
         if (id != providers_[i]->id()) continue;
         chosen_ = i;
@@ -292,7 +324,7 @@ Result RemoteAccess::turnOn(const std::string& provider, const std::string& key,
   }
   if (index == providers_.size()) return Result::UnknownProvider;
   if (!providers_[index]->available()) return Result::Unsupported;
-  std::string target = server;
+  std::string target = provider == kWireguard ? "" : server;
   if (provider == kNetbird && server.empty()) target = kNetbirdCloud;
   const Result serverResult = checkServer(provider, target);
   if (serverResult != Result::Ok) return serverResult;
@@ -303,6 +335,13 @@ Result RemoteAccess::turnOn(const std::string& provider, const std::string& key,
   enabled_ = true;
   wipe(key_);
   key_ = key;
+  if (provider == kWireguard) {
+    wireguard::Config config;
+    wireguard::parse(key, config);
+    key_ = wireguard::serialize(config);  // what the robot uses, in a form that fits its record
+    wipe(config.privateKey);
+    wipe(config.presharedKey);
+  }
   server_ = target;
   startFailed_ = false;
   return save() ? Result::Ok : Result::StorageFailed;
@@ -319,7 +358,25 @@ Result RemoteAccess::turnOff() {
   return save() ? Result::Ok : Result::StorageFailed;
 }
 
+// Writes the WireGuard configuration, or zeros over a former one.
+bool RemoteAccess::saveWireguard() {
+  WireguardRecord record;
+  const bool used = enabled_ && std::strcmp(chosen().id(), kWireguard) == 0;
+  if (!used && (!storage_.read(kWireguardKey, &record, sizeof(record)) || record.version == 0)) return true;
+  record = WireguardRecord{};
+  if (used) {
+    if (key_.size() > sizeof(record.text)) return false;
+    record.version = kWireguardVersion;
+    record.length = static_cast<uint16_t>(key_.size());
+    std::memcpy(record.text, key_.data(), key_.size());
+  }
+  const bool saved = storage_.write(kWireguardKey, &record, sizeof(record));
+  record = WireguardRecord{};
+  return saved;
+}
+
 bool RemoteAccess::save() {
+  const bool wireguardSaved = saveWireguard();
   Record record;
   record.version = kRecordVersion;
   std::strncpy(record.provider, chosen().id(), kMaxProviderLength);
@@ -327,12 +384,14 @@ bool RemoteAccess::save() {
   std::memcpy(record.server, server_.data(), server_.size());
   if (enabled_) {
     record.enabled = 1;
-    record.keyLength = static_cast<uint8_t>(key_.size());
-    std::memcpy(record.key, key_.data(), key_.size());
+    if (std::strcmp(chosen().id(), kWireguard) != 0) {
+      record.keyLength = static_cast<uint8_t>(key_.size());
+      std::memcpy(record.key, key_.data(), key_.size());
+    }
   }
   bool saved = storage_.write(kRecordKey, &record, sizeof(record));
   record = Record{};
-  return saved;
+  return saved && wireguardSaved;
 }
 
 void RemoteAccess::tick(bool wifiConnected) {
@@ -350,6 +409,7 @@ void RemoteAccess::tick(bool wifiConnected) {
 
   if (started_) {
     if (wifiCameBack) provider.networkChanged();
+    provider.tick();
     return;
   }
   // A client that starts once per boot already ran: only a restart helps.
@@ -394,8 +454,11 @@ Status RemoteAccess::status() const {
   s.prefixLength = p.address != 0 ? p.prefixLength : 0;
   s.keyExpiry = p.keyExpiry;
   s.problem = p.problem;
+  s.networks = p.networks;
   switch (p.link) {
-    case Link::Connected: s.state = p.direct ? State::ConnectedDirect : State::ConnectedRelay; break;
+    case Link::Connected:
+      s.state = p.viaOwnServer ? State::Connected : p.direct ? State::ConnectedDirect : State::ConnectedRelay;
+      break;
     case Link::KeyRejected: s.state = State::KeyExpired; break;
     case Link::Failed: s.state = State::Error; break;
     case Link::Stopped:

@@ -1,7 +1,7 @@
 #pragma once
 
 // Remote access on the robot (CONTEXT.md, docs/adr/0015): the
-// remote_access::RemoteAccess core with its providers (Tailscale and NetBird;
+// remote_access::RemoteAccess core with its providers (Tailscale, NetBird and WireGuard;
 // the owner picks one), run on its own task, and its API
 // (GET/PUT /api/remote-access, docs/api.md).
 //
@@ -27,7 +27,7 @@ class RemoteAccessService {
   remote_access::Status status();
 
   // Whether `request` came from a device on the owner's private network
-  // (100.64.0.0/10, or the NetBird network the robot is on): over remote
+  // (100.64.0.0/10, or the NetBird or WireGuard network the robot is on): over remote
   // access, not from home.
   static bool viaRemoteAccess(AsyncWebServerRequest* request);
 

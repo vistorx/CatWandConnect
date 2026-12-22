@@ -25,4 +25,4 @@ Contributions are accepted under the licence of the files they change.
 The firmware includes two Remote access clients under their own licences, kept with their sources:
 
 - [microlink](firmware/lib/microlink/) (Tailscale client): MIT and BSD-3-Clause.
-- [netbird_lite](firmware/lib/netbird_lite/) (NetBird client): Apache-2.0, with a [NOTICE](firmware/lib/netbird_lite/upstream/NOTICE) to keep with every copy.
+- [netbird_lite](firmware/lib/netbird_lite/) (NetBird client; its copy of wireguard-lwip, BSD-3-Clause, also runs the WireGuard provider): Apache-2.0, with a [NOTICE](firmware/lib/netbird_lite/upstream/NOTICE) to keep with every copy.

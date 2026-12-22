@@ -11,6 +11,7 @@
 #include "../pin_http.h"
 #include "netbird.h"
 #include "tailscale.h"
+#include "wireguard_provider.h"
 
 using remote_access::Result;
 using remote_access::State;
@@ -49,7 +50,8 @@ constexpr uint32_t kRestartAfterMs = 3000;
 
 // The private network address's label in the redacted Diagnostic report.
 const char* addressLabel(const char* provider) {
-  return std::strcmp(provider, remote_access::kNetbird) == 0 ? "netbird-ip" : "tailnet-ip";
+  if (std::strcmp(provider, remote_access::kNetbird) == 0) return "netbird-ip";
+  return std::strcmp(provider, remote_access::kWireguard) == 0 ? "wireguard-ip" : "tailnet-ip";
 }
 
 }  // namespace
@@ -80,8 +82,9 @@ void RemoteAccessService::run() {
   static ArduinoClock clock;
   static TailscaleProvider tailscale;
   static NetbirdProvider netbird;
+  static WireguardProvider wireguard;
   storage.begin();
-  remote_access::RemoteAccess remote({&tailscale, &netbird}, storage, clock);
+  remote_access::RemoteAccess remote({&tailscale, &netbird, &wireguard}, storage, clock);
   remote.begin(hostname_);
 
   State logged = State::Off;
@@ -149,9 +152,11 @@ remote_access::Status RemoteAccessService::status() {
 bool RemoteAccessService::viaRemoteAccess(AsyncWebServerRequest* request) {
   IPAddress from = request->client()->remoteIP();
   if (from.type() != IPv4) return false;
+  IPAddress to = request->client()->localIP();
   uint32_t address = uint32_t(from[0]) << 24 | uint32_t(from[1]) << 16 | uint32_t(from[2]) << 8 | from[3];
   if (active_ == nullptr) return remote_access::isTailnetAddress(address);
-  return remote_access::viaRemoteAccess(active_->status(), address);
+  uint32_t own = to.type() == IPv4 ? uint32_t(to[0]) << 24 | uint32_t(to[1]) << 16 | uint32_t(to[2]) << 8 | to[3] : 0;
+  return remote_access::viaRemoteAccess(active_->status(), address, own);
 }
 
 void RemoteAccessService::getStatus(AsyncWebServerRequest* request) {
@@ -212,6 +217,7 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
     server = now.server;
   }
   if (provider == remote_access::kNetbird && server.empty()) server = remote_access::kNetbirdCloud;
+  if (provider == remote_access::kWireguard) server.clear();  // in its configuration
   const Result serverResult = remote_access::checkServer(provider, server);
   const bool sameDevice = now.enabled && provider == now.provider && server == now.server;
   const char* error = nullptr;
@@ -225,6 +231,10 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
     error = "key_required";
   } else if (enable && !key.empty() && !remote_access::validKey(provider, key, server)) {
     error = "invalid_key";
+    if (provider == remote_access::kWireguard) {
+      remote_access::wireguard::Config config;
+      error = remote_access::wireguard::errorCode(remote_access::wireguard::parse(key, config));
+    }
   }
   if (error != nullptr) {
     wipe(key);
@@ -251,11 +261,13 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
     if (!enable) {
       published_.state = State::Off;
       published_.address.clear();
+      published_.networks.clear();
       published_.keyExpiry = 0;
       published_.problem = "";
     } else {
       published_.state = State::Connecting;
       published_.address.clear();
+      published_.networks.clear();
       published_.prefixLength = 0;
       published_.keyExpiry = 0;
       published_.problem = "";

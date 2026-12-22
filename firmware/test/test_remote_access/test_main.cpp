@@ -31,11 +31,13 @@ class FakeProvider : public Provider {
   }
   void forget() override { calls.push_back("forget"); }
   void networkChanged() override { calls.push_back("networkChanged"); }
+  void tick() override { ++ticks; }
   ProviderStatus status() const override { return reported; }
 
   bool isAvailable = true;
   bool startWorks = true;
   bool running = false;
+  int ticks = 0;
   ProviderStatus reported;
   std::vector<std::string> calls;
 
@@ -635,6 +637,132 @@ void test_the_provider_can_say_what_is_wrong() {
   TEST_ASSERT_EQUAL_STRING("", f.remote.status().problem);
 }
 
+// --- The owner's own WireGuard server ----------------------------------------------
+
+const std::string kWgPrivate = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=";
+const std::string kWgConfig =
+    "[Interface]\nPrivateKey = " + kWgPrivate + "\nAddress = 10.8.0.5/24\nDNS = 10.8.0.1\n\n[Peer]\n"
+    "PublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\nAllowedIPs = 10.8.0.0/24\n"
+    "Endpoint = vpn.example.com:51820\n";
+
+struct WithWireguard {
+  FakeProvider tailscale{"tailscale", true};
+  FakeProvider wireguard{"wireguard", false};
+  cwc::test::FakeStorage storage;
+  cwc::test::FakeClock clock;
+  RemoteAccess remote{{&tailscale, &wireguard}, storage, clock};
+};
+
+void test_wireguard_starts_with_the_pasted_configuration() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::InvalidKey, f.remote.turnOn(kWireguard, kKey));
+  TEST_ASSERT_TRUE(f.storage.blobs.empty());
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kWireguard, kWgConfig));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(1, f.wireguard.calls.size());
+  TEST_ASSERT_TRUE(f.wireguard.calls[0].find("PrivateKey=" + kWgPrivate) != std::string::npos);
+  TEST_ASSERT_TRUE(f.wireguard.calls[0].find("Address=10.8.0.5/24") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().server.c_str());
+}
+
+void test_wireguard_is_neither_a_relay_nor_a_direct_path_to_the_devices() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.wireguard.reported.link = Link::Connected;
+  f.wireguard.reported.viaOwnServer = true;
+  TEST_ASSERT_EQUAL(State::Connected, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("connected", stateName(State::Connected));
+}
+
+void test_the_wireguard_configuration_survives_a_restart_and_is_erased_when_off() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  {
+    FakeProvider tailscale{"tailscale"};
+    FakeProvider wireguard{"wireguard", false};
+    RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+    restarted.begin("minou");
+    restarted.tick(true);
+    TEST_ASSERT_EQUAL(1, wireguard.calls.size());
+    TEST_ASSERT_TRUE(wireguard.calls[0].find(kWgPrivate) != std::string::npos);
+  }
+  TEST_ASSERT_TRUE(storageHolds(f.storage, kWgPrivate));
+  f.remote.turnOff();
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kWgPrivate));
+  TEST_ASSERT_FALSE(storageHolds(f.storage, "vpn.example.com"));
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider wireguard{"wireguard", false};
+  RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_TRUE(wireguard.calls.empty());
+  TEST_ASSERT_EQUAL_STRING("wireguard", restarted.status().provider);
+}
+
+void test_switching_from_wireguard_erases_its_configuration() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kKey));
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kWgPrivate));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL_STRING("stop", f.wireguard.calls[1].c_str());
+  TEST_ASSERT_EQUAL(1, f.tailscale.calls.size());
+}
+
+void test_a_configuration_that_cant_be_saved_is_not_turned_on_at_the_next_restart() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.storage.blobs.erase("wgconf");
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider wireguard{"wireguard", false};
+  RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(State::Off, restarted.status().state);
+  TEST_ASSERT_TRUE(wireguard.calls.empty());
+}
+
+void test_a_started_provider_is_ticked_while_the_wifi_is_up() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(0, f.wireguard.ticks);
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(1, f.wireguard.ticks);
+  f.remote.tick(false);
+  TEST_ASSERT_EQUAL(1, f.wireguard.ticks);
+}
+
+void test_requests_through_the_wireguard_tunnel_come_over_remote_access() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.wireguard.reported = {};
+  f.wireguard.reported.link = Link::Connected;
+  f.wireguard.reported.address = ip(10, 8, 0, 5);
+  f.wireguard.reported.prefixLength = 24;
+  f.wireguard.reported.networks = {{ip(10, 8, 0, 0), 24}, {ip(192, 168, 50, 0), 24}};
+  Status s = f.remote.status();
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(10, 8, 0, 3)));
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(192, 168, 50, 9)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
+  // Whatever its source, a request to the tunnel address came through it.
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(172, 16, 0, 9), ip(10, 8, 0, 5)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20), ip(192, 168, 1, 57)));
+  // Not connected yet: no address, nothing to compare with.
+  TEST_ASSERT_FALSE(viaRemoteAccess(Status{}, ip(192, 168, 1, 20), 0));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_remote_access_is_off_by_default_and_never_connects);
@@ -672,5 +800,12 @@ int main() {
   RUN_TEST(test_an_unusable_saved_server_never_falls_back_to_tailscales);
   RUN_TEST(test_the_servers_public_key_is_read_from_its_key_page);
   RUN_TEST(test_the_provider_can_say_what_is_wrong);
+  RUN_TEST(test_wireguard_starts_with_the_pasted_configuration);
+  RUN_TEST(test_wireguard_is_neither_a_relay_nor_a_direct_path_to_the_devices);
+  RUN_TEST(test_the_wireguard_configuration_survives_a_restart_and_is_erased_when_off);
+  RUN_TEST(test_switching_from_wireguard_erases_its_configuration);
+  RUN_TEST(test_a_configuration_that_cant_be_saved_is_not_turned_on_at_the_next_restart);
+  RUN_TEST(test_a_started_provider_is_ticked_while_the_wifi_is_up);
+  RUN_TEST(test_requests_through_the_wireguard_tunnel_come_over_remote_access);
   return UNITY_END();
 }

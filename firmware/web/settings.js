@@ -326,6 +326,9 @@ const REMOTE_PROVIDERS = {
     keys: 'https://login.tailscale.com/admin/settings/keys', placeholder: 'tskey-auth-…' },
   netbird: { key: 'remote.key.netbird', hint: 'remote.key.hint.netbird', link: 'remote.key.link.netbird',
     keys: 'https://app.netbird.io/setup-keys', placeholder: 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' },
+  // The owner's own server: a whole configuration instead of a key.
+  wireguard: { key: 'remote.key.wireguard', hint: 'remote.key.hint.wireguard', config: true,
+    placeholder: '[Interface]\nPrivateKey = …\nAddress = 10.8.0.5/24\n\n[Peer]\nPublicKey = …\nAllowedIPs = 10.8.0.0/24\nEndpoint = vpn.example.com:51820' },
 };
 const NETBIRD_CLOUD = 'https://api.netbird.io';
 let remoteSaved = null;  // the last GET/PUT /api/remote-access
@@ -352,11 +355,16 @@ function showRemoteProvider() {
   $('remote-headscale').hidden = provider !== 'tailscale';
   $('remote-key-label').textContent = I18n.t(p.key);
   $('remote-key-hint-text').textContent = I18n.t(p.hint);
-  $('remote-key-link').textContent = I18n.t(p.link);
-  $('remote-key-link').href = p.keys;
+  $('remote-key-link').hidden = !p.link;
+  if (p.link) {
+    $('remote-key-link').textContent = I18n.t(p.link);
+    $('remote-key-link').href = p.keys;
+  }
+  $('remote-key-row').hidden = !!p.config;
+  $('remote-config-row').hidden = !p.config;
   // Already on with this provider: a new key is only needed to replace an expired one.
   const same = remoteSaved?.enabled && remoteSaved.provider === provider;
-  $('remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
+  $(p.config ? 'remote-config' : 'remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
 }
 
 function showRemote(data) {
@@ -368,7 +376,7 @@ function showRemote(data) {
   $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
   $('remote-enabled').disabled = unsupported;
   $('remote-enabled').checked = data.enabled;
-  // The providers this board can run (both need PSRAM).
+  // The providers this board can run (all need PSRAM).
   const providers = (data.providers || [{ id: data.provider, available: !unsupported }]).filter(p => p.available || p.id === data.provider);
   const list = $('remote-provider');
   list.innerHTML = providers.map(p => `<option value="${p.id}">${I18n.t(`remote.provider.${p.id}`)}</option>`).join('');
@@ -404,7 +412,7 @@ async function remoteSection() {
     event.preventDefault();
     const provider = $('remote-provider').value;
     const body = { enabled: $('remote-enabled').checked };
-    const key = $('remote-key').value.trim();
+    const key = $(REMOTE_PROVIDERS[provider]?.config ? 'remote-config' : 'remote-key').value.trim();
     if (body.enabled) {
       body.provider = provider;
       if (key) body.key = key;
@@ -415,6 +423,7 @@ async function remoteSection() {
     if (data.error === 'pin_required') return;
     if (!ok) return report($('remote'), 'error', remoteError(data.error, provider));
     $('remote-key').value = '';
+    $('remote-config').value = '';
     showRemote(data);
     report($('remote'), 'ok', I18n.t(body.enabled ? 'settings.saved' : 'remote.turned_off'));
   });

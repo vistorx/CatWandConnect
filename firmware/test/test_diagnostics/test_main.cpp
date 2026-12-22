@@ -260,6 +260,20 @@ void test_report_shows_netbird_and_redacts_its_address() {
   TEST_ASSERT_TRUE(contains(reportText(d, true), "Remote access: restarting the robot to start it (netbird, self-hosted)\n"));
 }
 
+void test_report_shows_wireguard_and_redacts_the_tunnel_address() {
+  ReportData d = withRemoteAccess();
+  d.remoteState = "connected";
+  d.remoteProvider = "wireguard";
+  d.remoteAddress = "10.8.0.5";
+  d.remoteKeyExpiry = 0;
+  d.log += "[   21.000] [remote] address 10.8.0.5\n";
+  std::string redacted = reportText(d, true);
+  TEST_ASSERT_FALSE(contains(redacted, "10.8.0.5"));
+  TEST_ASSERT_TRUE(contains(redacted, "Remote access: connected to the owner's server (wireguard)\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "Remote access address: <wireguard-ip> (<hostname>)\n"));
+  TEST_ASSERT_TRUE(contains(redacted, "[remote] address <wireguard-ip>\n"));
+}
+
 void test_report_says_when_remote_access_is_off() {
   std::string report = reportText(sample(), true);
   TEST_ASSERT_TRUE(contains(report, "Remote access: off\n"));
@@ -337,5 +351,6 @@ int main() {
   RUN_TEST(test_report_shows_the_camera_and_redacts_its_address);
   RUN_TEST(test_report_says_when_no_camera_is_set);
   RUN_TEST(test_report_says_when_the_phone_loads_the_camera_itself);
+  RUN_TEST(test_report_shows_wireguard_and_redacts_the_tunnel_address);
   return UNITY_END();
 }

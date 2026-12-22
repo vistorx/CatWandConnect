@@ -89,11 +89,11 @@ The version number of the documented Device API contract (`docs/api.md`), starti
 _Avoid_: Protocol version, firmware version (that is `version`)
 
 **Remote access**:
-Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account, and turning it off disconnects the robot and forgets the key. The only outbound connection the robot makes (ADR 0015).
+Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird, the tunnel of his own server for WireGuard) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account (for WireGuard, a client configuration from his server), and turning it off disconnects the robot and forgets the key. The only outbound connection the robot makes (ADR 0015).
 _Avoid_: VPN (the mechanism, not the feature), cloud access, port forwarding, remote control
 
 **Remote access provider**:
-The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server) or NetBird (NetBird cloud or the owner's own NetBird server). The owner picks one at a time. The owner's account, not the project's.
+The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server) or NetBird (NetBird cloud or the owner's own NetBird server), or the owner's own WireGuard server, which the robot reaches through one tunnel. The owner picks one at a time. The owner's account or server, not the project's.
 _Avoid_: Headscale as a provider of its own (it is Tailscale with another server), VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
 
 **Camera address**:

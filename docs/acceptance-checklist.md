@@ -387,6 +387,24 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud acc
 - [ ] With access control policies that allow only the phone to reach the robot: the phone opens the page, another peer doesn't.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access.
 
+## Remote access (WireGuard)
+
+Not tested on a real robot and server yet. On an ESP32-S3 with 8 MB of PSRAM, with a WireGuard server reachable from the internet, one client configuration for the robot, another for a phone, and clients allowed to reach each other. Keep the serial monitor open.
+
+- [ ] Setup step 1: pick WireGuard. Step 4: "hello", a configuration without its Endpoint line, and one with two `[Peer]` parts are each refused with their own message.
+- [ ] With the robot's configuration: "Connected to your server" within 30 seconds; the server's `wg show` has a recent handshake; the serial log says "[wireguard] handshake done, lwIP stack left: …" with more than 500 bytes left.
+- [ ] From the phone on mobile data with the tunnel on, `http://<tunnel address>/` opens the Device interface, the joystick moves the wand, and the camera's image shows. From home, the `.local` address and the home IP still open it.
+- [ ] Settings → Robot → Firmware update from the tunnel address asks a second time; from the `.local` address there is no second question.
+- [ ] Power cycle, router restart, server restart: the robot reconnects by itself each time.
+- [ ] Unplug the robot for 10 minutes, plug it back: it reconnects (the server accepts its new handshake).
+- [ ] The connection holds for an hour with the page closed.
+- [ ] Server stopped: within 5 minutes, "Error, retrying" with "Your server doesn't answer"; server started again: connected within a minute and a half.
+- [ ] `AllowedIPs = 0.0.0.0/0` with a `/24` address: connects, and the robot stays reachable at home; Home Assistant stays connected.
+- [ ] `AllowedIPs` with a range that covers the home network: connects, and the page says some ranges aren't used. A tunnel address in the home network: "The tunnel uses the same addresses as your home network", and the robot stays reachable at home.
+- [ ] From the phone through the tunnel, another device of the robot's home network doesn't answer.
+- [ ] Switch to Tailscale and back to WireGuard, and turn Remote access off then on 5 times: it connects each time without a restart, and free heap on the Info page comes back to the same level.
+- [ ] Neither Diagnostic report nor the serial log contains a key or the server's name; the redacted one shows `<wireguard-ip>`.
+
 ## Camera
 
 With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible a second one (or the same) with a JPEG snapshot address. Keep the serial monitor open.

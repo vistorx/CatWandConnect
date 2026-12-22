@@ -1,4 +1,4 @@
-// Remote access setup wizard: the service (Tailscale or NetBird), its
+// Remote access setup wizard: the service (Tailscale, NetBird or WireGuard), its
 // account, the key, the phone app, then the robot's remote address with its
 // QR code. Drives GET/🔒PUT /api/remote-access (docs/api.md); the open step
 // is in the URL hash, so the main screen's banner can link to a step
@@ -20,8 +20,14 @@ const LINKS = {
     appStore: 'https://apps.apple.com/app/netbird-p2p-vpn/id6469329339',
     googlePlay: 'https://play.google.com/store/apps/details?id=io.netbird.client',
   },
+  // The owner's own server: no account and no keys page.
+  wireguard: {
+    appStore: 'https://apps.apple.com/app/wireguard/id1441195209',
+    googlePlay: 'https://play.google.com/store/apps/details?id=com.wireguard.android',
+  },
 };
 const KEY_PLACEHOLDER = { tailscale: 'tskey-auth-…', netbird: 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' };
+const CONFIG_PLACEHOLDER = '[Interface]\nPrivateKey = …\nAddress = 10.8.0.5/24\n\n[Peer]\nPublicKey = …\nAllowedIPs = 10.8.0.0/24\nEndpoint = vpn.example.com:51820';
 const NETBIRD_CLOUD = 'https://api.netbird.io';
 const PROVIDER_KEY = 'cwc.remote-provider';  // the service picked in step 1, until Connect saves it
 const POLL_MS = 2000;
@@ -126,7 +132,7 @@ function show(next) {
 }
 
 const RENDER = {
-  // One service at a time; both need PSRAM, so both are offered or neither.
+  // One service at a time; all need PSRAM, so all are offered or none.
   provider() {
     const ids = (remote?.providers || [{ id: 'tailscale', available: true }]).filter(p => p.available).map(p => p.id);
     const chosen = provider();
@@ -144,13 +150,13 @@ const RENDER = {
 
   account() {
     $('body').innerHTML = `
-      ${external(links().signup, tk('account.link'))}
+      ${links().signup ? external(links().signup, tk('account.link')) : ''}
       <p class="hint">${tt('account.have')}</p>`;
   },
 
   key() {
     $('body').innerHTML = `
-      ${external(links().keys, tk('key.link'))}
+      ${links().keys ? external(links().keys, tk('key.link')) : ''}
       <ol class="wizard-list">
         ${['1', '2', '3', '4', '5'].map(i => `<li>${tt(`key.${i}`)}</li>`).join('')}
       </ol>
@@ -159,15 +165,19 @@ const RENDER = {
 
   paste() {
     const netbird = provider() === 'netbird';
+    const wireguard = provider() === 'wireguard';
     const same = remote?.enabled && remote.provider === provider();
     const server = netbird && remote?.provider === 'netbird' && remote.managementUrl !== NETBIRD_CLOUD ? remote.managementUrl || '' : '';
     $('body').innerHTML = `
       <fieldset>
-        <div class="field wide">
+        ${wireguard ? `<div class="stacked">
+          <label for="key">${I18n.t('remote.key.wireguard')}</label>
+          <textarea id="key" rows="9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${escape(CONFIG_PLACEHOLDER)}"></textarea>
+        </div>` : `<div class="field wide">
           <label for="key">${I18n.t(netbird ? 'remote.key.netbird' : 'remote.key')}</label>
           <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="${KEY_PLACEHOLDER[provider()] || ''}">
-        </div>
-        ${netbird ? `<div class="field wide">
+        </div>`}
+        ${wireguard ? '' : netbird ? `<div class="field wide">
           <label for="server">${I18n.t('remote.wizard.paste.server')}</label>
           <input id="server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="${NETBIRD_CLOUD}" value="${escape(server)}">
         </div>
@@ -181,13 +191,13 @@ const RENDER = {
         </details>`}
       </fieldset>
       <p class="hint">${I18n.t('remote.wizard.paste.private')}</p>
-      ${same ? `<p class="hint">${I18n.t('remote.wizard.paste.saved')}
-        <button type="button" class="text-button" id="keep">${I18n.t('remote.wizard.paste.keep')}</button></p>` : ''}`;
+      ${same ? `<p class="hint">${tt('paste.saved')}
+        <button type="button" class="text-button" id="keep">${tt('paste.keep')}</button></p>` : ''}`;
     $('keep')?.addEventListener('click', () => go('connect'));
     const primary = $('primary');
     primary.textContent = I18n.t('remote.wizard.paste.connect');
     primary.onclick = connect;
-    $('key').addEventListener('keydown', event => { if (event.key === 'Enter') connect(); });
+    $('key').addEventListener('keydown', event => { if (event.key === 'Enter' && !wireguard) connect(); });
     if (remote?.state === 'unsupported') {
       primary.disabled = true;
       say('error', I18n.t('remote.unsupported'));
@@ -253,7 +263,7 @@ async function connect() {
   if (data.error === 'pin_required') return;
   if (!ok) {
     say('error', errorText(data.error || 'invalid_request'));
-    (/url/.test(data.error) ? $('server') : $('key')).focus();
+    ((/url/.test(data.error) && $('server')) || $('key')).focus();
     return;
   }
   remote = data;

@@ -387,6 +387,24 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird clou
 - [ ] Avec des règles d'accès qui n'autorisent que le téléphone à joindre le robot : le téléphone ouvre la page, un autre peer non.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance.
 
+## Accès à distance (WireGuard)
+
+Pas encore testé avec un vrai robot et un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur WireGuard joignable depuis internet, une configuration client pour le robot, une autre pour un téléphone, et les clients autorisés à se joindre entre eux. Garde le moniteur série ouvert.
+
+- [ ] Étape 1 de la configuration : choisis WireGuard. Étape 4 : « hello », une configuration sans sa ligne Endpoint et une avec deux parties `[Peer]` sont refusées, chacune avec son message.
+- [ ] Avec la configuration du robot : « Connecté à ton serveur » en moins de 30 secondes ; `wg show` sur le serveur affiche un échange récent ; le log série indique « [wireguard] handshake done, lwIP stack left: … » avec plus de 500 octets restants.
+- [ ] Depuis le téléphone en données mobiles avec le tunnel activé, `http://<adresse du tunnel>/` ouvre l'interface du robot, le joystick déplace la baguette et l'image de la caméra s'affiche. À la maison, l'adresse `.local` et l'IP locale l'ouvrent toujours.
+- [ ] Réglages → Robot → Mise à jour du firmware depuis l'adresse du tunnel demande une deuxième confirmation ; depuis l'adresse `.local`, non.
+- [ ] Coupure de courant, redémarrage de la box, redémarrage du serveur : le robot se reconnecte tout seul à chaque fois.
+- [ ] Débranche le robot 10 minutes, rebranche-le : il se reconnecte (le serveur accepte son nouvel échange).
+- [ ] La connexion tient une heure avec la page fermée.
+- [ ] Serveur arrêté : en moins de 5 minutes, « Erreur, nouvel essai en cours » avec « Ton serveur ne répond pas » ; serveur relancé : connecté en moins d'une minute et demie.
+- [ ] `AllowedIPs = 0.0.0.0/0` avec une adresse en `/24` : il se connecte et reste joignable à la maison ; Home Assistant reste connecté.
+- [ ] `AllowedIPs` avec une plage qui recouvre le réseau de la maison : il se connecte, et la page indique que des plages ne sont pas utilisées. Une adresse de tunnel dans le réseau de la maison : « Le tunnel utilise les mêmes adresses que ton réseau à la maison », et le robot reste joignable chez toi.
+- [ ] Depuis le téléphone par le tunnel, un autre appareil du réseau du robot ne répond pas.
+- [ ] Passe à Tailscale puis reviens à WireGuard, et désactive puis réactive l'accès à distance 5 fois : il se connecte à chaque fois sans redémarrage, et la mémoire libre de la page Infos revient au même niveau.
+- [ ] Ni les rapports de diagnostic ni le log série ne contiennent une clé ou le nom du serveur ; le rapport masqué affiche `<wireguard-ip>`.
+
 ## Caméra
 
 Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible une deuxième (ou la même) avec une adresse d'instantané JPEG. Garde le moniteur série ouvert.

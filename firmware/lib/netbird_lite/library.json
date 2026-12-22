@@ -1,7 +1,7 @@
 {
   "name": "netbird_lite",
   "version": "0.3.0",
-  "description": "netbird_lite 0.3.0 (insight-it-gmbh/netbird-esp32, Apache-2.0), the NetBird client behind Remote access, built against Arduino-ESP32's precompiled ESP-IDF. upstream/ holds components/netbird_lite of commit 3d416effdd8978b7388ccfba22440bfe13cbcec5 (release v0.3.0 plus the component's LICENSE and NOTICE) unchanged (UPSTREAM.md lists the files); config/ replaces its Kconfig.",
+  "description": "netbird_lite 0.3.0 (insight-it-gmbh/netbird-esp32, Apache-2.0), the NetBird client behind Remote access, built against Arduino-ESP32's precompiled ESP-IDF. upstream/ holds components/netbird_lite of commit 3d416effdd8978b7388ccfba22440bfe13cbcec5 (release v0.3.0 plus the component's LICENSE and NOTICE) unchanged (UPSTREAM.md lists the files); config/ replaces its Kconfig; extra/ is the plain WireGuard tunnel of the WireGuard provider (wireguardif.c is built from extra/wg_tunnel.c).",
   "license": "Apache-2.0",
   "platforms": ["espressif32"],
   "frameworks": ["arduino"],
@@ -16,6 +16,8 @@
       "+<upstream/vendor/nanopb/*.c>",
       "+<upstream/vendor/tweetnacl/*.c>",
       "+<upstream/vendor/wireguard-lwip/*.c>",
+      "-<upstream/vendor/wireguard-lwip/wireguardif.c>",
+      "+<extra/*.c>",
       "+<upstream/vendor/wireguard-lwip/crypto/refc/*.c>"
     ],
     "flags": [
@@ -30,6 +32,7 @@
       "-Iupstream/vendor/wireguard-lwip/crypto/refc",
       "-DPB_FIELD_32BIT=0",
       "-DWIREGUARD_MAX_PEERS=8",
+      "-DWIREGUARD_MAX_SRC_IPS=8",
       "-Wno-unused-function",
       "-Wno-unused-variable",
       "-Wno-format",

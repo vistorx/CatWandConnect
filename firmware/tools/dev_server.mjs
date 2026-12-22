@@ -178,20 +178,25 @@ function relayCamera(request, response) {
 // With the owner's own Headscale server (managementUrl), keys are hskey-auth-…
 // and a server name containing "down" stays connecting with the problem
 // server_unreachable.
+// With WireGuard the key is a client configuration, checked like on the robot,
+// and the server's name (Endpoint) decides: "down" ends in error with
+// no_handshake, "unknown" stays connecting with server_not_found; a tunnel
+// address in 192.168.1.0/24 (the simulated home) gives overlaps_home, and
+// AllowedIPs with 192.168.0.0/16 connects with ranges_left_out.
 // REMOTE=<state> starts in that state (off, connecting, connected_direct,
-// connected_relay, key_expired, error, unsupported, restart_required);
-// REMOTE_PROVIDER=netbird starts with NetBird chosen; REMOTE_VIA=1 treats
+// connected_relay, connected, key_expired, error, unsupported,
+// restart_required); REMOTE_PROVIDER=netbird or wireguard starts with it chosen; REMOTE_VIA=1 treats
 // every request as coming over remote access, so a firmware update asks for
 // its second confirmation and the wizard offers the home-screen tip.
 // REMOTE_EXPIRY_DAYS=<n> makes the robot's key expire in n days (default 180,
 // negative = already past, `never` = no expiry), for the main screen's banner.
 // Like the robot, NetBird's client starts once per boot: once it ran, a new
 // start shows restart_required for 3 s (the simulated restart), then connects.
-const REMOTE_ADDRESS = { tailscale: '100.101.102.103', netbird: '100.92.4.7' };
+const REMOTE_ADDRESS = { tailscale: '100.101.102.103', netbird: '100.92.4.7', wireguard: '10.8.0.5' };
 const NETBIRD_CLOUD = 'https://api.netbird.io';
 const EXPIRY_DAYS = process.env.REMOTE_EXPIRY_DAYS ?? '180';
 const remoteExpiry = EXPIRY_DAYS === 'never' ? null : Math.floor(Date.now() / 1000 + Number(EXPIRY_DAYS) * 86400);
-const remoteProvider = process.env.REMOTE_PROVIDER === 'netbird' ? 'netbird' : 'tailscale';
+const remoteProvider = ['netbird', 'wireguard'].includes(process.env.REMOTE_PROVIDER) ? process.env.REMOTE_PROVIDER : 'tailscale';
 let remote = { enabled: false, state: 'off', key: '', since: 0, provider: remoteProvider,
   server: remoteProvider === 'netbird' ? NETBIRD_CLOUD : '' };
 if (process.env.REMOTE) {
@@ -204,8 +209,56 @@ const viaRemote = () => process.env.REMOTE_VIA === '1';
 const REMOTE_OUTCOMES = {
   tailscale: [['expired', 'key_expired'], ['error', 'error'], ['direct', 'connected_direct'], ['slow', 'connecting']],
   netbird: [[/^E/i, 'key_expired'], [/^0/, 'error'], [/^5/, 'connecting']],
+  wireguard: [[/^address\s*=\s*192\.168\.1\./im, 'error'], [/^endpoint\s*=.*down/im, 'error'], [/^endpoint\s*=.*unknown/im, 'connecting'], [/^/, 'connected']],
 };
-const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i };
+const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, wireguard: null };
+// What is wrong with a WireGuard configuration, null when nothing is
+// (lib/remote_access/wireguard.cpp, simplified).
+function wireguardError(text) {
+  if (text.length > 4096) return 'wg_too_long';
+  const lines = text.split(/\r?\n/).map(l => l.replace(/[#;].*/, '').trim()).filter(Boolean);
+  if (!lines.length) return 'wg_empty';
+  const key = v => /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(v || '');
+  const range = v => /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(v) && v.split(/[./]/).every((n, i) => Number(n) <= (i < 4 ? 255 : 32));
+  const c = { interface: {}, peer: {} };
+  let section = null, peers = 0;
+  for (const line of lines) {
+    if (line[0] === '[') {
+      section = { '[interface]': 'interface', '[peer]': 'peer' }[line.toLowerCase()];
+      if (!section) return 'wg_syntax';
+      if (section === 'peer' && ++peers > 1) return 'wg_several_peers';
+      continue;
+    }
+    const [, name, value] = line.match(/^([^=]+?)\s*=\s*(.*)$/) || [];
+    if (!name || !section) return 'wg_syntax';
+    const k = name.toLowerCase();
+    c[section][k] = c[section][k] && ['address', 'allowedips'].includes(k) ? `${c[section][k]},${value}` : value;
+  }
+  const v4 = list => (list || '').split(',').map(s => s.trim()).filter(s => s && !s.includes(':'));
+  const { interface: i, peer: p } = c;
+  if (!key(i.privatekey)) return 'wg_private_key';
+  const addresses = v4(i.address);
+  if (!addresses.length) return 'wg_no_address';
+  if (!addresses.every(range)) return 'wg_address';
+  if (addresses.length > 1) return 'wg_several_addresses';
+  for (const [value, min, max] of [[i.listenport, 0, 65535], [i.mtu, 576, 1420], [p.persistentkeepalive === 'off' ? 0 : p.persistentkeepalive, 0, 65535]]) {
+    if (value !== undefined && !(/^\d+$/.test(value) && value >= min && value <= max)) return 'wg_number';
+  }
+  if (!peers) return 'wg_no_peer';
+  if (!key(p.publickey)) return 'wg_public_key';
+  if (p.presharedkey !== undefined && !key(p.presharedkey)) return 'wg_preshared_key';
+  if (!p.endpoint) return 'wg_no_endpoint';
+  if (/^\[|^[^/]*:[^/]*:/.test(p.endpoint)) return 'wg_endpoint_ipv6';
+  const [, port] = p.endpoint.match(/^[A-Za-z0-9._-]{1,100}:(\d{1,5})$/) || [];
+  if (!port || port < 1 || port > 65535) return 'wg_endpoint';
+  const allowed = v4(p.allowedips);
+  if (!allowed.length) return 'wg_no_allowed_ips';
+  if (!allowed.every(range)) return 'wg_allowed_ips';
+  if (allowed.length > 8) return 'wg_too_many_ranges';
+  const wide = r => Number(r.split('/')[1] ?? 32) < 8;
+  if (Number(addresses[0].split('/')[1] ?? 32) === 32 && allowed.every(wide)) return 'wg_allowed_everything';
+  return null;
+}
 const HEADSCALE_KEY = /^(?!tskey-)(?!hskey-(?!auth-))[A-Za-z0-9_-]{16,120}$/;
 const REMOTE_SERVER = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/;
 const remoteAvailable = () => remote.state !== 'unsupported';
@@ -222,11 +275,17 @@ function remoteView() {
   }
   const connected = remote.state.startsWith('connected');
   return { enabled: remote.enabled, state: remote.state, provider: remote.provider, managementUrl: remote.server,
-    providers: ['tailscale', 'netbird'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
+    providers: ['tailscale', 'netbird', 'wireguard'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
     address: connected ? REMOTE_ADDRESS[remote.provider] : '', deviceName: info().hostname.replace(/\.local$/, ''),
     keyExpiry: connected && remote.provider === 'tailscale' ? remoteExpiry : null, routes: remote.provider === 'tailscale',
-    problem: down && Date.now() - remote.since > 3000 ? 'server_unreachable' : null,
+    problem: down && Date.now() - remote.since > 3000 ? 'server_unreachable' : wireguardProblem(),
     viaRemoteAccess: viaRemote() };
+}
+function wireguardProblem() {
+  if (remote.provider !== 'wireguard') return null;
+  if (remote.state === 'error') return /^address\s*=\s*192\.168\.1\./im.test(remote.key) ? 'overlaps_home' : 'no_handshake';
+  if (remote.state === 'connecting' && /^endpoint\s*=.*unknown/im.test(remote.key)) return 'server_not_found';
+  return remote.state === 'connected' && remote.key.includes('192.168.0.0/16') ? 'ranges_left_out' : null;
 }
 // What is wrong with an own server's address, like the robot (lib/remote_access).
 function serverError(provider, server) {
@@ -244,12 +303,16 @@ function putRemote(body) {
   if (!(provider in REMOTE_KEYS)) return [400, { error: 'invalid_provider' }];
   let server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
   if (provider === 'netbird') server ||= NETBIRD_CLOUD;
+  if (provider === 'wireguard') server = '';  // in its configuration
   const sameDevice = remote.enabled && provider === remote.provider && server === remote.server;
   if (body.enabled && !remoteAvailable()) return [400, { error: 'unsupported' }];
   const wrong = serverError(provider, server);
   if (body.enabled && wrong) return [400, { error: wrong }];
   if (body.enabled && !key && !sameDevice) return [400, { error: 'key_required' }];
-  if (body.enabled && key && !(provider === 'tailscale' && server ? HEADSCALE_KEY : REMOTE_KEYS[provider]).test(key)) return [400, { error: 'invalid_key' }];
+  if (body.enabled && key && provider === 'wireguard') {
+    const error = wireguardError(key);
+    if (error) return [400, { error }];
+  } else if (body.enabled && key && !(provider === 'tailscale' && server ? HEADSCALE_KEY : REMOTE_KEYS[provider]).test(key)) return [400, { error: 'invalid_key' }];
   if (!body.enabled) remote = { ...remote, enabled: false, state: 'off', key: '', since: 0 };
   else if (key) {
     remote = { enabled: true, state: netbirdRan ? 'restart_required' : 'connecting', key, since: Date.now(), provider, server };
@@ -1001,13 +1064,13 @@ const server = createServer(async (request, response) => {
 // A Diagnostic report shaped like the robot's (lib/diagnostics), for UI work.
 function remoteReport(full) {
   const r = remoteView();
-  const words = { off: 'off', connecting: 'connecting', connected_direct: 'connected directly',
+  const words = { off: 'off', connecting: 'connecting', connected: "connected to the owner's server", connected_direct: 'connected directly',
     connected_relay: 'connected through the relay', key_expired: 'key expired, a new key is needed',
     error: 'error, retrying', unsupported: 'needs a board with PSRAM', restart_required: 'restarting the robot to start it' };
   if (r.state === 'off' || r.state === 'unsupported') return `Remote access: ${words[r.state]}\n`;
   const selfHosted = r.managementUrl && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
   let text = `Remote access: ${words[r.state]} (${r.provider}${selfHosted})\n`;
-  if (r.address) text += `Remote access address: ${full ? r.address : `<${r.provider === 'netbird' ? 'netbird' : 'tailnet'}-ip>`} (${r.deviceName})\n`;
+  if (r.address) text += `Remote access address: ${full ? r.address : `<${{ netbird: 'netbird', wireguard: 'wireguard' }[r.provider] || 'tailnet'}-ip>`} (${r.deviceName})\n`;
   if (r.keyExpiry) text += `Remote access key expires: ${new Date(r.keyExpiry * 1000).toISOString().slice(0, 10)}\n`;
   return text;
 }
