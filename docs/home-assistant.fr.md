@@ -11,7 +11,7 @@ Il y a deux façons de le connecter. Choisis-en une, configure-la, puis copie le
 | Quoi | Remarques |
 |------|-----------|
 | Un Home Assistant qui tourne | 2026.10 ou plus récent pour l'intégration native ; n'importe quelle version récente pour la connexion MQTT. |
-| HACS, ou un broker MQTT | [HACS](https://hacs.xyz/) pour l'intégration native, ou un broker MQTT (l'app Mosquitto broker) pour la connexion MQTT. |
+| Un compte GitHub, ou un broker MQTT | Un compte GitHub gratuit pour l'intégration native (le Marketplace en a besoin pour ajouter l'intégration), ou un broker MQTT (l'app Mosquitto broker) pour la connexion MQTT. |
 | Le robot sur ton Wi-Fi | Installé à l'[étape 3](install.fr.md), sur le même réseau que Home Assistant. |
 
 Rien à acheter pour cette étape. **[Liste complète des pièces →](bom.fr.md)**
@@ -24,10 +24,10 @@ Photos et vidéo bientôt.
 | | Intégration native | Connexion MQTT |
 |---|---|---|
 | **Comment ça marche** | Home Assistant trouve le robot sur ton réseau et lui parle directement. | Le robot et Home Assistant s'échangent des messages par un *broker* MQTT qui tourne à côté de Home Assistant. |
-| **Il te faut** | [HACS](https://hacs.xyz/), Home Assistant 2026.10 ou plus récent, le firmware 0.2.0-beta.2 ou plus récent sur le robot. | Un broker MQTT (l'application Mosquitto broker). Marche avec tout Home Assistant récent et toutes les versions du firmware. |
-| **Installation** | 5 minutes environ : installer depuis HACS, cliquer sur **Ajouter** (et saisir le code PIN des réglages s'il y en a un). | Une dizaine de minutes : installer le broker, créer un utilisateur, ajouter l'intégration MQTT, saisir le broker dans le robot. |
+| **Il te faut** | Home Assistant 2026.10 ou plus récent, un compte GitHub gratuit, le firmware 0.2.0-beta.2 ou plus récent sur le robot. | Un broker MQTT (l'application Mosquitto broker). Marche avec tout Home Assistant récent et toutes les versions du firmware. |
+| **Installation** | 5 minutes environ : installer depuis le Marketplace, cliquer sur **Ajouter** (et saisir le code PIN des réglages s'il y en a un). | Une dizaine de minutes : installer le broker, créer un utilisateur, ajouter l'intégration MQTT, saisir le broker dans le robot. |
 | **Noms des entités** | Dans la langue de Home Assistant (français ou anglais). | En anglais. |
-| **Idéal pour** | La plupart des propriétaires, surtout si tu n'utilises pas MQTT. | Ceux qui utilisent déjà MQTT (Zigbee2MQTT, Tasmota…), ou qui ne veulent pas de HACS. |
+| **Idéal pour** | La plupart des propriétaires, surtout si tu n'utilises pas MQTT. | Ceux qui utilisent déjà MQTT (Zigbee2MQTT, Tasmota…), ou qui ne veulent pas connecter de compte GitHub. |
 
 Les deux donnent les mêmes entités, suivent les mêmes règles de sécurité et restent sur ton réseau local, sans cloud. La connexion MQTT ne va pas disparaître : si elle marche déjà chez toi, garde-la.
 
@@ -36,27 +36,45 @@ Les deux donnent les mêmes entités, suivent les mêmes règles de sécurité e
 
 ## Intégration native
 
-L'intégration native s'installe avec [HACS](https://hacs.xyz/), la boutique communautaire de Home Assistant, depuis son propre dépôt, [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). Elle ne demande ni broker ni utilisateur en plus.
+L'intégration native s'installe depuis le Marketplace de Home Assistant (HACS avant Home Assistant 2026.11), comme dépôt personnalisé : [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). Elle ne demande ni broker ni utilisateur en plus.
 
 ### Avant de commencer
 
 - **Home Assistant 2026.10 ou plus récent** : **Paramètres → À propos** affiche la version.
-- **HACS installé** : si **HACS** n'est pas dans la barre latérale de Home Assistant, suis d'abord le [guide d'installation de HACS](https://hacs.xyz/docs/use/) (en anglais).
+- **Un compte GitHub** (gratuit) : Home Assistant te demande d'en connecter un la première fois que tu ajoutes un dépôt personnalisé. Il ne lit que des informations publiques.
+- **Avec Home Assistant 2026.10 seulement** : [HACS installé](https://hacs.xyz/docs/use/) (guide en anglais). À partir de 2026.11, le Marketplace est intégré, il n'y a rien à installer.
 - Le robot **installé et sur ton Wi-Fi** ([Installer le logiciel](install.fr.md)), sur le même réseau que Home Assistant, avec le **firmware 0.2.0-beta.2 ou plus récent** : sa page Infos (Réglages → Robot → Infos) affiche la version. Pour le mettre à jour, voir [Mettre à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources).
 - Un compte **administrateur** dans Home Assistant.
 
-### 1. Installer l'intégration depuis HACS
+### 1. Installer l'intégration
 
-1. Ouvre **HACS** dans la barre latérale.
-2. Clique sur les trois points en haut à droite → **Dépôts personnalisés**.
-3. Remplis :
-   - **Dépôt** : `https://github.com/vistorx/ha-catwandconnect` ;
-   - **Type** : **Intégration**.
-4. Clique sur **Ajouter**, puis ferme la fenêtre.
-5. Cherche **CatWandConnect** dans HACS, ouvre-le et clique sur **Télécharger**, puis encore sur **Télécharger** pour confirmer la version.
-6. Redémarre Home Assistant : **Paramètres → Système**, l'icône d'alimentation en haut à droite → **Redémarrer Home Assistant**. (HACS affiche aussi une réparation *Redémarrage requis* dans **Paramètres**.)
+[![Ouvrir l'intégration CatWandConnect dans ton Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vistorx&repository=ha-catwandconnect&category=integration)
 
-HACS te propose tout seul les mises à jour de l'intégration quand une nouvelle version sort.
+1. Clique sur le bouton ci-dessus. La première fois, saisis l'adresse de ton Home Assistant.
+2. Confirme l'ajout du dépôt personnalisé. Si Home Assistant te demande de connecter GitHub, suis ses étapes, puis clique de nouveau sur le bouton.
+3. Sur la page de l'intégration, clique sur **Installer**, puis encore sur **Installer** pour confirmer la version.
+4. Si Home Assistant demande un redémarrage (une réparation dans **Paramètres**), redémarre-le.
+
+Home Assistant te propose tout seul les mises à jour de l'intégration quand une nouvelle version sort.
+
+<details markdown="1"><summary>Le bouton ne marche pas, ou tu préfères le faire à la main</summary>
+
+1. Ouvre **Paramètres → Marketplace**, puis le bouton d'ajout depuis un lien (*Add from link*), en haut à droite.
+2. Colle `https://github.com/vistorx/ha-catwandconnect` et valide. Si Home Assistant demande le type, choisis l'intégration.
+3. Ouvre **CatWandConnect** dans la liste et clique sur **Installer**.
+
+</details>
+
+<details markdown="1"><summary>Home Assistant 2026.10, avec HACS</summary>
+
+Le bouton ouvre alors HACS. À la main :
+
+1. Ouvre **HACS** dans la barre latérale, les trois points en haut à droite → **Dépôts personnalisés**.
+2. Ajoute `https://github.com/vistorx/ha-catwandconnect` avec le type **Intégration**.
+3. Cherche **CatWandConnect** dans HACS, ouvre-le et clique sur **Télécharger**, deux fois.
+4. Redémarre Home Assistant : **Paramètres → Système**, l'icône d'alimentation en haut à droite → **Redémarrer Home Assistant**.
+
+</details>
 
 <!-- screenshot: Intégration native, step 1 -->
 
@@ -64,7 +82,7 @@ HACS te propose tout seul les mises à jour de l'intégration quand une nouvelle
 
 1. Va dans **Paramètres → Appareils et services**.
 2. En général, le robot attend sous *Découverts*, sous son nom : clique sur **Ajouter**, puis **Valider**.
-3. S'il n'y est pas : **Ajouter une intégration** en bas à droite, cherche **CatWandConnect**, et saisis l'adresse du robot : son adresse `.local` (affichée dans Réglages → Réseau, par exemple `catwandconnect-3f9a.local`) ou son adresse IP, par exemple `192.168.1.20`.
+3. S'il n'y est pas, [lance l'ajout de CatWandConnect](https://my.home-assistant.io/redirect/config_flow_start/?domain=catwandconnect) (ou **Ajouter une intégration** en bas à droite, puis cherche **CatWandConnect**), et saisis l'adresse du robot : son adresse `.local` (affichée dans Réglages → Réseau, par exemple `catwandconnect-3f9a.local`) ou son adresse IP, par exemple `192.168.1.20`.
 4. **Code PIN des réglages** : si tu en as défini un dans les Réglages du robot, Home Assistant le demande une fois. Sans code PIN, il n'y a rien à saisir. Un code incorrect est signalé et tu peux réessayer ; après trop d'essais, attends le temps affiché.
 5. Choisis une pièce si tu veux, puis **Terminer**.
 
@@ -605,7 +623,7 @@ Les identifiants des entités suivent le nom du robot : `button.catwandconnect_s
 | Problème | À vérifier |
 |----------|------------|
 | Le robot n'est pas sous *Découverts* | Ajoute-le à la main : **Ajouter une intégration → CatWandConnect**, avec son adresse IP (sur sa page Infos) ou son nom en `.local`. La découverte passe par le mDNS, qui ne traverse pas les réseaux : si Home Assistant et le robot sont sur des VLAN ou des sous-réseaux différents (un réseau IoT, un Wi-Fi invité), ajoute-le par son IP et donne au robot une adresse fixe dans ta box (une *réservation DHCP*), ou active un relais mDNS dans ton routeur. Sur Home Assistant Container, la découverte demande le réseau en mode hôte ; dans une machine virtuelle, une carte réseau en mode pont (pas en NAT). Un robot déjà ajouté n'y apparaît plus. Pour savoir si Home Assistant entend le robot, active **Activer la journalisation de débogage** sur la page de l'intégration CatWandConnect et redémarre-la : chaque annonce ajoute une ligne *Robot … announced at …* dans le journal. |
-| *CatWandConnect* n'est pas dans **Ajouter une intégration** | Home Assistant n'a pas été redémarré après le téléchargement ([étape 1](#1-installer-lintégration-depuis-hacs)), ou HACS n'a rien téléchargé : ouvre HACS et vérifie que l'intégration apparaît comme téléchargée. Recharge ensuite la page du navigateur. |
+| *CatWandConnect* n'est pas dans **Ajouter une intégration** | L'intégration n'est pas installée, ou Home Assistant attend un redémarrage ([étape 1](#1-installer-lintégration)) : ouvre **Paramètres → Marketplace** (HACS avant Home Assistant 2026.11) et vérifie qu'elle apparaît comme installée. Recharge ensuite la page du navigateur. |
 | *Le firmware de ce robot est trop ancien pour l'intégration* | Le robot a un firmware plus ancien que 0.2.0-beta.2. [Mets-le à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources), puis ajoute-le à nouveau. |
 | Impossible de joindre le robot | Le robot est allumé, sur le même réseau que Home Assistant, et son interface s'ouvre dans un navigateur à l'adresse que tu as saisie. |
 | Home Assistant redemande le code PIN | Le code PIN des réglages du robot a changé. Clique sur **Reconfigurer** et saisis le code PIN actuel. |

@@ -294,6 +294,7 @@ Use a Home Assistant with the Mosquitto add-on and the MQTT integration ([setup]
 
 Use a Home Assistant 2026.10 or later with HACS, on the robot's network, and a robot without the MQTT connection ([setup](home-assistant.md#native-integration)). Check the entities on the device page under Settings → Devices & services → CatWandConnect.
 
+- [ ] The install button of the [Home Assistant guide](home-assistant.md#1-install-the-integration) opens CatWandConnect in the Marketplace and offers to add it (after connecting GitHub if needed); the setup link starts its setup. The integration's page in the Marketplace doesn't show the install steps.
 - [x] HACS → Custom repositories accepts `https://github.com/vistorx/ha-catwandconnect` as an Integration; CatWandConnect downloads, and after a restart it is in Add integration.
 - [ ] The robot shows under Discovered with its name. Without a Settings PIN, Add then Submit creates the device with no PIN asked: name, manufacturer CatWandConnect, model, chip, firmware version, and a Visit link that opens the robot's interface.
 - [x] Discovering the robot again (restart Home Assistant or the robot) creates no second device.
