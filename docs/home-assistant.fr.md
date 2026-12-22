@@ -150,7 +150,7 @@ Une entité que tes versions n'ont pas n'est pas créée ; elle apparaît toute 
 | Firmware | 0.2.0-beta.4 ou plus récent | 0.2.0 ou plus récente |
 | Vitesse, Fin de la session de jeu | N'importe lequel avec l'intégration native ; 0.3.0-beta.1 ou plus récent en MQTT | Plus récente que la 0.2.0 |
 | Événement Session de jeu, Sessions aujourd'hui | 0.3.0-beta.1 ou plus récent | Plus récente que la 0.2.0 |
-| Programmation, Sessions automatiques, Prochaine session de jeu | Plus récent que la 0.3.0-beta.3 | Plus récente que la 0.2.0 |
+| Programmation, Sessions automatiques, Prochaine session de jeu | 0.3.0-beta.3 ou plus récent | Plus récente que la 0.2.0 |
 
 </details>
 
@@ -264,7 +264,7 @@ Un panneau avec tout : session de jeu, Ranger, programmation, vitesse, positions
 <details markdown="1">
 <summary>Firmware plus ancien, robot renommé, tableau de bord existant</summary>
 
-- **Firmware du robot jusqu'à la 0.3.0-beta.3 :** supprime les cartes *Prochaine session de jeu*, *Programmation* et *Sessions automatiques*. Ce firmware n'a pas de programmation.
+- **Firmware du robot avant la 0.3.0-beta.3 :** supprime les cartes *Prochaine session de jeu*, *Programmation* et *Sessions automatiques*. Ce firmware n'a pas de programmation.
 - **Robot renommé :** les identifiants des entités suivent son nom. Pour « CatWandConnect salon », remplace chaque `catwandconnect_` par `catwandconnect_salon_`. Les identifiants exacts sont sur la page de l'appareil.
 - **Tableau de bord existant :** copie seulement les trois sections `- type: grid` dans une de ses vues en sections.
 - **Robot ajouté avec l'intégration 0.1.0, avec Home Assistant dans une autre langue que l'anglais :** ses identifiants sont dans cette langue, et les cartes affichent « Entité non disponible ». Supprime le robot dans **Paramètres → Appareils et services → CatWandConnect** et ajoute-le de nouveau.

@@ -150,7 +150,7 @@ An entity your versions don't have isn't created; it appears by itself after the
 | Firmware | 0.2.0-beta.4 or later | 0.2.0 or later |
 | Speed, Play session end | Any with the Native integration; 0.3.0-beta.1 or later over MQTT | Newer than 0.2.0 |
 | Play session event, Sessions today | 0.3.0-beta.1 or later | Newer than 0.2.0 |
-| Schedule, Automatic sessions, Next Play session | Newer than 0.3.0-beta.3 | Newer than 0.2.0 |
+| Schedule, Automatic sessions, Next Play session | 0.3.0-beta.3 or later | Newer than 0.2.0 |
 
 </details>
 
@@ -264,7 +264,7 @@ One panel with everything: Play session, Stow, the Schedule, the speed, the posi
 <details markdown="1">
 <summary>Older firmware, renamed robot, existing dashboard</summary>
 
-- **Robot firmware up to 0.3.0-beta.3:** delete the *Next Play session*, *Schedule* and *Automatic sessions* cards. That firmware has no Schedule.
+- **Robot firmware before 0.3.0-beta.3:** delete the *Next Play session*, *Schedule* and *Automatic sessions* cards. That firmware has no Schedule.
 - **Renamed robot:** entity ids follow its name. For "CatWandConnect salon", replace every `catwandconnect_` with `catwandconnect_salon_`. The exact ids are on the device page.
 - **Existing dashboard:** copy only the three `- type: grid` sections into one of its sections views.
 - **Robot added with integration 0.1.0, in another language than English:** its ids are in that language, and the cards show "Entity not available". Remove the robot from **Settings → Devices & services → CatWandConnect** and add it again.

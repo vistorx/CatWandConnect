@@ -6,11 +6,22 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+## 0.3.0-beta.3 - 2026-12-22
+
+**Play with your cat from anywhere, and at the times you choose.** The robot can now start Play sessions by itself on a Schedule. On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird or your own server, and the robot's page gets a computer layout and the colour you like.
+
+### Highlights
+
 - **Play sessions on a Schedule.** Your robot now plays with your cat by itself at the times you choose: up to 8 Time slots in Settings → Schedule, each with its days and its duration, and a switch that pauses them all while you are away. After a power cut, open the robot's page once so it knows the time again (Home Assistant's Native integration does it for you, from its next version).
 - **Rules for your cat's wellbeing.** Sessions the robot starts by itself leave a Rest time after any session (30 minutes), stop at a Daily limit (8 a day) and can respect Quiet hours. Change or turn off each rule as you like; sessions you start yourself are never limited.
 - **The Schedule in Home Assistant.** New *Schedule* and *Automatic sessions* switches and a *Next Play session* sensor, over MQTT and with the Native integration (its next version), and on the ready-made dashboards: copy them again to get them.
 - **A Stop button on the robot (optional).** Wire a small push button and choose its pin in Settings → Hardware → Wiring: one press Stows the wand at once, without a phone. It is a convenience, not an emergency stop: it doesn't cut the servos' power. See [Stop button](https://vistorx.github.io/CatWandConnect/wiring/#stop-button).
 - **Remote access with your own server.** You run a WireGuard server, on your router or elsewhere? Paste a client configuration made for the robot, no account needed. You run Headscale? The robot uses it instead of Tailscale's server. Both need a board with PSRAM. See [WireGuard](https://vistorx.github.io/CatWandConnect/remote-access/#with-your-own-wireguard-server) and [Headscale](https://vistorx.github.io/CatWandConnect/remote-access/#with-tailscale-and-your-own-headscale-server).
+- **Pick your colour.** Settings → Robot → Interface colour turns the robot's page blue, green, purple, pink or teal; orange stays the default. Each phone keeps its own choice.
+- **The camera on a computer.** In a wide window, the camera image now takes most of the screen with the joystick in its corner, and the controls sit in a column beside it.
+- **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
+- **Your camera away from home, and cameras with a password.** On an ESP32-S3 with PSRAM, the robot now fetches the camera's image and passes it on to your phone: it shows through Remote access too, and a camera that asks for a user name and password works, with the login kept on the robot (never shown on the page or in reports). Two phones at a time; other boards keep loading the image straight from the camera. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#through-the-robot-or-straight-from-the-camera).
+- **Remote access with NetBird.** Prefer NetBird to Tailscale, or run your own NetBird server? Settings → Network → Set up remote access now asks which service you use, and walks you through NetBird's account, setup key and phone app (NetBird cloud, or your server's address). Everything goes through NetBird's relay, up to 8 devices; Tailscale stays the simplest choice; the camera image works with all of them. Like Tailscale, it needs a board with PSRAM. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/).
 
 ### Fixes
 
@@ -18,29 +29,15 @@ Beta versions get new features first, to be tested on real robots; stable versio
 - **The camera image comes back by itself.** When it stops, the main screen says why and keeps trying, without a reload.
 - **Sessions today counts every session**, even on days with more than about 25 of them.
 
-### Known issues
-
-- The Schedule has not run on a real robot yet, and the Stop button has not been tested with a real button. The printed parts have no hole for the button yet.
-- WireGuard was tested on a real ESP32-S3 against a test peer, not with a real server yet. Headscale has not been tested yet. Tell us how it goes.
-
-## 0.3.0-beta.3 - 2026-12-22
-
-**Watch your cat from anywhere.** On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird, and the robot's page gets a computer layout and the colour you like.
-
-### Highlights
-
-- **Pick your colour.** Settings → Robot → Interface colour turns the robot's page blue, green, purple, pink or teal; orange stays the default. Each phone keeps its own choice.
-- **The camera on a computer.** In a wide window, the camera image now takes most of the screen with the joystick in its corner, and the controls sit in a column beside it.
-- **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
-- **Your camera away from home, and cameras with a password.** On an ESP32-S3 with PSRAM, the robot now fetches the camera's image and passes it on to your phone: it shows through Remote access too, and a camera that asks for a user name and password works, with the login kept on the robot (never shown on the page or in reports). Two phones at a time; other boards keep loading the image straight from the camera. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#through-the-robot-or-straight-from-the-camera).
-- **Remote access with NetBird.** Prefer NetBird to Tailscale, or run your own NetBird server? Settings → Network → Set up remote access now asks which service you use, and walks you through NetBird's account, setup key and phone app (NetBird cloud, or your server's address). Everything goes through NetBird's relay, up to 8 devices; Tailscale stays the simplest choice; the relayed camera image works with both. Like Tailscale, it needs a board with PSRAM. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/).
-
 ### Update
 
 Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<chip>-v0.3.0-beta.3-ota.bin` from this release in Settings → Firmware update. Settings and Calibration are kept.
 
 ### Known issues
 
+- The Schedule starts at the right times on a real ESP32-S3, but no whole Play session has been started by it on a built robot yet.
+- The Stop button has not been tested with a real button, and the printed parts have no hole for it yet.
+- WireGuard was tested on a real ESP32-S3 against a test peer, not with a real server yet. Headscale has not been tested yet. Tell us how it goes.
 - NetBird connects on a real ESP32-S3, but opening the robot's page from a phone through it has not been tested yet.
 - The camera image through the robot was tested with one camera, in short streams; long viewing has not been tested yet.
 - The ESP32-S3 board recommended for Remote access does not fit in the Mk3 body yet.

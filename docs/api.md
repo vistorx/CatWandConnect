@@ -23,8 +23,7 @@ Added since, without a new API version:
 | 0.2.0-beta.4 | `channel` and `chipFamily` in `/api/info`, `channel` in the settings, `POST /api/update/available`. |
 | 0.3.0-beta.1 | `GET /api/journal`, `POST /api/time`, the `journal` and `hello` WebSocket messages, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the Play session event topic, `/api/remote-access`. |
 | 0.3.0-beta.2 | `/api/camera`. |
-| 0.3.0-beta.3 | `GET /api/camera/stream` and the camera login; NetBird in `/api/remote-access`. |
-| Next version | `/api/schedule`, `schedule` in `state`, `offsets` in `POST /api/time` and the Schedule's MQTT topics; `stopButtonPin` in `/api/hardware` and the journal source `stop_button`; WireGuard and Headscale in `/api/remote-access`. |
+| 0.3.0-beta.3 | `GET /api/camera/stream` and the camera login; NetBird, WireGuard and Headscale in `/api/remote-access`; `/api/schedule`, `schedule` in `state`, `offsets` in `POST /api/time` and the Schedule's MQTT topics; `stopButtonPin` in `/api/hardware` and the journal source `stop_button`. |
 
 ## Discovery (mDNS)
 
