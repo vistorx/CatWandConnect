@@ -1,5 +1,5 @@
 name: Mirror ready-for-dev issues
-# Copie une issue approuvee par le proprietaire vers le tracker prive.
+# Copie une issue approuvee par le proprietaire vers le tracker prive, commun a CatWandConnect et ha-catwandconnect.
 # L'action vit dans un repo separe, epingle par commit : elle ne peut pas etre modifiee depuis ce repo.
 on:
   issues:
@@ -12,12 +12,14 @@ jobs:
   mirror:
     runs-on: ubuntu-24.04
     steps:
-      - uses: vistorx/issue-mirror-sync@3b72769b8b66d83f682353f5159da1fc37e8253e
+      - uses: vistorx/issue-mirror-sync@bc4e14c6c002d8a05bfdc4c90e02ee2eadfc66fc
         env:
           OWNER_LOGIN: ${{ github.repository_owner }}
           TRIGGER_LABEL: ready-for-dev
           TRACKER_REPO: vistorx/catwandconnect-dev-tracker
           NOTIFY_PREFIX: CatWandConnect
+          SOURCE_LABEL: repo:CatWandConnect
+          LEGACY_MARKERS: "true" # miroirs crees avant le partage du tracker
           TRACKER_TOKEN: ${{ secrets.TRACKER_TOKEN }}
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
