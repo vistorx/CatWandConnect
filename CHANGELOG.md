@@ -6,6 +6,10 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+## 0.3.0-beta.3 - 2026-12-22
+
+**Watch your cat from anywhere.** On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird, and the robot's page gets a computer layout and the colour you like.
+
 ### Highlights
 
 - **Pick your colour.** Settings → Robot → Interface colour turns the robot's page blue, green, purple, pink or teal; orange stays the default. Each phone keeps its own choice.
@@ -13,6 +17,17 @@ Beta versions get new features first, to be tested on real robots; stable versio
 - **Full screen with one tap.** With the camera on, a rotate button in the corner of the image turns the view full screen sideways, and back upright (Android; on an iPhone, it reminds you to turn the phone).
 - **Your camera away from home, and cameras with a password.** On an ESP32-S3 with PSRAM, the robot now fetches the camera's image and passes it on to your phone: it shows through Remote access too, and a camera that asks for a user name and password works, with the login kept on the robot (never shown on the page or in reports). Two phones at a time; other boards keep loading the image straight from the camera. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#through-the-robot-or-straight-from-the-camera).
 - **Remote access with NetBird.** Prefer NetBird to Tailscale, or run your own NetBird server? Settings → Network → Set up remote access now asks which service you use, and walks you through NetBird's account, setup key and phone app (NetBird cloud, or your server's address). Everything goes through NetBird's relay, up to 8 devices; Tailscale stays the simplest choice; the relayed camera image works with both. Like Tailscale, it needs a board with PSRAM. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/).
+
+### Update
+
+Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<chip>-v0.3.0-beta.3-ota.bin` from this release in Settings → Firmware update. Settings and Calibration are kept.
+
+### Known issues
+
+- NetBird connects on a real ESP32-S3, but opening the robot's page from a phone through it has not been tested yet.
+- The camera image through the robot was tested with one camera, in short streams; long viewing has not been tested yet.
+- The ESP32-S3 board recommended for Remote access does not fit in the Mk3 body yet.
+- The ESP32-C3 build is tested in CI, not yet on a real board.
 
 ## 0.3.0-beta.2 - 2026-12-16
 
