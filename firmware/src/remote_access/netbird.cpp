@@ -16,13 +16,9 @@
 #include "../log.h"
 
 using remote_access::Link;
+using remote_access::wipe;
 
 namespace {
-
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
-}
 
 // "100.92.4.7/16" -> the address (host byte order) and 16; 0 when malformed.
 uint32_t parseAddress(const char* text, uint8_t& prefixLength) {
@@ -85,12 +81,13 @@ remote_access::ProviderStatus NetbirdProvider::status() const {
   nbl_get_status(&st);
   // What the client is doing, in the robot's log each time it changes: the
   // client itself only writes to the serial console.
+  const std::string problem = remote_access::netbirdErrorText(st.last_error);
   static char logged[200] = "";
   char line[200];
   std::snprintf(line, sizeof line, "[netbird] state %d, signal %s, relay %s, peers %d/%d, relay reconnects %u%s%s",
                 static_cast<int>(st.state), st.signal_up ? "up" : "down", st.relay_up ? "up" : "down", st.peers_up,
-                st.peers, static_cast<unsigned>(st.relay_reconnects), st.last_error[0] ? ", last error: " : "",
-                st.last_error);
+                st.peers, static_cast<unsigned>(st.relay_reconnects), problem.empty() ? "" : ", last error: ",
+                problem.c_str());
   if (std::strcmp(line, logged) != 0) {
     std::strcpy(logged, line);
     logLine("%s", line);

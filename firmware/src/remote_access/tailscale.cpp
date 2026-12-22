@@ -14,13 +14,9 @@ bool cwc_microlink_key_expired(const microlink_t* ml);
 }
 
 using remote_access::Link;
+using remote_access::wipe;
 
 namespace {
-
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
-}
 
 bool readServerKey(const char* answer, size_t length, uint8_t key[32]) {
   return remote_access::parseServerKey(std::string(answer, length), key);

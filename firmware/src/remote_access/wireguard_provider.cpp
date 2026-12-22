@@ -20,6 +20,7 @@
 #include "../log.h"
 
 using remote_access::Link;
+using remote_access::wipe;
 using Range = remote_access::Network;  // Arduino has a global called Network
 namespace wg = remote_access::wireguard;
 
@@ -52,11 +53,6 @@ uint32_t lookUp(const std::string& host) {
   const uint32_t ip = ntohl(reinterpret_cast<sockaddr_in*>(found->ai_addr)->sin_addr.s_addr);
   freeaddrinfo(found);
   return ip;
-}
-
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
 }
 
 }  // namespace
@@ -93,7 +89,11 @@ void WireguardProvider::close() {
 // 0013). As NetBird's client does, ask an NTP server, only while WireGuard is
 // on and the time isn't known.
 bool WireguardProvider::timeKnown() {
-  if (time(nullptr) > kTimeKnown) return true;
+  if (time(nullptr) > kTimeKnown) {
+    if (askedTime_) esp_sntp_stop();  // once is enough: it would ask again every few hours
+    askedTime_ = false;
+    return true;
+  }
   if (!askedTime_ && !esp_sntp_enabled()) {
     esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
     esp_sntp_setservername(0, "pool.ntp.org");

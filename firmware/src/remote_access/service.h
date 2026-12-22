@@ -45,6 +45,7 @@ class RemoteAccessService {
 
   std::mutex lock_;  // guards everything below
   remote_access::Status published_;
+  bool unsupported_ = false;  // no provider can run on this board: the task has ended
   // The owner's last change, for the task: kNone, or turn on (with a
   // provider, a key and its server) or off.
   enum class Change : uint8_t { None, On, Off };

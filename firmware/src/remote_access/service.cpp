@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "../log.h"
@@ -15,6 +16,7 @@
 
 using remote_access::Result;
 using remote_access::State;
+using remote_access::wipe;
 
 namespace {
 
@@ -38,11 +40,6 @@ class ArduinoClock : public cwc::Clock {
  public:
   uint32_t nowMs() const override { return millis(); }
 };
-
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
-}
 
 constexpr uint32_t kTickMs = 250;
 // Long enough for the page to see `restart_required` before the restart.
@@ -75,7 +72,10 @@ void RemoteAccessService::begin(AsyncWebServer& server, auth::PinGuard& pin, con
   xTaskCreate(taskEntry, "remote", 8192, this, 1, nullptr);
 }
 
-void RemoteAccessService::taskEntry(void* self) { static_cast<RemoteAccessService*>(self)->run(); }
+void RemoteAccessService::taskEntry(void* self) {
+  static_cast<RemoteAccessService*>(self)->run();
+  vTaskDelete(nullptr);
+}
 
 void RemoteAccessService::run() {
   static RemoteStorage storage;
@@ -86,6 +86,20 @@ void RemoteAccessService::run() {
   storage.begin();
   remote_access::RemoteAccess remote({&tailscale, &netbird, &wireguard}, storage, clock);
   remote.begin(hostname_);
+
+  // No client can run here (no PSRAM): nothing will ever change, so give the
+  // task's RAM back. A key saved by an older firmware goes too.
+  remote_access::Status first = remote.status();
+  if (std::none_of(first.providers.begin(), first.providers.end(), [](const auto& p) { return p.available; })) {
+    if (first.enabled) {
+      remote.turnOff();
+      remote.tick(false);  // erases what the client kept, too
+    }
+    std::lock_guard<std::mutex> guard(lock_);
+    published_ = remote.status();
+    unsupported_ = true;
+    return;
+  }
 
   State logged = State::Off;
   std::string loggedAddress;
@@ -241,7 +255,12 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
     request->send(400, "application/json", String("{\"error\":\"") + error + "\"}");
     return;
   }
-  if (!enable || !key.empty()) {
+  bool unsupported;
+  {
+    std::lock_guard<std::mutex> guard(lock_);
+    unsupported = unsupported_;
+  }
+  if (!unsupported && (!enable || !key.empty())) {
     std::lock_guard<std::mutex> guard(lock_);
     pending_ = enable ? Change::On : Change::Off;
     pendingProvider_ = provider;

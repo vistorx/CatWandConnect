@@ -188,6 +188,14 @@ Result checkServer(const std::string& provider, const std::string& server);
 std::string serverHost(const std::string& url);
 uint16_t serverPort(const std::string& url);
 
+// What the robot's log says of an error of the NetBird client: the client's
+// text, without the names of the owner's servers, which the redacted
+// Diagnostic report hides. Empty when there is none.
+std::string netbirdErrorText(const std::string& error);
+
+// Overwrites a key before letting go of it.
+void wipe(std::string& text);
+
 // Reads a Headscale server's public key from its answer to
 // `GET /key?v=<version>` (the whole HTTP answer, headers included):
 // {"publicKey":"mkey:<64 hexadecimal digits>"}. False when it isn't there.

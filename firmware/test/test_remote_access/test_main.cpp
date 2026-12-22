@@ -621,6 +621,24 @@ void test_the_servers_public_key_is_read_from_its_key_page() {
   TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n<html>Welcome</html>", key));
   TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{\"publicKey\":\"mkey:" + std::string(64, '0') + "\"}", key));
   TEST_ASSERT_FALSE(parseServerKey("", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.", key));  // the first bytes only
+}
+
+void test_the_netbird_errors_logged_leave_out_the_owners_server() {
+  // The log goes into the Diagnostic report.
+  for (const char* error : {"Connection to management nb.example.org failed", "Signal connection to nb.example.org failed",
+                            "Unsupported signal protocol for http://nb.example.org (HTTPS only)",
+                            "Cannot parse signal URI nb.example.org", "Login failed (nb.example.org said no)",
+                            "GetServerKey failed (nb.example.org)", "Setting the NetBird address nb.example.org failed, reconnecting",
+                            "A new message about nb.example.org"}) {
+    const std::string text = netbirdErrorText(error);
+    TEST_ASSERT_TRUE_MESSAGE(text.find("example") == std::string::npos, error);
+    TEST_ASSERT_FALSE_MESSAGE(text.empty(), error);
+  }
+  TEST_ASSERT_EQUAL_STRING("signal server unreachable", netbirdErrorText("Signal connection to a.b failed").c_str());
+  TEST_ASSERT_EQUAL_STRING("Login failed", netbirdErrorText("Login failed (setup key is invalid)").c_str());
+  TEST_ASSERT_EQUAL_STRING("Management connection lost", netbirdErrorText("Management connection lost").c_str());
+  TEST_ASSERT_EQUAL_STRING("", netbirdErrorText("").c_str());
 }
 
 void test_the_provider_can_say_what_is_wrong() {
@@ -799,6 +817,7 @@ int main() {
   RUN_TEST(test_changing_the_headscale_server_forgets_the_device_keys);
   RUN_TEST(test_an_unusable_saved_server_never_falls_back_to_tailscales);
   RUN_TEST(test_the_servers_public_key_is_read_from_its_key_page);
+  RUN_TEST(test_the_netbird_errors_logged_leave_out_the_owners_server);
   RUN_TEST(test_the_provider_can_say_what_is_wrong);
   RUN_TEST(test_wireguard_starts_with_the_pasted_configuration);
   RUN_TEST(test_wireguard_is_neither_a_relay_nor_a_direct_path_to_the_devices);

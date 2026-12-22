@@ -108,11 +108,6 @@ int hexValue(char c) {
   return -1;
 }
 
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
-}
-
 uint32_t parseAddress(const std::string& text) {
   uint32_t address = 0;
   int parts = 0;
@@ -213,8 +208,35 @@ uint16_t serverPort(const std::string& url) {
   return static_cast<uint16_t>(port);
 }
 
+void wipe(std::string& text) {
+  text.assign(text.size(), '\0');
+  text.clear();
+}
+
+std::string netbirdErrorText(const std::string& error) {
+  // The client's messages that never name a server or an address.
+  static const char* const kPlain[] = {
+      "invalid server key",          "cannot decrypt login response", "Signal registration timed out",
+      "Firewall update failed",      "Out of memory",                 "Cannot start the sync stream",
+      "Management connection lost",  "Sync stream closed by server",  "Device key",
+  };
+  if (error.empty()) return "";
+  for (const char* plain : kPlain) {
+    if (error.compare(0, std::strlen(plain), plain) == 0) return error;
+  }
+  auto starts = [&error](const char* text) { return error.compare(0, std::strlen(text), text) == 0; };
+  if (starts("Connection to management")) return "management server unreachable";
+  if (starts("Signal connection")) return "signal server unreachable";
+  if (starts("Unsupported signal protocol") || starts("Cannot parse signal URI")) return "signal server address not usable";
+  if (starts("Login failed")) return "Login failed";
+  if (starts("GetServerKey failed")) return "management server gave no key";
+  if (starts("Setting the NetBird address")) return "could not set the NetBird address";
+  return "other error";
+}
+
 bool parseServerKey(const std::string& answer, uint8_t key[32]) {
   // "HTTP/1.1 200 OK"
+  if (answer.size() < 13) return false;
   if (answer.compare(0, 7, "HTTP/1.") != 0 || answer.compare(8, 5, " 200 ") != 0) return false;
   static const std::string name = "\"publicKey\"";
   static const std::string prefix = "\"mkey:";
