@@ -167,27 +167,27 @@
 <script>
   // Short French version; English is the default.
   const FR = {
-    lead: "Installez le firmware du robot jouet pour chat sur un ESP32, directement depuis votre navigateur.",
+    lead: "Installe le firmware du robot jouet pour chat sur un ESP32, directement depuis ton navigateur.",
     install: "Connecter et installer",
-    unsupported: "Votre navigateur ne sait pas dialoguer avec l'USB. Utilisez Chrome ou Edge sur un ordinateur.",
+    unsupported: "Ton navigateur ne sait pas dialoguer avec l'USB. Utilise Chrome ou Edge sur un ordinateur.",
     notAllowed: "Cette page doit être ouverte en HTTPS.",
     beforeTitle: "Avant de commencer",
     before1: "Chrome ou Edge sur un ordinateur (Windows, macOS, Linux ou ChromeOS).",
     before2: "Une carte ESP32, ESP32-S3 ou ESP32-C3 et un câble USB qui transporte les données, pas seulement l'alimentation. Les cartes ESP8266 ne sont pas compatibles.",
-    before3: "Si la carte n'apparaît pas, essayez un autre câble, puis installez le pilote de la puce USB placée à côté de son connecteur (aide ci-dessous).",
+    before3: "Si la carte n'apparaît pas, essaie un autre câble, puis installe le pilote de la puce USB placée à côté de son connecteur (aide ci-dessous).",
     driversTitle: "La carte n'apparaît pas ?",
-    drv1: "Essayez un autre câble USB : beaucoup ne font que l'alimentation. Branchez directement sur l'ordinateur, sans hub.",
-    drv2: "Lisez l'inscription sur la petite puce à côté du connecteur USB, et installez son pilote :",
+    drv1: "Essaie un autre câble USB : beaucoup ne font que l'alimentation. Branche la carte directement sur l'ordinateur, sans hub.",
+    drv2: "Lis l'inscription sur la petite puce à côté du connecteur USB, et installe son pilote :",
     drvChip: "Puce",
     drvSilabs: "Pilotes CP210x de Silicon Labs",
-    drv3: "Débranchez et rebranchez la carte, puis appuyez de nouveau sur le bouton. Sur macOS, autorisez le pilote dans Réglages Système → Confidentialité et sécurité.",
-    drv4: "Pas de puce à côté du connecteur (ESP32-S3 ou ESP32-C3 en USB natif) ? Aucun pilote n'est nécessaire : maintenez le bouton BOOT en branchant la carte.",
+    drv3: "Débranche et rebranche la carte, puis appuie de nouveau sur le bouton. Sur macOS, autorise le pilote dans Réglages Système → Confidentialité et sécurité.",
+    drv4: "Pas de puce à côté du connecteur (ESP32-S3 ou ESP32-C3 en USB natif) ? Aucun pilote n'est nécessaire : maintiens le bouton BOOT en branchant la carte.",
     drvMore: "Linux et ChromeOS n'ont besoin d'aucun pilote.",
     stepsTitle: "Étapes",
-    step1: "Branchez la carte à l'ordinateur, appuyez sur le bouton ci-dessus et choisissez son port.",
-    step2: "Choisissez « Install CatWandConnect ». Le bon firmware pour votre puce est choisi automatiquement. Effacez la carte lors d'une première installation.",
-    step3: "Une fois terminé, choisissez « Connect to Wi-Fi » et saisissez le nom et le mot de passe de votre Wi-Fi.",
-    step4: "Choisissez « Visit device » pour ouvrir l'interface du robot. Notez son adresse, par exemple http://catwandconnect-3f9a.local/, pour la rouvrir ensuite.",
+    step1: "Branche la carte à l'ordinateur, appuie sur le bouton ci-dessus et choisis son port.",
+    step2: "Choisis « Install CatWandConnect ». Le bon firmware pour ta puce est choisi automatiquement. Efface la carte lors d'une première installation.",
+    step3: "Une fois terminé, choisis « Connect to Wi-Fi » et saisis le nom et le mot de passe de ton Wi-Fi.",
+    step4: "Choisis « Visit device » pour ouvrir l'interface du robot. Note son adresse, par exemple http://catwandconnect-3f9a.local/, pour la rouvrir ensuite.",
     later: "Wi-Fi sauté ? Le robot ouvre son propre hotspot CatWandConnect-XXXX avec une page de configuration.",
     moreTitle: "Pour aller plus loin",
     stable: "Stable",
@@ -207,9 +207,9 @@
       if (FR[el.dataset.t]) el.textContent = FR[el.dataset.t];
     }
     document.querySelector('[data-t="drvMoreLink"]').innerHTML =
-      'Plus d\'aide : <a href="https://github.com/vistorx/CatWandConnect/blob/main/docs/troubleshooting.md#installing-with-the-web-flasher">guide de dépannage</a> (en anglais).';
+      'Plus d\'aide : <a href="../fr/troubleshooting/#installer-avec-le-flasher-web">guide de dépannage</a>.';
     document.querySelector('[data-t="drvAsk"]').innerHTML =
-      'Toujours bloqué ? Demandez sur <a href="https://discord.gg/Rbqge3v9dk">Discord</a> (pas besoin de compte GitHub) ou voyez <a href="https://github.com/vistorx/CatWandConnect/blob/main/SUPPORT.md">Obtenir de l\'aide</a> (en anglais).';
+      'Toujours bloqué ? Demande sur <a href="https://discord.gg/Rbqge3v9dk">Discord</a> (pas besoin de compte GitHub) ou regarde <a href="../fr/support/">Obtenir de l\'aide</a>.';
     document.querySelector('[data-t="more"]').innerHTML =
       'Pièces, câblage, montage et aide : voir la <a href="../fr/">documentation</a>.';
     for (const a of document.querySelectorAll('[data-href-fr]')) a.href = a.dataset.hrefFr;

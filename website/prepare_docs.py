@@ -64,6 +64,8 @@ ATTACHMENT = re.compile(r"^(https://github\.com/user-attachments/assets/[0-9a-f-
 GITHUB_ONLY = re.compile(r"<!-- github-only -->.*?<!-- /github-only -->\n?", re.S)
 WEBSITE_ONLY = re.compile(r"<!-- website-only\n(.*?)/website-only -->\n?", re.S)
 ADMONITION = {"NOTE": "note", "TIP": "tip", "IMPORTANT": "info", "WARNING": "warning", "CAUTION": "danger"}
+# Titles of the French pages; MkDocs would write the English word.
+FRENCH_TITLES = {"note": "Remarque", "tip": "Astuce", "info": "Important", "warning": "Attention", "danger": "Danger"}
 
 
 def staged_path(repo_path):
@@ -116,7 +118,7 @@ def rewrite_target(target, src_repo, dst_staged, html):
     return rel + anchor
 
 
-def convert_alerts(text):
+def convert_alerts(text, french=False):
     """GitHub alerts (`> [!NOTE]` blockquotes) -> MkDocs admonitions (`!!! note`)."""
     out, lines, i = [], text.split("\n"), 0
     while i < len(lines):
@@ -125,7 +127,8 @@ def convert_alerts(text):
             out.append(lines[i])
             i += 1
             continue
-        out.append(f"!!! {ADMONITION[match.group(1)]}")
+        kind = ADMONITION[match.group(1)]
+        out.append(f'!!! {kind} "{FRENCH_TITLES[kind]}"' if french else f"!!! {kind}")
         i += 1
         while i < len(lines) and lines[i].startswith(">"):
             body = lines[i][1:].lstrip(" ")
@@ -159,7 +162,7 @@ def rewrite_page(text, src_repo, dst_staged):
     text = convert_videos(text, src_repo)
     text = MD_LINK.sub(lambda m: m.group(1) + rewrite_target(m.group(2), src_repo, dst_staged, False) + m.group(3), text)
     text = HTML_LINK.sub(lambda m: m.group(1) + rewrite_target(m.group(2), src_repo, dst_staged, True) + m.group(3), text)
-    text = convert_alerts(text)
+    text = convert_alerts(text, french=src_repo.endswith(".fr.md"))
     front = FRONT_MATTER.get(dst_staged)
     return f"---\n{front}---\n\n{text}" if front else text
 
