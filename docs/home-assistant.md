@@ -11,7 +11,7 @@ There are two ways to connect it. Pick one, set it up, then copy the [ready-made
 | What | Notes |
 |------|-------|
 | A running Home Assistant | 2026.10 or later for the Native integration; any recent version for the MQTT connection. |
-| HACS, or an MQTT broker | [HACS](https://hacs.xyz/) for the Native integration, or an MQTT broker (the Mosquitto broker app) for the MQTT connection. |
+| A GitHub account, or an MQTT broker | A free GitHub account for the Native integration (the Marketplace needs it to add the integration), or an MQTT broker (the Mosquitto broker app) for the MQTT connection. |
 | The robot on your Wi-Fi | Installed in [step 3](install.md), on the same network as Home Assistant. |
 
 Nothing to buy for this step. **[Full parts list →](bom.md)**
@@ -24,10 +24,10 @@ Photos and video coming soon.
 | | Native integration | MQTT connection |
 |---|---|---|
 | **How it works** | Home Assistant finds the robot on your network and talks to it directly. | The robot and Home Assistant exchange messages through an MQTT *broker* running next to Home Assistant. |
-| **You need** | [HACS](https://hacs.xyz/), Home Assistant 2026.10 or later, robot firmware 0.2.0-beta.2 or later. | An MQTT broker (the Mosquitto broker app). Works with any recent Home Assistant and any firmware version. |
-| **Setup** | About 5 minutes: install from HACS, click **Add** (and type the Settings PIN if one is set). | About 10 minutes: install the broker, create a user, add the MQTT integration, type the broker into the robot. |
+| **You need** | Home Assistant 2026.10 or later, a free GitHub account, robot firmware 0.2.0-beta.2 or later. | An MQTT broker (the Mosquitto broker app). Works with any recent Home Assistant and any firmware version. |
+| **Setup** | About 5 minutes: install from the Marketplace, click **Add** (and type the Settings PIN if one is set). | About 10 minutes: install the broker, create a user, add the MQTT integration, type the broker into the robot. |
 | **Entity names** | In Home Assistant's language (English or French). | In English. |
-| **Best for** | Most owners, especially if you don't run MQTT. | Owners who already run MQTT (Zigbee2MQTT, Tasmota...), or who don't want HACS. |
+| **Best for** | Most owners, especially if you don't run MQTT. | Owners who already run MQTT (Zigbee2MQTT, Tasmota...), or who don't want to connect a GitHub account. |
 
 Both give the same entities, follow the same safety rules and stay on your local network, with no cloud. The MQTT connection is not going away: if it already works for you, keep it.
 
@@ -36,27 +36,45 @@ Both give the same entities, follow the same safety rules and stay on your local
 
 ## Native integration
 
-The Native integration is installed through [HACS](https://hacs.xyz/), the Home Assistant Community Store, from its own repository, [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). It needs no broker and no extra user.
+The Native integration is installed from Home Assistant's own Marketplace (HACS, before Home Assistant 2026.11), as a custom repository: [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). It needs no broker and no extra user.
 
 ### Before you start
 
 - **Home Assistant 2026.10 or later**: **Settings → About** shows the version.
-- **HACS installed**: if **HACS** isn't in Home Assistant's sidebar, follow [HACS's installation guide](https://hacs.xyz/docs/use/) first.
+- **A GitHub account** (free): Home Assistant asks you to connect one the first time you add a custom repository. It only reads public information.
+- **On Home Assistant 2026.10 only**: [HACS installed](https://hacs.xyz/docs/use/). From 2026.11 the Marketplace is built in, with nothing to install.
 - The robot **installed and on your Wi-Fi** ([Install the software](install.md)), on the same network as Home Assistant, with **firmware 0.2.0-beta.2 or later**: its Info page (Settings → Robot → Info) shows the version. To update it, see [Updating](install.md#updating-building-from-source).
 - An **administrator** account in Home Assistant.
 
-### 1. Install the integration from HACS
+### 1. Install the integration
 
-1. Open **HACS** in the sidebar.
-2. Click the three dots at the top right → **Custom repositories**.
-3. Fill in:
-   - **Repository**: `https://github.com/vistorx/ha-catwandconnect`;
-   - **Type**: **Integration**.
-4. Click **Add**, then close the window.
-5. Search HACS for **CatWandConnect**, open it and click **Download**, then **Download** again to confirm the version.
-6. Restart Home Assistant: **Settings → System**, the power icon at the top right → **Restart Home Assistant**. (HACS also shows a *Restart required* repair under **Settings**.)
+[![Open the CatWandConnect integration in your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vistorx&repository=ha-catwandconnect&category=integration)
 
-HACS offers the integration's updates by itself when a new version comes out.
+1. Click the button above. The first time, type your Home Assistant's address.
+2. Confirm adding the custom repository. If Home Assistant asks you to connect GitHub, follow its steps, then click the button again.
+3. On the integration's page, click **Install**, then **Install** again to confirm the version.
+4. If Home Assistant asks for a restart (a repair under **Settings**), restart it.
+
+Home Assistant offers the integration's updates by itself when a new version comes out.
+
+<details markdown="1"><summary>The button doesn't work, or you'd rather do it by hand</summary>
+
+1. Open **Settings → Marketplace**, then **Add from link** at the top right.
+2. Paste `https://github.com/vistorx/ha-catwandconnect` and click **Add**. If it asks for the type, pick the integration.
+3. Open **CatWandConnect** in the list and click **Install**.
+
+</details>
+
+<details markdown="1"><summary>Home Assistant 2026.10, with HACS</summary>
+
+The button opens HACS instead. By hand:
+
+1. Open **HACS** in the sidebar, the three dots at the top right → **Custom repositories**.
+2. Add `https://github.com/vistorx/ha-catwandconnect` with the type **Integration**.
+3. Search HACS for **CatWandConnect**, open it and click **Download**, twice.
+4. Restart Home Assistant: **Settings → System**, the power icon at the top right → **Restart Home Assistant**.
+
+</details>
 
 <!-- screenshot: Native integration, step 1 -->
 
@@ -64,7 +82,7 @@ HACS offers the integration's updates by itself when a new version comes out.
 
 1. Go to **Settings → Devices & services**.
 2. Usually the robot is waiting under *Discovered*, under its name: click **Add**, then **Submit**.
-3. If it isn't there: **Add integration** at the bottom right, search for **CatWandConnect**, and type the robot's address: its `.local` address (shown in Settings → Network, for example `catwandconnect-3f9a.local`) or its IP address, for example `192.168.1.20`.
+3. If it isn't there, [start the CatWandConnect setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=catwandconnect) (or **Add integration** at the bottom right, and search for **CatWandConnect**), and type the robot's address: its `.local` address (shown in Settings → Network, for example `catwandconnect-3f9a.local`) or its IP address, for example `192.168.1.20`.
 4. **Settings PIN**: if you set one in the robot's Settings, Home Assistant asks for it once. Without a PIN there is nothing to type. A wrong PIN says so and lets you try again; after too many, wait the time shown.
 5. Pick an area if you like, then **Finish**.
 
@@ -565,7 +583,7 @@ Entity ids follow the robot's name: `button.catwandconnect_stow` by default, `bu
 | Problem | What to check |
 |---------|---------------|
 | The robot isn't under *Discovered* | Add it by hand: **Add integration → CatWandConnect**, with its IP address (on its Info page) or `.local` name. Discovery uses mDNS, which doesn't cross networks: if Home Assistant and the robot are on different VLANs or subnets (an IoT network, a guest Wi-Fi), add it by IP and give the robot a fixed address in your router (a *DHCP reservation*), or turn on an mDNS reflector in the router. On Home Assistant Container, discovery needs host networking; in a virtual machine, a bridged network adapter (not NAT). A robot you have already added never shows there again. To see whether Home Assistant hears the robot, turn on **Enable debug logging** on the CatWandConnect integration page and restart it: each announcement adds a line *Robot … announced at …* to the log. |
-| *CatWandConnect* isn't in **Add integration** | Home Assistant wasn't restarted after the download ([step 1](#1-install-the-integration-from-hacs)), or HACS downloaded nothing: open HACS and check the integration shows as downloaded. Then refresh the browser page. |
+| *CatWandConnect* isn't in **Add integration** | The integration isn't installed, or Home Assistant waits for a restart ([step 1](#1-install-the-integration)): open **Settings → Marketplace** (HACS before Home Assistant 2026.11) and check it shows as installed. Then refresh the browser page. |
 | *This robot's firmware is too old for the integration* | The robot runs a firmware older than 0.2.0-beta.2. [Update it](install.md#updating-building-from-source), then add it again. |
 | Can't reach the robot | The robot is on, on the same network as Home Assistant, and its interface opens in a browser at the address you typed. |
 | Home Assistant asks for the PIN again | The robot's Settings PIN changed. Click **Reconfigure** and type the current PIN. |
