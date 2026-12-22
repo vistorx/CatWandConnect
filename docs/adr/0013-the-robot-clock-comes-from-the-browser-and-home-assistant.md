@@ -10,4 +10,4 @@ We decided the robot gets its clock from those already talking to it. The Device
 - An owner using only the MQTT connection gets the time when they open the Device interface. Until then, events carry their age since boot ("12 min ago, before the clock was set"), dated once the clock is set; Sessions today is unknown.
 - Events from before a restart that were never dated stay undated: the uptime they kept belongs to another boot.
 - Anyone on the Wi-Fi can set the clock, like they can start a Play session. A wrong clock only misdates the journal and Sessions today; anything that will act on the time (the schedule) has to keep that in mind.
-- The offset is a snapshot: after a daylight saving change, "today" is off by an hour until the next page load or Home Assistant connection.
+- The offset is a snapshot: after a daylight saving change, "today" is off by an hour until the next page load or Home Assistant connection. (Amended by [ADR 0017](0017-the-browser-works-out-the-summer-time-changes.md): the clock now comes with the offsets to come.)

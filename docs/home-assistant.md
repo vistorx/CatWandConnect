@@ -2,7 +2,7 @@
 
 This optional guide adds the robot to Home Assistant, with a ready-made dashboard.
 
-CatWandConnect works without Home Assistant. If you have it, the robot can appear in it as a device with a Play session switch, its duration and when it ends, a Stow button, its activity, its speed slider, and each axis's position and maximum speed, ready for dashboards and automations.
+CatWandConnect works without Home Assistant. If you have it, the robot can appear in it as a device with a Play session switch, its duration and when it ends, a Stow button, its Schedule, its activity, its speed slider, and each axis's position and maximum speed, ready for dashboards and automations.
 
 There are two ways to connect it. Pick one, set it up, then copy the [ready-made dashboard](#ready-made-dashboards) that goes with it.
 
@@ -88,8 +88,11 @@ Go to **Settings → Devices & services → CatWandConnect**, then the robot's d
 | Play session | Switch | On starts a Play session for the Session duration; off stops it and Stows. It shows on while a session runs, whether it was started from Home Assistant or from the robot's interface, and turns off by itself when the session ends. Refused, with a message saying why, until the robot is calibrated, and while it is stowing, calibrating or tuning a speed. |
 | Session duration | Number (1–60 min) | How long the next Play session lasts, the same value as on the robot's main screen. |
 | Play session end | Sensor (timestamp) | When the running Play session ends, shown as *in 7 minutes*: Home Assistant counts down by itself. Follows every session, started from Home Assistant or from the robot's interface. *Unknown* when no session runs. Needs an integration newer than 0.2.0. |
-| Play session | Event | Fires on each Play session event: `started`, `ended` (the Session duration is over), `stopped` (ended early) or `refused`, with the attributes `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, or `stop_button` for the [Stop button](wiring.md#stop-button) on the robot, with the reason `stow`) and `reason` (for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`; for `refused`: `busy`, `not_calibrated`). The robot's Info → Journal shows the last 50. Integration 0.3.0 or later, with a firmware that has the journal; with an older firmware it isn't created. |
+| Play session | Event | Fires on each Play session event: `started`, `ended` (the Session duration is over), `stopped` (ended early) or `refused`, with the attributes `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, or `stop_button` for the [Stop button](wiring.md#stop-button) on the robot, with the reason `stow`) and `reason` (for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`; for `refused`: `busy`, `not_calibrated`, and for a Time slot `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`; its `source` is then `schedule`). The robot's Info → Journal shows the last 50. Integration 0.3.0 or later, with a firmware that has the journal; with an older firmware it isn't created. |
 | Sessions today | Sensor | How many Play sessions started since midnight. Unknown until the robot knows the time: the integration gives it Home Assistant's time when it connects. |
+| Schedule | Switch | The switch of the robot's [Schedule](features.md#play): off pauses every Time slot without deleting them (holidays, the cat at the vet). The slots themselves are set on the robot's page, in Settings → Schedule. |
+| Automatic sessions | Switch | Off refuses every session the robot would start by itself. Sessions started by hand, from Home Assistant or by your automations always go through. |
+| Next Play session | Sensor (timestamp) | When the next Time slot starts, shown as *in 3 hours*. *Unknown* when nothing will start or the robot doesn't know the time: the integration gives it Home Assistant's each time it connects, so after a power cut the Schedule goes on by itself. This sensor and the two switches need a firmware newer than 0.3.0-beta.3 and an integration newer than 0.2.0; with an older firmware they aren't created. |
 | Firmware | Update | The installed version and, when a newer one is out on the robot's Update channel, the latest version with what's new. Home Assistant then shows its usual update notification; **Install** downloads the right file and updates the robot (integration 0.2.0 or later). Refused during a Play session or a Calibration. |
 
 Entities update within a second when someone uses the joystick or the robot's screen. When the robot is switched off or loses Wi-Fi, they show as unavailable, and come back by themselves when it returns. The device page also shows the robot's model, chip and firmware version, and a **Visit** link to its interface.
@@ -182,7 +185,7 @@ Go to **Settings → Devices & services → MQTT**, then **Devices**. The robot 
 
 - Horizontal position and Vertical position go from 0 to 180°; the robot keeps the axis within its Travel limits.
 - A Play session the robot refuses (not calibrated, busy) flips the switch back off with no message; the Play session event fires `refused` with the reason, and the robot's Info → Journal shows it.
-- **Sessions today** stays unknown after the robot restarts until someone opens its page: over MQTT, the robot gets the time only from the phone's browser.
+- **Sessions today** stays unknown after the robot restarts until someone opens its page: over MQTT, the robot gets the time only from the phone's browser. **Next Play session** too, and the Schedule waits meanwhile: after a power cut, open the robot's page once.
 - Session duration is remembered once the robot is idle.
 - Play session end (`sensor.catwandconnect_play_session_end`) is worked out by Home Assistant: the robot has no clock, so it sends the time left when a session starts or ends, and Home Assistant adds it to its own time. Needs a firmware newer than 0.2.1.
 - **Firmware** (`update.catwandconnect_firmware`) shows the installed version and, once the robot's page has found a newer one for its Update channel, the latest version with a link to its release notes, so Home Assistant shows its usual update notification. It has no **Install** button: the robot can't download anything itself. Update from the robot's page (the **Update** button on its main screen, see [Updating](install.md#updating-building-from-source)) or with the Native integration. The latest version is known after someone opens the robot's page, and is forgotten when the robot restarts.
@@ -201,13 +204,14 @@ If you have an IP camera aimed at the play area, Home Assistant can show it next
 
 ## Ready-made dashboards
 
-A control panel for the robot: a live view of your camera, a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
+A control panel for the robot: a live view of your camera, a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the Next Play session with the Schedule and Automatic sessions switches, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
 
 1. Go to **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it, for example "Cat wand", and open it.
 2. Click the pencil (**Edit dashboard**), then the three dots → **Raw configuration editor**.
 3. Replace everything with the YAML for your connection below.
 4. Replace every `http://catwandconnect.local/` with your robot's address (find and replace in the editor), then **Save**. The address is on the robot's page, in **Settings → Network → Wi-Fi**: for example `http://catwandconnect-3f9a.local/` with the default name. Robots set up before version 0.2.1 keep `http://catwandconnect.local/`: nothing to replace. This address is what the **Robot page** button and the long presses open; the device page in Home Assistant also has a **Visit** link to it.
 5. The **Camera** card shows `camera.cat_play_area`, an example: replace it with your camera's entity id ([Add your camera](#add-your-camera-optional)), or delete the card (its five lines, from `- type: picture-entity`) if you have no camera.
+6. With a robot firmware up to 0.3.0-beta.3, also delete the *Next Play session*, *Schedule* and *Automatic sessions* cards: that firmware has no Schedule.
 
 On a phone, the sections stack: Play session first, then the positions and speeds. To add the cards to an existing dashboard instead, copy only the three `- type: grid` sections into one of its sections views.
 
@@ -285,6 +289,24 @@ views:
               perform_action: button.press
               target:
                 entity_id: button.catwandconnect_stow
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: sensor.catwandconnect_next_play_session
+            name: Next Play session
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_schedule
+            name: Schedule
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_automatic_sessions
+            name: Automatic sessions
             hold_action:
               action: url
               url_path: http://catwandconnect.local/
@@ -434,6 +456,24 @@ views:
             hold_action:
               action: url
               url_path: http://catwandconnect.local/
+          - type: tile
+            entity: sensor.catwandconnect_next_play_session
+            name: Next Play session
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_schedule
+            name: Schedule
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_automatic_sessions
+            name: Automatic sessions
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
       - type: grid
         cards:
           - type: heading
@@ -518,7 +558,7 @@ actions:
       entity_id: button.catwandconnect_stow
 ```
 
-Start a 15-minute Play session when you leave for work on weekdays:
+To play at fixed times, the robot's own Schedule (Settings → Schedule on its page) needs no automation. Automations are for finer rules: only when nobody is home, not when it rains... For example, start a 15-minute Play session when you leave for work on weekdays:
 
 ```yaml
 alias: Play with the cat after we leave

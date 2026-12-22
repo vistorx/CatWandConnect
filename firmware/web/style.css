@@ -431,8 +431,9 @@ progress { width: 100%; height: .6rem; margin-top: .75rem; accent-color: var(--a
   .stow { padding: .8rem; }
 }
 
-/* Settings tabs: a segmented bar that fits a 360 px phone. */
+/* Settings tabs: a segmented bar, on two lines on a phone. */
 .tabs {
+  flex-wrap: wrap;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -692,3 +693,20 @@ body.camera-on .camera-error { padding-right: 3.5rem; }
 }
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }
+
+/* Settings → Schedule (schedule.js) and the main screen's next session. */
+.play-next { margin: 0; font-size: .95rem; font-weight: 600; }
+.play-next a { color: inherit; text-decoration: none; }
+.slot-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .75rem; margin: .5rem 0 0; }
+.slot-row input, .slot-row select { max-width: 100%; min-width: 9.5rem; padding-left: .6rem; padding-right: .4rem; }
+.slot-row select { font-size: .85rem; }
+.slot-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; margin-top: .75rem; }
+.slot-days label { position: relative; margin: 0; }
+.slot-days input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.slot-days span { display: block; padding: .55rem 0; border: 1px solid var(--line); border-radius: .5rem; text-align: center; font-size: .8rem; }
+.slot-days input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.slot-days input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; }
+.slot-warning { margin: .75rem 0 0; font-size: .9rem; color: var(--warn); }
+.slot-remove { margin-top: .5rem; }
+#schedule fieldset .hint { margin: .75rem 0 0; }
+#schedule-quiet-times .field { grid-template-columns: 1fr 9.5rem; }

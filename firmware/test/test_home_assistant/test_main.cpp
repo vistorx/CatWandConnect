@@ -29,7 +29,7 @@ void test_topics_live_under_the_hostname() {
 void test_discovery_announces_the_required_entities() {
   auto messages = discovery(device());
 
-  TEST_ASSERT_EQUAL(13, messages.size());
+  TEST_ASSERT_EQUAL(16, messages.size());
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/button/catwandconnect_246f28abcdef/stow/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/horizontal_position/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/vertical_position/config"));
@@ -43,6 +43,9 @@ void test_discovery_announces_the_required_entities() {
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/event/catwandconnect_246f28abcdef/play_session/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/sensor/catwandconnect_246f28abcdef/sessions_today/config"));
   TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/number/catwandconnect_246f28abcdef/speed/config"));
+  TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/switch/catwandconnect_246f28abcdef/schedule/config"));
+  TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/switch/catwandconnect_246f28abcdef/automatic_sessions/config"));
+  TEST_ASSERT_NOT_NULL(find(messages, "homeassistant/sensor/catwandconnect_246f28abcdef/next_play_session/config"));
 }
 
 void test_every_entity_shares_device_and_availability() {
@@ -413,6 +416,68 @@ void test_parses_speed_commands_as_a_fraction() {
                    CommandKind::None);
 }
 
+// The Schedule (#176).
+void test_schedule_and_automatic_sessions_switches() {
+  auto messages = discovery(device());
+  struct Case {
+    const char* object;
+    const char* name;
+    const char* value;
+  };
+  for (const Case& each : {Case{"schedule", "Schedule", "{{ value_json.sched }}"},
+                           Case{"automatic_sessions", "Automatic sessions", "{{ value_json.auto }}"}}) {
+    const std::string object = each.object;
+    JsonDocument doc;
+    deserializeJson(doc, find(messages, "homeassistant/switch/catwandconnect_246f28abcdef/" + object + "/config")->payload);
+    TEST_ASSERT_EQUAL_STRING(each.name, doc["name"]);
+    TEST_ASSERT_EQUAL_STRING(("catwandconnect_246f28abcdef_" + object).c_str(), doc["unique_id"]);
+    TEST_ASSERT_EQUAL_STRING(("catwandconnect_salon_" + object).c_str(), doc["object_id"]);
+    TEST_ASSERT_EQUAL_STRING("catwandconnect/catwandconnect-salon/state", doc["state_topic"]);
+    TEST_ASSERT_EQUAL_STRING(each.value, doc["value_template"]);
+    TEST_ASSERT_EQUAL_STRING(("catwandconnect/catwandconnect-salon/" + object + "/set").c_str(), doc["command_topic"]);
+    TEST_ASSERT_EQUAL_STRING("ON", doc["payload_on"]);
+    TEST_ASSERT_EQUAL_STRING("OFF", doc["state_off"]);
+  }
+}
+
+void test_next_play_session_sensor_is_a_timestamp_or_unknown() {
+  auto messages = discovery(device());
+  JsonDocument doc;
+  deserializeJson(doc, find(messages, "homeassistant/sensor/catwandconnect_246f28abcdef/next_play_session/config")->payload);
+  TEST_ASSERT_EQUAL_STRING("Next Play session", doc["name"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect_246f28abcdef_next_play_session", doc["unique_id"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect_salon_next_play_session", doc["object_id"]);
+  TEST_ASSERT_EQUAL_STRING("timestamp", doc["device_class"]);
+  TEST_ASSERT_EQUAL_STRING("catwandconnect/catwandconnect-salon/state", doc["state_topic"]);
+  TEST_ASSERT_EQUAL_STRING("{{ value_json.next | as_datetime if value_json.next else 'None' }}", doc["value_template"]);
+}
+
+void test_state_payload_reports_the_schedule() {
+  State state{{90, 90}, {90, 90}, "idle", 10};
+  JsonDocument doc;
+  deserializeJson(doc, statePayload(state));
+  TEST_ASSERT_TRUE(doc["next"].is<std::nullptr_t>());
+  state.scheduleOn = true;
+  state.automaticOn = false;
+  state.nextPlayS = 1792771200;
+  deserializeJson(doc, statePayload(state));
+  TEST_ASSERT_EQUAL_STRING("ON", doc["sched"]);
+  TEST_ASSERT_EQUAL_STRING("OFF", doc["auto"]);
+  TEST_ASSERT_EQUAL_INT64(1792771200, doc["next"].as<int64_t>());
+}
+
+void test_parses_schedule_commands() {
+  Topics topics(device());
+  const std::string base = "catwandconnect/catwandconnect-salon";
+  Command on = parseCommand(topics, base + "/schedule/set", "ON");
+  TEST_ASSERT_TRUE(on.kind == CommandKind::Schedule);
+  TEST_ASSERT_TRUE(on.on);
+  Command off = parseCommand(topics, base + "/automatic_sessions/set", "OFF");
+  TEST_ASSERT_TRUE(off.kind == CommandKind::AutomaticSessions);
+  TEST_ASSERT_FALSE(off.on);
+  TEST_ASSERT_TRUE(parseCommand(topics, base + "/schedule/set", "maybe").kind == CommandKind::None);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_topics_live_under_the_hostname);
@@ -447,5 +512,9 @@ int main() {
   RUN_TEST(test_speed_number_is_the_speed_slider_in_percent);
   RUN_TEST(test_state_payload_reports_the_speed_slider_in_whole_percent);
   RUN_TEST(test_parses_speed_commands_as_a_fraction);
+  RUN_TEST(test_schedule_and_automatic_sessions_switches);
+  RUN_TEST(test_next_play_session_sensor_is_a_timestamp_or_unknown);
+  RUN_TEST(test_state_payload_reports_the_schedule);
+  RUN_TEST(test_parses_schedule_commands);
   return UNITY_END();
 }

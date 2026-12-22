@@ -45,6 +45,62 @@
     </form>
   </div>
 
+  <div id="tab-schedule" class="tab-panel" role="tabpanel" hidden>
+    <form id="schedule">
+      <h2 data-i18n="schedule.title"></h2>
+      <p class="hint" data-i18n="schedule.hint"></p>
+      <p id="schedule-status" class="note" role="status"></p>
+      <fieldset>
+        <div class="field">
+          <label for="schedule-enabled" data-i18n="schedule.enabled"></label>
+          <input id="schedule-enabled" type="checkbox">
+        </div>
+      </fieldset>
+      <div id="schedule-slots"></div>
+      <button id="schedule-add" type="button" class="secondary" data-i18n="schedule.add"></button>
+      <h2 data-i18n="schedule.guards"></h2>
+      <p class="hint" data-i18n="schedule.guards.hint"></p>
+      <fieldset>
+        <div class="field">
+          <label for="schedule-automatic" data-i18n="schedule.automatic"></label>
+          <input id="schedule-automatic" type="checkbox">
+        </div>
+        <div class="field">
+          <label for="schedule-rest"><span data-i18n="schedule.rest"></span> <span class="unit" data-i18n="play.minutes"></span></label>
+          <input id="schedule-rest" type="number" inputmode="numeric" min="0" max="240" step="1" required>
+        </div>
+        <div class="field">
+          <label for="schedule-limit"><span data-i18n="schedule.limit"></span> <span class="unit" data-i18n="schedule.limit.unit"></span></label>
+          <input id="schedule-limit" type="number" inputmode="numeric" min="0" max="50" step="1" required>
+        </div>
+        <p class="hint" data-i18n="schedule.zero"></p>
+        <div class="field">
+          <label for="schedule-quiet" data-i18n="schedule.quiet"></label>
+          <input id="schedule-quiet" type="checkbox">
+        </div>
+        <div id="schedule-quiet-times">
+          <div class="field">
+            <label for="schedule-quiet-from" data-i18n="schedule.quiet.from"></label>
+            <input id="schedule-quiet-from" type="time" required>
+          </div>
+          <div class="field">
+            <label for="schedule-quiet-to" data-i18n="schedule.quiet.to"></label>
+            <input id="schedule-quiet-to" type="time" required>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <div class="field wide">
+          <label for="schedule-zone" data-i18n="schedule.zone"></label>
+          <select id="schedule-zone"></select>
+        </div>
+        <p class="hint" data-i18n="schedule.zone.hint"></p>
+      </fieldset>
+      <button class="primary" data-i18n="settings.save"></button>
+      <p class="message" role="status"></p>
+    </form>
+  </div>
+
   <div id="tab-hardware" class="tab-panel" role="tabpanel" hidden>
     <form id="hardware">
       <h2 data-i18n="settings.hardware"></h2>
@@ -325,6 +381,7 @@
 <script src="update.js"></script>
 <script src="links.js"></script>
 <script src="homescreen.js"></script>
+<script src="schedule.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

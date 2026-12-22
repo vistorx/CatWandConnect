@@ -102,6 +102,20 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 - [ ] Le rapport de diagnostic a une section « Play session journal » avec l'état de l'horloge et les événements, sans nom de fuseau horaire.
 - [ ] Avec le téléphone en anglais, le Journal est en anglais.
 
+### Programmation
+
+À régler dans Réglages → Programmation sur un robot calibré, avec des créneaux quelques minutes plus tard.
+
+- [ ] Un créneau lance une session à la minute exacte avec sa propre durée, et la durée de l'écran principal ne change pas. L'écran principal affiche avant « Prochaine session : aujourd'hui 18:00 », et le démarrage suivant après. Infos → Journal affiche Démarrée, Programmation.
+- [ ] Un créneau qui tombe pendant une session ne change rien. S'il tombe pendant que le joystick est tenu, pendant un rangement ou une calibration, il est sauté (Refusée, occupé) et ne démarre pas plus tard.
+- [ ] Temps de repos : un créneau 5 minutes après une session lancée à la main est refusé (temps de repos) ; Démarrer à la main marche tout de suite. Pareil avec la limite du jour atteinte et dans les heures calmes. La page affiche l'avertissement sous un créneau qui ne respecterait pas une règle.
+- [ ] Sessions automatiques coupées, puis programmation coupée : aucun créneau ne démarre, Démarrer à la main marche toujours, les créneaux sont toujours là.
+- [ ] Coupure de courant, sans ouvrir de page et sans intégration native : aucun créneau ne démarre. Ouvrir la page refait connaître la prochaine session ; les créneaux manqués entre-temps ne démarrent pas.
+- [ ] Un créneau démarre avec toutes les pages fermées depuis plusieurs heures, et sur le hotspot du robot.
+- [ ] Avec un code PIN des réglages, l'enregistrement le demande ; l'onglet se lit sans lui.
+- [ ] Un créneau qui tombe pendant l'envoi d'un firmware ne démarre pas.
+- [ ] Après la mise à jour depuis une version sans programmation, les réglages, la calibration et le journal sont conservés, et la programmation est vide.
+
 ## Rangement, priorité, maintien et relâchement
 
 - [ ] Le bouton Ranger reste visible en bas de l'écran principal, y compris sur un petit téléphone.
@@ -146,7 +160,7 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 
 ## Configuration matérielle
 
-- [ ] Les Réglages s'ouvrent sur l'onglet Mouvement et ont quatre onglets (Mouvement, Matériel, Réseau, Robot) qui tiennent sur un écran de téléphone ; chaque section est dans un onglet, et recharger la page garde l'onglet.
+- [ ] Les Réglages s'ouvrent sur l'onglet Mouvement et ont cinq onglets (Mouvement, Programmation, Matériel, Réseau, Robot) qui tiennent sur un écran de téléphone ; chaque section est dans un onglet, et recharger la page garde l'onglet.
 - [ ] Réglages → Matériel → Câblage ne liste que les broches autorisées sur la puce de la carte, et affiche le câblage actuel.
 - [ ] Choisir la même broche pour les deux servos affiche une erreur et n'enregistre rien.
 - [ ] Recâble le servo horizontal sur une autre broche autorisée, sélectionne-la et enregistre : le robot redémarre, et après le démarrage le servo fonctionne sur la nouvelle broche.
@@ -269,6 +283,7 @@ Utilise un Home Assistant avec le module Mosquitto et l'intégration MQTT ([conf
 - [ ] Après un redémarrage du robot, Sessions today est inconnu jusqu'à ce qu'on ouvre la page du robot sur un téléphone, puis affiche les sessions lancées aujourd'hui.
 - [ ] Changer Session duration dans Home Assistant met à jour la durée sur l'écran principal, et elle est toujours là après un redémarrage. Une valeur de 0 ou 61 est refusée.
 - [ ] Pendant une session de jeu, `sensor.catwandconnect_play_session_end` (Play session end) indique quand elle se termine (« dans 9 minutes » pour une session de 10 minutes, comme le décompte de l'écran principal à quelques secondes près) ; après Arrêter ou à la fin du temps, il affiche *Inconnu*. Redémarrer Home Assistant pendant une session fait revenir la même heure de fin.
+- [ ] Les interrupteurs Schedule et Automatic sessions suivent la page du robot dans les deux sens, en une seconde environ. Next Play session affiche le même démarrage que l'écran principal, et *Inconnu* avec un interrupteur éteint ou, après un redémarrage du robot, tant que sa page n'a pas été ouverte.
 
 ## Intégration native (découverte et API)
 
@@ -303,6 +318,7 @@ Utilise un Home Assistant 2026.10 ou plus récent avec HACS, sur le réseau du r
 - [x] Avec la connexion MQTT activée en plus, un second appareil apparaît avec des identifiants qui finissent par `_2`, comme le guide l'annonce ; désactiver MQTT sur le robot et supprimer l'appareil MQTT en laisse un seul.
 - [x] Le tableau de bord tout prêt de l'intégration native, collé tel quel depuis le guide, affiche toutes les cartes sans « Entité non disponible ».
 - [ ] Avec l'intégration 0.3.0 ou plus récente et un firmware qui a le journal, l'appareil a un événement Session de jeu et Sessions aujourd'hui. Lancer une session depuis l'écran principal déclenche `started` avec `source` `device_interface` ; éteindre Session de jeu dans Home Assistant déclenche `stopped` avec `source` `home_assistant_native` et `reason` `stop`. Après un redémarrage du robot, Sessions aujourd'hui redevient connu dès que l'intégration se reconnecte, sans ouvrir la page du robot. Avec un firmware plus ancien, aucune des deux n'est créée et les autres marchent.
+- [ ] Avec une intégration plus récente que la 0.2.0 et un firmware qui a la programmation, l'appareil a les interrupteurs Programmation et Sessions automatiques (ils suivent la page du robot dans les deux sens, avec un code PIN des réglages aussi) et Prochaine session de jeu, le même démarrage que l'écran principal. Après un redémarrage du robot, elle est de nouveau connue sans ouvrir la page du robot, et un créneau démarre ensuite. Avec un firmware plus ancien, aucune des trois n'est créée ; elles apparaissent toutes seules après la mise à jour du robot.
 - [x] La carte joystick (intégration 0.1.1 ou plus récente) est dans le sélecteur de cartes ; maintenir et faire glisser déplace la baguette, lâcher l'arrête ; elle est grisée quand le robot est hors ligne.
 
 ## Flasher web et versions publiées

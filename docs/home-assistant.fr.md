@@ -2,7 +2,7 @@
 
 Ce guide facultatif ajoute le robot à Home Assistant, avec un tableau de bord tout prêt.
 
-CatWandConnect fonctionne sans Home Assistant. Si tu l'utilises, le robot peut y apparaître comme un appareil avec un interrupteur de session de jeu, sa durée et l'heure à laquelle elle se termine, un bouton Ranger, son activité, son curseur de vitesse, et la position et la vitesse maximale de chaque axe, prêt pour tes tableaux de bord et tes automatisations.
+CatWandConnect fonctionne sans Home Assistant. Si tu l'utilises, le robot peut y apparaître comme un appareil avec un interrupteur de session de jeu, sa durée et l'heure à laquelle elle se termine, un bouton Ranger, sa programmation, son activité, son curseur de vitesse, et la position et la vitesse maximale de chaque axe, prêt pour tes tableaux de bord et tes automatisations.
 
 Il y a deux façons de le connecter. Choisis-en une, configure-la, puis copie le [tableau de bord tout prêt](#tableaux-de-bord-tout-prêts) qui va avec.
 
@@ -88,8 +88,11 @@ Va dans **Paramètres → Appareils et services → CatWandConnect**, puis sur l
 | Session de jeu | Interrupteur | Allumé, il lance une session de jeu pour la durée de session ; éteint, il l'arrête et range la baguette. Il est allumé tant qu'une session tourne, qu'elle ait été lancée depuis Home Assistant ou depuis l'interface du robot, et s'éteint tout seul à la fin de la session. Refusé, avec un message qui dit pourquoi, tant que le robot n'est pas calibré, et pendant un rangement, une calibration ou un réglage de vitesse. |
 | Durée de session | Nombre (1–60 min) | La durée de la prochaine session de jeu, la même valeur que sur l'écran principal du robot. |
 | Fin de la session de jeu | Capteur (horodatage) | Le moment où la session de jeu en cours se termine, affiché « dans 7 minutes » : Home Assistant fait le décompte tout seul. Suit chaque session, lancée depuis Home Assistant ou depuis l'interface du robot. *Inconnu* quand aucune session ne tourne. Demande une intégration plus récente que la 0.2.0. |
-| Session de jeu | Événement | Se déclenche à chaque événement de session de jeu : `started` (démarrée), `ended` (la durée de session est écoulée), `stopped` (arrêtée avant la fin) ou `refused` (refusée), avec les attributs `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, ou `stop_button` pour le [bouton d'arrêt](wiring.fr.md#bouton-darrêt) du robot, avec la raison `stow`) et `reason` (pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning` ; pour `refused` : `busy`, `not_calibrated`). Infos → Journal, sur le robot, affiche les 50 derniers. Intégration 0.3.0 ou plus récente, avec un firmware qui a le journal ; avec un firmware plus ancien, elle n'est pas créée. |
+| Session de jeu | Événement | Se déclenche à chaque événement de session de jeu : `started` (démarrée), `ended` (la durée de session est écoulée), `stopped` (arrêtée avant la fin) ou `refused` (refusée), avec les attributs `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, ou `stop_button` pour le [bouton d'arrêt](wiring.fr.md#bouton-darrêt) du robot, avec la raison `stow`) et `reason` (pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning` ; pour `refused` : `busy`, `not_calibrated` et, pour un créneau, `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off` ; sa `source` est alors `schedule`). Infos → Journal, sur le robot, affiche les 50 derniers. Intégration 0.3.0 ou plus récente, avec un firmware qui a le journal ; avec un firmware plus ancien, elle n'est pas créée. |
 | Sessions aujourd'hui | Capteur | Combien de sessions de jeu ont démarré depuis minuit. Inconnu tant que le robot n'a pas l'heure : l'intégration lui donne celle de Home Assistant en se connectant. |
+| Programmation | Interrupteur | L'interrupteur de la [programmation](features.fr.md#jouer) du robot : éteint, il met tous les créneaux en pause sans les supprimer (vacances, chat chez le vétérinaire). Les créneaux eux-mêmes se règlent sur la page du robot, dans Réglages → Programmation. |
+| Sessions automatiques | Interrupteur | Éteint, il refuse toute session que le robot lancerait tout seul. Les sessions lancées à la main, depuis Home Assistant ou par tes automatisations passent toujours. |
+| Prochaine session de jeu | Capteur (horodatage) | Quand le prochain créneau commence, affiché « dans 3 heures ». *Inconnu* quand rien ne démarrera ou que le robot n'a pas l'heure : l'intégration lui donne celle de Home Assistant à chaque connexion, donc après une coupure de courant la programmation repart toute seule. Ce capteur et les deux interrupteurs demandent un firmware plus récent que la 0.3.0-beta.3 et une intégration plus récente que la 0.2.0 ; avec un firmware plus ancien, ils ne sont pas créés. |
 | Firmware | Mise à jour | La version installée et, quand une plus récente sort sur le Canal de mise à jour du robot, la dernière version avec ses nouveautés. Home Assistant affiche alors sa notification de mise à jour habituelle ; **Installer** télécharge le bon fichier et met le robot à jour (intégration 0.2.0 ou plus récente). Refusé pendant une session de jeu ou une calibration. |
 
 Les entités se mettent à jour en moins d'une seconde quand quelqu'un utilise le joystick ou l'écran du robot. Quand le robot est éteint ou perd le Wi-Fi, elles apparaissent comme indisponibles, et reviennent toutes seules à son retour. La page de l'appareil montre aussi le modèle, la puce et la version du firmware du robot, et un lien **Visiter** vers son interface.
@@ -178,11 +181,11 @@ Le robot se reconnecte tout seul après une coupure de courant ou un redémarrag
 
 ### 6. Le retrouver dans Home Assistant
 
-Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les mêmes entités qu'avec l'intégration native ([listées plus haut](#3-vérifier-ses-entités)), mais nommées en anglais : Stow, Speed, Horizontal position, Vertical position, Horizontal maximum speed, Vertical maximum speed, Activity, Play session (interrupteur et événement), Session duration, Sessions today, Firmware et Play session end. Les différences :
+Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les mêmes entités qu'avec l'intégration native ([listées plus haut](#3-vérifier-ses-entités)), mais nommées en anglais : Stow, Speed, Horizontal position, Vertical position, Horizontal maximum speed, Vertical maximum speed, Activity, Play session (interrupteur et événement), Session duration, Sessions today, Schedule, Automatic sessions, Next Play session, Firmware et Play session end. Les différences :
 
 - Horizontal position et Vertical position vont de 0 à 180° ; le robot garde l'axe dans ses limites de course.
 - Une session de jeu refusée par le robot (pas calibré, occupé) remet l'interrupteur sur éteint sans message ; l'événement Play session se déclenche avec `refused` et la raison, et Infos → Journal, sur le robot, l'affiche.
-- **Sessions today** reste inconnu après un redémarrage du robot tant que personne n'a ouvert sa page : en MQTT, le robot ne reçoit l'heure que du navigateur du téléphone.
+- **Sessions today** reste inconnu après un redémarrage du robot tant que personne n'a ouvert sa page : en MQTT, le robot ne reçoit l'heure que du navigateur du téléphone. **Next Play session** aussi, et la programmation attend pendant ce temps : après une coupure de courant, ouvre une fois la page du robot.
 - Session duration est mémorisée dès que le robot est au repos.
 - Play session end (`sensor.catwandconnect_play_session_end`) est calculé par Home Assistant : le robot n'a pas d'horloge, il envoie donc le temps restant quand une session commence ou se termine, et Home Assistant l'ajoute à sa propre heure. Demande un firmware plus récent que la 0.2.1.
 - **Firmware** (`update.catwandconnect_firmware`) affiche la version installée et, dès que la page du robot en a trouvé une plus récente pour son Canal de mise à jour, la dernière version avec un lien vers ses nouveautés : Home Assistant affiche alors sa notification de mise à jour habituelle. Il n'y a pas de bouton **Installer** : le robot ne peut rien télécharger lui-même. Mets à jour depuis la page du robot (le bouton **Mettre à jour** de son écran principal, voir [Mettre à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources)) ou avec l'intégration native. La dernière version est connue après que quelqu'un a ouvert la page du robot, et oubliée quand le robot redémarre.
@@ -201,13 +204,14 @@ Si tu as une caméra IP tournée vers le coin de jeu, Home Assistant peut l'affi
 
 ## Tableaux de bord tout prêts
 
-Un panneau de contrôle pour le robot : l'image en direct de ta caméra, un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
+Un panneau de contrôle pour le robot : l'image en direct de ta caméra, un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, la prochaine session de jeu avec les interrupteurs Programmation et Sessions automatiques, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
 
 1. Va dans **Paramètres → Tableaux de bord → Ajouter un tableau de bord → Nouveau tableau de bord à partir de zéro**, nomme-le, par exemple « Canne à chat », et ouvre-le.
 2. Clique sur le crayon (**Modifier le tableau de bord**), puis sur les trois points → **Éditeur de configuration brute**.
 3. Remplace tout par le YAML de ta connexion ci-dessous.
 4. Remplace chaque `http://catwandconnect.local/` par l'adresse de ton robot (rechercher et remplacer dans l'éditeur), puis **Enregistre**. L'adresse est sur la page du robot, dans **Réglages → Réseau → Wi-Fi** : par exemple `http://catwandconnect-3f9a.local/` avec le nom par défaut. Les robots installés avant la version 0.2.1 gardent `http://catwandconnect.local/` : rien à remplacer. C'est cette adresse qu'ouvrent le bouton **Page du robot** et les appuis longs ; la page de l'appareil dans Home Assistant a aussi un lien **Visiter** vers elle.
 5. La carte **Caméra** affiche `camera.cat_play_area`, un exemple : remplace-le par l'identifiant d'entité de ta caméra ([Ajouter ta caméra](#ajouter-ta-caméra-facultatif)), ou supprime la carte (ses cinq lignes, à partir de `- type: picture-entity`) si tu n'as pas de caméra.
+6. Avec un firmware jusqu'à la 0.3.0-beta.3 sur le robot, supprime aussi les cartes *Prochaine session de jeu*, *Programmation* et *Sessions automatiques* : ce firmware n'a pas de programmation.
 
 Sur un téléphone, les sections s'empilent : la session de jeu d'abord, puis les positions et les vitesses. Pour ajouter les cartes à un tableau de bord existant, copie seulement les trois sections `- type: grid` dans une de ses vues en sections.
 
@@ -285,6 +289,24 @@ views:
               perform_action: button.press
               target:
                 entity_id: button.catwandconnect_stow
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: sensor.catwandconnect_next_play_session
+            name: Prochaine session de jeu
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_schedule
+            name: Programmation
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_automatic_sessions
+            name: Sessions automatiques
             hold_action:
               action: url
               url_path: http://catwandconnect.local/
@@ -434,6 +456,24 @@ views:
             hold_action:
               action: url
               url_path: http://catwandconnect.local/
+          - type: tile
+            entity: sensor.catwandconnect_next_play_session
+            name: Prochaine session de jeu
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_schedule
+            name: Programmation
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
+          - type: tile
+            entity: switch.catwandconnect_automatic_sessions
+            name: Sessions automatiques
+            hold_action:
+              action: url
+              url_path: http://catwandconnect.local/
       - type: grid
         cards:
           - type: heading
@@ -518,7 +558,7 @@ actions:
       entity_id: button.catwandconnect_stow
 ```
 
-Lancer une session de jeu de 15 minutes quand tu pars au travail en semaine :
+Pour jouer à heures fixes, la programmation du robot lui-même (Réglages → Programmation sur sa page) suffit, sans automatisation. Les automatisations servent aux règles plus fines : seulement quand personne n'est à la maison, pas quand il pleut... Par exemple, lancer une session de jeu de 15 minutes quand tu pars au travail en semaine :
 
 ```yaml
 alias: Jouer avec le chat après notre départ

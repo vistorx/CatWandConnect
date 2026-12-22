@@ -65,11 +65,39 @@ How long a Play session lasts, in minutes (1–60). Remembered for the next sess
 _Avoid_: Timer, play time
 
 **Play session journal**:
-The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration, the Stop button) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
+The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration, the Stop button, the Schedule) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
 _Avoid_: History, log (the log is the firmware's text lines), activity log
 
+**Schedule**:
+The robot starting Play sessions by itself at the owner's Time slots, set in Settings → Schedule. Its switch pauses every slot without deleting them. A slot starts only at its exact minute, with the robot calibrated and its Activity idle; a missed or refused one is skipped, never caught up. Waits while the Robot clock is unset.
+_Avoid_: Timer, planner, programme, calendar
+
+**Time slot**:
+One entry of the Schedule, 8 at most: a local start time, the days of the week it runs, and its own duration (1–60 min) or the Session duration.
+_Avoid_: Schedule (the whole), event, alarm
+
+**Next Play session**:
+When the next Time slot will start, leaving out those inside Quiet hours. Unknown when nothing will start (Schedule or Automatic sessions off, no slot) or while the Robot clock is unset.
+_Avoid_: Next run, next event
+
+**Automatic sessions**:
+Play sessions the robot starts by itself, today from the Schedule; and the switch, on by default, that refuses them all. The guards below apply to them only, never to a start by hand (Device interface, API, Home Assistant and its automations).
+_Avoid_: Auto mode, automatic mode
+
+**Rest time**:
+A guard of Automatic sessions: how long after any Play session none starts by itself (0–240 min, 30 by default, 0 = none).
+_Avoid_: Cooldown, Pause range (between two moves of one session)
+
+**Daily limit**:
+A guard of Automatic sessions: none starts by itself once this many Play sessions, started by anyone, ran on the local day (0–50, 8 by default, 0 = none).
+_Avoid_: Quota, cap
+
+**Quiet hours**:
+A guard of Automatic sessions: a daily time span, possibly across midnight, in which none starts by itself. Off by default. A session already running goes on.
+_Avoid_: Night mode, do not disturb
+
 **Robot clock**:
-The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). Never from NTP or anything else on the internet (ADR 0013). In memory only: unset after every boot until one of them sets it.
+The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). With its time zone's offsets for the years to come, so local time stays right across summer-time changes (ADR 0017); the zone saved with the Schedule wins over the one of whoever sets the clock. Never from NTP or anything else on the internet (ADR 0013). In memory only: unset after every boot until one of them sets it.
 _Avoid_: RTC, NTP time, system time
 
 **Calibration**:

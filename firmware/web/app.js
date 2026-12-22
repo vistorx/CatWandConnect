@@ -49,6 +49,7 @@ function render(state) {
   $('stow').classList.toggle('busy', stowing);
   $('stow').textContent = I18n.t(stowing ? 'stow.busy' : 'stow.button');
   renderPlay(state);
+  renderNext(state);
 }
 
 // --- Play session (POST /api/play) ---------------------------------------------
@@ -106,6 +107,36 @@ function renderPlay(state) {
   toggle.textContent = I18n.t(playing ? 'play.stop' : 'play.start');
   toggle.classList.toggle('stop', playing);
   updateToggle();
+}
+
+// --- Next Play session (the Schedule, Settings → Schedule) ------------------------
+
+let schedule = null;  // GET /api/schedule: its time zone, and whether it has slots
+let lastState = null;
+let timeSentAt = Date.now();  // clock.js sent it on page load
+
+function renderNext(state) {
+  lastState = state;
+  // The robot restarted with this page open: give it the time again.
+  if (state.sessionsToday === null && Date.now() - timeSentAt > 10000) {
+    timeSentAt = Date.now();
+    RobotTime.send();
+  }
+  let text = '';
+  if (state.schedule?.next) text = I18n.t('schedule.next', { when: RobotTime.when(state.schedule.next, schedule?.zone) });
+  else if (state.schedule?.enabled && schedule?.slots.length && state.sessionsToday === null) text = I18n.t('schedule.waiting');
+  const line = $('play-next');
+  line.hidden = !text;
+  if (line.firstElementChild.textContent !== text) line.firstElementChild.textContent = text;
+}
+
+async function loadSchedule() {
+  await RobotTime.sent;  // the robot knows the time by now
+  try {
+    const response = await fetch('/api/schedule');
+    if (response.ok) schedule = await response.json();
+  } catch { /* older firmware or offline */ }
+  if (lastState) renderNext(lastState);
 }
 
 function updateToggle() {
@@ -255,6 +286,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) relea
 I18n.load().then(() => {
   setLink('offline');
   connect();
+  loadSchedule();
   checkRemote();
   setInterval(checkRemote, 60 * 60 * 1000);
   Camera.init();

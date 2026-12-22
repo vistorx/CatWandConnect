@@ -673,6 +673,7 @@ $('firmware-copy').addEventListener('click', async () => {
 
 const TABS = [
   { id: 'motion', label: 'settings.tab.motion' },
+  { id: 'schedule', label: 'settings.tab.schedule' },
   { id: 'hardware', label: 'settings.tab.hardware' },
   { id: 'network', label: 'settings.tab.network' },
   { id: 'robot', label: 'settings.tab.robot' },
@@ -688,7 +689,7 @@ function showTab(id, focus = false) {
     $(`tab-${t.id}`).hidden = !selected;
   }
   if (focus) $(`tab-button-${tab.id}`).focus();
-  // Some tab ids are also form ids (#motion, #hardware): don't let the hash
+  // Some tab ids are also form ids (#motion, #schedule, #hardware): don't let the hash
   // scroll the page to them, start each tab at the top.
   window.scrollTo(0, 0);
   if (location.hash.slice(1) !== tab.id) history.replaceState(null, '', `#${tab.id}`);
@@ -730,6 +731,7 @@ async function start() {
   const settings = await (await fetch('/api/settings')).json();
   fill(settings, LIMITS);
   fill(settings, MOTION);
+  Schedule.init(settings);
 
   await mqttSection();
   await remoteSection();

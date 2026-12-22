@@ -14,7 +14,7 @@ The API version goes up only when a change would break an existing integration: 
 
 | API version | First firmware | What it has |
 |-------------|----------------|-------------|
-| 1 | 0.2.0-beta.2 | Everything on this page, including `api` and `id` in `GET /api/info`, `POST /api/position` and the `_catwandconnect._tcp` service. A robot whose `/api/info` has no `api` predates it. Added since, without a new API version: `channel` and `chipFamily` in `/api/info`, `channel` in the settings and `POST /api/update/available` (0.2.0-beta.4); `GET /api/journal`, `POST /api/time`, the `journal` WebSocket message, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the `hello` WebSocket message and the Play session event topic (Unreleased, #239); `stopButtonPin` in `/api/hardware` and the journal source `stop_button` (Unreleased, #238). |
+| 1 | 0.2.0-beta.2 | Everything on this page, including `api` and `id` in `GET /api/info`, `POST /api/position` and the `_catwandconnect._tcp` service. A robot whose `/api/info` has no `api` predates it. Added since, without a new API version: `channel` and `chipFamily` in `/api/info`, `channel` in the settings and `POST /api/update/available` (0.2.0-beta.4); `GET /api/journal`, `POST /api/time`, the `journal` WebSocket message, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the `hello` WebSocket message and the Play session event topic (Unreleased, #239); `stopButtonPin` in `/api/hardware` and the journal source `stop_button` (Unreleased, #238); `GET`/`PUT /api/schedule`, `schedule` in `state`, `offsets` in `POST /api/time` and the Schedule's MQTT topics (Unreleased, #176). |
 
 ## Discovery (mDNS)
 
@@ -80,6 +80,7 @@ JSON text messages, one per frame, each with a type in `t`.
 | `play` | Only while `activity` is `playing`: `{"remaining": <seconds>}`, the time left in the Play session, rounded up. |
 | `name` | The robot's name. |
 | `sessionsToday` | Play sessions started since local midnight, `null` while the Robot clock is unset (see [Play session journal](#play-session-journal)). |
+| `schedule` | `{"enabled": true, "automatic": true, "next": 1792771200}`: the Schedule and Automatic sessions switches, and the Next Play session in seconds since 1970 UTC, `null` when unknown (see [Schedule](#schedule)). |
 
 `journal` is sent to every client when a Play session event is recorded, with the event as in [`GET /api/journal`](#play-session-journal):
 
@@ -131,6 +132,43 @@ Every start, end, early stop and refusal is recorded in the [Play session journa
 
 To change the Session duration without starting a session, send `PUT /api/settings` with only `{"sessionMinutes": 15}` (no PIN, like `playSpeed`). It is written to flash once the robot is idle, and only when it changed.
 
+### Schedule
+
+The robot starts Play sessions by itself at up to 8 Time slots. `GET /api/schedule` (no PIN) returns:
+
+```json
+{
+  "enabled": true,
+  "automatic": true,
+  "slots": [
+    {"start": "18:00", "days": 127, "minutes": 15},
+    {"start": "10:00", "days": 96, "minutes": null}
+  ],
+  "restMinutes": 30,
+  "dailyLimit": 8,
+  "quietHours": {"enabled": false, "from": "22:00", "to": "07:00"},
+  "zone": "Europe/Paris",
+  "clockSet": true,
+  "next": 1792771200
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `enabled` | The Schedule switch: `false` pauses every slot without deleting them. |
+| `automatic` | Automatic sessions: `false` refuses every start the robot would make by itself (journal reason `automatic_off`). |
+| `slots` | Up to 8. `start` is a local time, `HH:MM`; `days` the days it runs, as a sum: Monday 1, Tuesday 2, Wednesday 4, Thursday 8, Friday 16, Saturday 32, Sunday 64 (127 = every day); `minutes` its duration, 1–60, or `null` for the Session duration, which a slot never changes. |
+| `restMinutes` | Rest time after any session, 0–240 minutes, 0 = none (`rest_time`). |
+| `dailyLimit` | Sessions per local day, whoever started them, 0–50, 0 = none (`daily_limit`). |
+| `quietHours` | From `from` until `to`, possibly across midnight (`quiet_hours`). |
+| `zone` | The robot's time zone (IANA name), empty until one is saved. |
+| `clockSet` | Whether the robot knows the time. Read only. |
+| `next` | The Next Play session, in seconds since 1970 UTC. `null` when nothing will start (a switch is off, no slot, all in Quiet hours) or the clock is unset. Rest time and the Daily limit may still refuse it. Read only. |
+
+🔒 `PUT /api/schedule` with any of these fields changes them and returns the whole; `slots` replaces the list. A `zone` comes with its `offsets`, as in [`POST /api/time`](#robot-clock); once saved, it wins over the zone of whoever sets the clock. Errors, with nothing changed: `400` with `too_many_slots`, `slot_start_invalid`, `slot_days_invalid`, `slot_minutes_invalid`, `slot_duplicate` (the same time on a same day), `rest_time_out_of_range`, `daily_limit_out_of_range`, `quiet_hours_invalid`, `invalid_zone` or `invalid_request`; `500 storage`.
+
+A slot starts once, as the clock reaches its minute, if the robot is calibrated, `idle` and no firmware is being uploaded. Otherwise it is skipped, without retry, and the journal records `refused` with `source` `schedule`; when a Play session already runs, it carries on and nothing is recorded. A start already past when the clock is set or moved is not caught up. A slot in the hour skipped in spring doesn't start that day; one in the repeated hour in autumn starts the first time only. The rules never apply to `POST /api/play` or Home Assistant's Play session switch.
+
 ### Play session journal
 
 The robot keeps its last 50 Play session events in flash, across restarts. No personal data: only what happened, when, from where and why.
@@ -152,11 +190,11 @@ The robot keeps its last 50 Play session events in flash, across restarts. No pe
 | Field | Meaning |
 |-------|---------|
 | `clock` | The Robot clock: `set`, and once set the UTC `offset` in minutes (east positive) and the IANA `zone` name it was given (may be empty). `offset` and `zone` are `null` while unset. |
-| `sessionsToday` | Play sessions started since local midnight (the clock's offset), `null` while the clock is unset. Counted from the journal, so it stays right across restarts once the clock is set again. |
+| `sessionsToday` | Play sessions started since local midnight (the clock's offset), `null` while the clock is unset. It includes sessions the journal has already dropped, and stays right across restarts once the clock is set again. |
 | `id` | One more for each event, kept across restarts. |
 | `what` | `started`; `ended` (the Session duration is over); `stopped` (ended early, see `reason`); `refused` (a start that did not happen, see `reason`). Starting while a session runs records another `started`. |
-| `source` | Where the command came from: `device_interface` (the Device interface or any other API client), `home_assistant_mqtt`, `home_assistant_native`, `stop_button` (the Stop button on the robot; its `reason` is `stow`). `ended` keeps the source of the start. Reserved for later: `paw_tap`, `schedule`. |
-| `reason` | `null`, or for `refused`: `busy` (stowing, calibrating or tuning a speed), `not_calibrated`; for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. Reserved for later refusals: `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`. |
+| `source` | Where the command came from: `device_interface` (the Device interface or any other API client), `home_assistant_mqtt`, `home_assistant_native`, `stop_button` (the Stop button on the robot; its `reason` is `stow`), or `schedule` for a Time slot. `ended` keeps the source of the start. Reserved for later: `paw_tap`. |
+| `reason` | `null`, or for `refused`: `busy` (stowing, calibrating or tuning a speed), `not_calibrated`, and for automatic starts only (see [Schedule](#schedule)) `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`; for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. |
 | `at` | When, in seconds since 1970 UTC, or `null` when not known. |
 | `ago` | Seconds since the event, or `null` when not known (an undated event from before a restart). |
 
@@ -166,7 +204,7 @@ A start with a Session duration out of range (`400`) is not a refusal and is not
 
 The robot has no clock of its own and never asks the internet (docs/adr/0013). After every boot its clock is unset until it is given the time:
 
-`POST /api/time` (no PIN) with `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` sets it and returns `{"set":true,"sessionsToday":2}`. `epochMs` is milliseconds since 1970 UTC, `offset` the current UTC offset in minutes (UTC+02:00 is `120`, UTC-05:00 is `-300`), `zone` the IANA time zone name, optional, stored for later. The Device interface sends it on every page load, the Native integration when it connects. A time before 2024 or after 2099, an offset outside -720…840 or a zone with other characters than letters, digits, `/`, `_`, `+` and `-` (64 at most) returns `400 {"error":"invalid_time"}`; a missing or mistyped field `400 {"error":"invalid_request"}`.
+`POST /api/time` (no PIN) with `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` sets it and returns `{"set":true,"sessionsToday":2}`. `epochMs` is milliseconds since 1970 UTC, `offset` the current UTC offset in minutes (UTC+02:00 is `120`, UTC-05:00 is `-300`), `zone` the IANA time zone name, optional. `offsets`, optional, is the zone's UTC offsets for the years to come, so the robot follows summer-time changes on its own: 1 to 12 pairs `[from, offset]` in order, each offset holding from that moment (seconds since 1970 UTC) until the next, for example `[[1792166400,120],[1792890000,60],[1806195600,120]]`. Without it, `offset` is kept until the next call. Once the [Schedule](#schedule) has a zone, a call for another zone only sets the time. The Device interface sends it on every page load, the Native integration when it connects. A time before 2024 or after 2099, an offset outside -720…840 or a zone with other characters than letters, digits, `/`, `_`, `+` and `-` (64 at most) or a bad `offsets` list returns `400 {"error":"invalid_time"}`; a missing or mistyped field `400 {"error":"invalid_request"}`.
 
 The clock lives in memory only. Events recorded before it is set keep their age (`ago`) and get their time (`at`) once it is; undated events from before a restart stay undated.
 
@@ -448,16 +486,17 @@ When enabled in Settings, the robot connects to an MQTT broker and announces its
 | Topic | Direction | Payload |
 |-------|-----------|---------|
 | `<base>/status` | robot → | `online` / `offline` (retained; `offline` is the last will) |
-| `<base>/state` | robot → | `{"h":92,"v":88,"hs":90,"vs":90,"activity":"idle","play":"OFF","sm":10,"sp":60}` (retained): positions in degrees, maximum speeds in °/s; `activity` as in `/ws` (`playing` during a Play session); `play` is `ON` while a Play session runs; `sm` is the Session duration in minutes; `sp` the speed slider (`playSpeed`) in whole percent; `today` the Play sessions started today, `null` while the Robot clock is unset |
+| `<base>/state` | robot → | `{"h":92,"v":88,"hs":90,"vs":90,"activity":"idle","play":"OFF","sm":10,"sp":60,"today":2,"sched":"ON","auto":"ON","next":1792771200}` (retained): positions in degrees, maximum speeds in °/s; `activity` as in `/ws` (`playing` during a Play session); `play` is `ON` while a Play session runs; `sm` is the Session duration in minutes; `sp` the speed slider (`playSpeed`) in whole percent; `today` the Play sessions started today, `null` while the Robot clock is unset; `sched` and `auto` the Schedule and Automatic sessions switches; `next` the Next Play session in seconds since 1970 UTC, `null` when unknown |
 | `<base>/stow/set` | → robot | `PRESS` |
 | `<base>/horizontal/position/set`, `<base>/vertical/position/set` | → robot | A number of degrees. The axis moves there at the Manual control speed, clamped into the Travel limits. |
 | `<base>/horizontal/max_speed/set`, `<base>/vertical/max_speed/set` | → robot | A number of °/s. Validated like the Settings value. |
 | `<base>/play_session/set` | → robot | `ON` starts a Play session for the Session duration, `OFF` stops it (Stow). A refused start (not calibrated, busy) is recorded in the Play session journal and the state is republished with `play` still `OFF`. |
 | `<base>/play_session/event` | robot → | `{"event_type":"refused","source":"home_assistant_mqtt","reason":"busy"}` (not retained), one per new Play session journal event, for the Play session event entity. `event_type` and `reason` as `what` and `reason` in [`GET /api/journal`](#play-session-journal); `reason` is always there, `null` when none. |
 | `<base>/speed/set` | → robot | The speed slider in percent, 10–100, like `playSpeed` × 100. Saved like the slider; other values are ignored. Every open page follows. |
+| `<base>/schedule/set`, `<base>/automatic_sessions/set` | → robot | `ON` / `OFF`: the Schedule and Automatic sessions switches. No PIN, like the other MQTT commands. |
 | `<base>/session_duration/set` | → robot | Whole minutes, 1–60. Saved once the robot is idle; other values are ignored. |
 | `<base>/play_session/remaining` | robot → | The Play session time left in whole seconds, `0` when no session runs (retained). Sent when a session starts or ends, when its end moves (a new session started during one), on connection and when Home Assistant comes back online (`online` on `homeassistant/status`, which the robot subscribes to); not every second. The Play session end sensor's template adds it to Home Assistant's clock: the robot has no clock of its own. |
 | `<base>/update` | robot → | `{"installed_version":"0.2.0-beta.3","latest_version":"0.2.0-beta.4","release_url":"https://…","title":"CatWandConnect firmware"}` (retained), for the Firmware update entity. `latest_version` is the one reported by `POST /api/update/available` when newer than the installed one, else the installed version (up to date, no `release_url`). There is no install command: the robot can't download. |
-| `homeassistant/<component>/catwandconnect_<mac>/<object>/config` | robot → | Discovery messages (retained) for the Stow button, the six numbers (positions, maximum speeds, Speed, Session duration), the activity sensor, the Play session switch, the Firmware update entity, the Play session end sensor (`device_class: timestamp`), the Play session event entity and the Sessions today sensor. |
+| `homeassistant/<component>/catwandconnect_<mac>/<object>/config` | robot → | Discovery messages (retained) for the Stow button, the six numbers (positions, maximum speeds, Speed, Session duration), the activity sensor, the Play session switch, the Firmware update entity, the Play session end sensor (`device_class: timestamp`), the Play session event entity, the Sessions today sensor, the Schedule and Automatic sessions switches and the Next Play session sensor (`device_class: timestamp`). |
 
 Commands go through the Robot core like Manual control: Travel limits, speed limits and priorities apply, and Stow beats everything.

@@ -54,8 +54,9 @@ struct Message {
 // Retained discovery messages: a Stow button, a position and a maximum speed
 // number per Axis, a Speed number (the main screen's speed slider), an
 // activity sensor, a Play session switch, a Session duration number, a Firmware update entity, a Play session end sensor, a
-// Play session event entity and a Sessions today sensor, all grouped under
-// one device.
+// Play session event entity, a Sessions today sensor, the Schedule and
+// Automatic sessions switches and a Next Play session sensor, all grouped
+// under one device.
 std::vector<Message> discovery(const Device& device, const std::string& prefix = kDefaultPrefix);
 
 struct State {
@@ -65,6 +66,9 @@ struct State {
   int sessionMinutes;    // the Session duration
   int sessionsToday = -1;  // Play sessions started today; -1 while the robot has no clock
   float playSpeed = 0.6f;  // the speed slider, kMinPlaySpeed..1; sent as whole percent
+  bool scheduleOn = true;   // the Schedule switch
+  bool automaticOn = true;  // Automatic sessions
+  int64_t nextPlayS = 0;    // the Next Play session, seconds since 1970 UTC; 0 = unknown
 };
 // The Play session switch reads ON exactly while the activity is "playing",
 // whatever started the session.
@@ -109,12 +113,13 @@ class PlayRemainingReporter {
 // event type; `source` and `reason` (nullptr: none) its attributes.
 std::string eventPayload(const char* what, const char* source, const char* reason);
 
-enum class CommandKind { None, Stow, Position, MaxSpeed, StartPlay, StopPlay, SessionDuration, Speed };
+enum class CommandKind { None, Stow, Position, MaxSpeed, StartPlay, StopPlay, SessionDuration, Speed, Schedule, AutomaticSessions };
 
 struct Command {
   CommandKind kind = CommandKind::None;
   cwc::Axis axis = cwc::Axis::Horizontal;
   float value = 0;  // Speed: the slider's fraction (0.75), from the percent Home Assistant sends
+  bool on = false;  // Schedule, AutomaticSessions
 };
 
 // Unknown topics and unreadable values give CommandKind::None. Ranges are

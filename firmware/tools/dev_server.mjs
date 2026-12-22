@@ -33,6 +33,9 @@
 //
 // Stop button: POST /dev-stop-button presses it, once its pin is set in
 // Settings -> Hardware -> Wiring (404 without one).
+// The Schedule (GET/PUT /api/schedule) starts empty; SCHEDULE=1 starts with a
+// few Time slots. Slots really start a session (with CALIBRATED=1), or journal
+// why not, once a page has given the time.
 //
 // The simulation is rough: it moves the axes at constant speed within the
 // limits and accepts settings with only basic checks. Safety behaviour is
@@ -364,7 +367,7 @@ function authorized(request) {
 }
 
 const PROTECTED = new Set(['POST /api/calibration', 'POST /api/speed-tuning', 'PUT /api/hardware', 'PUT /api/device', 'PUT /api/auth/pin',
-  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera']);
+  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'PUT /api/schedule']);
 let startedAt = Date.now();
 let firmwareVersion = process.env.VERSION || '0.0.0-dev (simulator)';
 let channel = null;  // the Update channel; null = never set, follows the firmware
@@ -600,7 +603,7 @@ function journalEvent(e) {
 
 function sessionsToday() {
   if (!robotClock) return null;
-  const day = s => Math.floor((s + robotClock.offset * 60) / 86400);
+  const day = s => Math.floor((s + offsetAt(s) * 60) / 86400);
   const today = day(clockNowS());
   return journal.filter(e => e.what === 'started' && e.at && day(e.at) === today).length;
 }
@@ -614,20 +617,140 @@ function record(what, reason = null, source = commandSource) {
 }
 
 function journalView() {
-  return [200, { clock: { set: !!robotClock, offset: robotClock?.offset ?? null, zone: robotClock?.zone ?? null },
+  return [200, { clock: { set: !!robotClock, offset: robotClock ? offsetAt(clockNowS()) : null, zone: robotClock?.zone ?? null },
     sessionsToday: sessionsToday(), events: journal.slice().reverse().map(journalEvent) }];
 }
 
 function setTime(body) {
-  const { epochMs, offset, zone = '' } = body;
+  const { epochMs, offset, zone = '', offsets } = body;
   if (typeof epochMs !== 'number' || !Number.isInteger(offset)) return [400, { error: 'invalid_request' }];
   if (epochMs < 1704067200000 || epochMs >= 4102444800000 || offset < -720 || offset > 840
-    || typeof zone !== 'string' || zone.length > 64 || !/^[A-Za-z0-9/_+-]*$/.test(zone)) return [400, { error: 'invalid_time' }];
-  robotClock = { epochMs, at: Date.now(), offset, zone };
+    || typeof zone !== 'string' || zone.length > 64 || !/^[A-Za-z0-9/_+-]*$/.test(zone)
+    || (offsets !== undefined && !validOffsets(offsets))) return [400, { error: 'invalid_time' }];
+  robotClock = { epochMs, at: Date.now(), offsets: offsets ?? [[0, offset]], zone };
+  // The robot's own zone, saved with the Schedule, wins over a visitor's.
+  if (schedule.zone && (schedule.zone !== zone || !offsets)) Object.assign(robotClock, { zone: schedule.zone, offsets: schedule.offsets });
   const now = clockNowS();
   for (const e of journal) if (e.uptime !== null && !e.at) e.at = now - (bootS() - e.uptime);
   return [200, { set: true, sessionsToday: sessionsToday() }];
 }
+
+// --- Schedule (lib/schedule) ----------------------------------------------------
+
+const validOffsets = list => Array.isArray(list) && list.length >= 1 && list.length <= 12
+  && list.every((pair, i) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger)
+    && pair[1] >= -720 && pair[1] <= 840 && (i === 0 || pair[0] > list[i - 1][0]));
+const offsetAt = s => robotClock.offsets.reduce((found, [from, offset]) => (from <= s ? offset : found), robotClock.offsets[0][1]);
+const minutesOf = text => (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(text) ? Number(text.slice(0, 2)) * 60 + Number(text.slice(3)) : -1);
+
+let schedule = { enabled: true, automatic: true, slots: [], restMinutes: 30, dailyLimit: 8,
+  quietHours: { enabled: false, from: '22:00', to: '07:00' }, zone: '', offsets: [] };
+if (process.env.SCHEDULE === '1') {
+  schedule.slots = [{ start: '18:00', days: 127, minutes: 15 }, { start: '10:00', days: 96, minutes: null }];
+}
+let scheduleLastS = -1;  // the clock at the last tick
+const scheduleDone = new Set();
+
+function isQuiet(minute) {
+  if (!schedule.quietHours.enabled) return false;
+  const from = minutesOf(schedule.quietHours.from);
+  const to = minutesOf(schedule.quietHours.to);
+  return from < to ? minute >= from && minute < to : minute >= from || minute < to;
+}
+
+// When the local clock first shows `minute` on that local day; undefined in the skipped hour.
+const startOf = (day, minute) => robotClock.offsets.map(([, offset]) => ({ offset, s: day * 86400 + (minute - offset) * 60 }))
+  .filter(({ offset, s }) => offsetAt(s) === offset).map(({ s }) => s).sort((a, b) => a - b)[0];
+
+// Every start of the slots, over `days` local days from today: [start, slot].
+function starts(days) {
+  const now = clockNowS();
+  const today = Math.floor((now + offsetAt(now) * 60) / 86400);
+  const list = [];
+  for (let day = today; day <= today + days; day++) {
+    for (const slot of schedule.slots) {
+      if (!(slot.days & (1 << ((day + 3) % 7)))) continue;
+      const start = startOf(day, minutesOf(slot.start));
+      if (start !== undefined && !scheduleDone.has(start)) list.push([start, slot]);
+    }
+  }
+  return list.sort((a, b) => a[0] - b[0]);
+}
+
+function nextStart() {
+  if (!robotClock || !schedule.enabled || !schedule.automatic) return null;
+  const now = clockNowS();
+  return starts(14).find(([start, slot]) => start > now && !isQuiet(minutesOf(slot.start)))?.[0] ?? null;
+}
+
+function scheduleView() {
+  const { offsets, ...view } = schedule;
+  return [200, { ...view, clockSet: !!robotClock, next: nextStart() }];
+}
+
+function putSchedule(body) {
+  const next = { ...schedule, ...Object.fromEntries(['enabled', 'automatic', 'restMinutes', 'dailyLimit']
+    .filter(key => body[key] !== undefined).map(key => [key, body[key]])) };
+  const refuse = error => [400, { error }];
+  if (typeof next.enabled !== 'boolean' || typeof next.automatic !== 'boolean') return refuse('invalid_request');
+  if (body.slots !== undefined) {
+    if (!Array.isArray(body.slots)) return refuse('invalid_request');
+    if (body.slots.length > 8) return refuse('too_many_slots');
+    for (const { start, days, minutes = null } of body.slots) {
+      if (minutesOf(start) < 0) return refuse('slot_start_invalid');
+      if (!(Number.isInteger(days) && days >= 1 && days <= 127)) return refuse('slot_days_invalid');
+      if (minutes !== null && !validMinutes(minutes)) return refuse('slot_minutes_invalid');
+    }
+    next.slots = body.slots.map(({ start, days, minutes = null }) => ({ start, days, minutes }));
+    if (next.slots.some((a, i) => next.slots.some((b, j) => j < i && a.start === b.start && (a.days & b.days)))) {
+      return refuse('slot_duplicate');
+    }
+  }
+  const within = (value, high) => Number.isInteger(value) && value >= 0 && value <= high;
+  if (!within(next.restMinutes, 240)) return refuse('rest_time_out_of_range');
+  if (!within(next.dailyLimit, 50)) return refuse('daily_limit_out_of_range');
+  next.quietHours = { ...schedule.quietHours, ...body.quietHours };
+  const quiet = next.quietHours;
+  if (minutesOf(quiet.from) < 0 || minutesOf(quiet.to) < 0 || (quiet.enabled && quiet.from === quiet.to)) {
+    return refuse('quiet_hours_invalid');
+  }
+  if (body.zone !== undefined && (body.zone !== schedule.zone || body.offsets !== undefined)) {
+    if (!/^[A-Za-z0-9/_+-]{1,64}$/.test(body.zone) || !validOffsets(body.offsets)) return refuse('invalid_zone');
+    Object.assign(next, { zone: body.zone, offsets: body.offsets });
+  }
+  schedule = next;
+  if (robotClock && schedule.zone) Object.assign(robotClock, { zone: schedule.zone, offsets: schedule.offsets });
+  return scheduleView();
+}
+
+// Seconds since the last Play session ended, for the Rest time.
+function sinceLastSession() {
+  const last = journal.findLast(e => e.what !== 'refused' && e.at);
+  return last && last.at <= clockNowS() ? clockNowS() - last.at : Infinity;
+}
+
+setInterval(() => {
+  if (!robotClock) return;
+  const now = clockNowS();
+  const last = scheduleLastS;
+  scheduleLastS = now;
+  if (last < 0 || now <= last || now - last > 60 || Math.floor(now / 60) === Math.floor(last / 60) || !schedule.enabled) return;
+  const start = now - now % 60;
+  const slot = starts(0).find(([s]) => s === start)?.[1];
+  if (!slot) return;
+  scheduleDone.add(start);
+  if (robot.activity === 'playing') return;  // it carries on
+  const refused = !schedule.automatic ? 'automatic_off' : isQuiet(minutesOf(slot.start)) ? 'quiet_hours'
+    : !robot.settings.calibrated ? 'not_calibrated' : robot.activity !== 'idle' ? 'busy'
+      : schedule.dailyLimit && sessionsToday() >= schedule.dailyLimit ? 'daily_limit'
+        : sinceLastSession() + 30 < schedule.restMinutes * 60 ? 'rest_time' : null;
+  commandSource = 'schedule';
+  const own = robot.settings.sessionMinutes;
+  if (refused) record('refused', refused);
+  else play({ action: 'start', sessionMinutes: slot.minutes ?? own });
+  robot.settings.sessionMinutes = own;  // a slot's duration isn't the Session duration
+  commandSource = 'device_interface';
+}, 250);
 
 // Reports a Play session that stops early, like Robot::leavePlay.
 function leavePlay(reason) {
@@ -781,6 +904,7 @@ function state() {
     activity: robot.activity, held: robot.activity !== 'idle', playSpeed: robot.settings.playSpeed,
     calibrated: robot.settings.calibrated, calibration: robot.calibration.step, name: deviceName,
     sessionMinutes: robot.settings.sessionMinutes, sessionsToday: sessionsToday(),
+    schedule: { enabled: schedule.enabled, automatic: schedule.automatic, next: nextStart() },
     ...(robot.activity === 'tuning_speed' ? { tuning: tuningView() } : {}),
     ...(robot.activity === 'playing' ? { play: { remaining: playView().remaining } } : {}) };
 }
@@ -937,6 +1061,8 @@ const API = {
   'GET /api/play': () => [200, playView()],
   'GET /api/journal': journalView,
   'POST /api/time': setTime,
+  'GET /api/schedule': scheduleView,
+  'PUT /api/schedule': putSchedule,
   'POST /api/play': play,
   // HOTSPOT=1 simulates a robot on its setup hotspot, with no internet on the phone.
   'GET /api/wifi/status': () => [200, wifiStatus()],

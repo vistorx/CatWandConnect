@@ -171,8 +171,9 @@ class Robot {
 
   // Starts a session of `minutes` (from kMinSessionMinutes to
   // kMaxSessionMinutes), from zero even if one is running. Refused before
-  // Calibration and while stowing, calibrating or tuning a speed.
-  bool startPlaySession(uint8_t minutes);
+  // Calibration and while stowing, calibrating or tuning a speed. `minutes`
+  // becomes the Session duration, unless `remember` is false.
+  bool startPlaySession(uint8_t minutes, bool remember = true);
 
   // Who to tell about Play session events (PlayEvent): starts, refusals
   // (busy or not calibrated; a duration out of range is not one), the end of

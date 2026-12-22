@@ -100,6 +100,20 @@ Use the Play session block under the speed slider on the main screen.
 - [ ] The Diagnostic report has a "Play session journal" section with the clock state and the events, and no time zone name.
 - [ ] With the phone's language set to French, the Journal is in French.
 
+### Schedule
+
+Set these up in Settings → Schedule on a calibrated robot, with slots a few minutes ahead.
+
+- [ ] A slot starts a session at its exact minute with its own duration, and the main screen's duration does not change. The main screen says "Next session: today 18:00" before, and the following start after. Info → Journal shows Started, Schedule.
+- [ ] A slot due while a session runs changes nothing. One due while the joystick is held, during Stow or Calibration is skipped (Refused, busy) and does not start later.
+- [ ] Rest time: a slot 5 minutes after a session started by hand is refused (rest time); Start by hand works right away. Same with the Daily limit reached and inside Quiet hours. The page shows the warning under a slot that would break one.
+- [ ] Automatic sessions off, then Schedule off: no slot starts, Start by hand still works, the slots are still there.
+- [ ] Power cut, no page opened and no Native integration: no slot starts. Opening the page makes the next session known again; the slots missed meanwhile do not start.
+- [ ] A slot starts with every page closed for several hours, and on the robot's hotspot.
+- [ ] With a settings PIN, saving asks for it; the tab can be read without it.
+- [ ] A slot due during a firmware upload does not start.
+- [ ] After the update from a version without the Schedule, settings, Calibration and the journal are kept, and the Schedule is empty.
+
 ## Stow, priority, hold and release
 
 - [ ] The Stow button stays visible at the bottom of the main screen, including on a small phone.
@@ -144,7 +158,7 @@ Use the Play session block under the speed slider on the main screen.
 
 ## Hardware configuration
 
-- [ ] Settings opens on the Motion tab and has four tabs (Motion, Hardware, Network, Robot) that fit a phone screen; each section is in one tab, and reloading keeps the tab.
+- [ ] Settings opens on the Motion tab and has five tabs (Motion, Schedule, Hardware, Network, Robot) that fit a phone screen; each section is in one tab, and reloading keeps the tab.
 - [ ] Settings → Hardware → Wiring lists only pins allowed on the board's chip, and shows the current wiring.
 - [ ] Choosing the same pin for both servos shows an error and saves nothing.
 - [ ] Rewire the Horizontal servo to another allowed pin, select it and save: the robot restarts, and after boot the servo works on the new pin.
@@ -268,6 +282,7 @@ Use a Home Assistant with the Mosquitto add-on and the MQTT integration ([setup]
 - [ ] Changing Session duration in Home Assistant updates the main screen's duration, and it is still there after a restart. A value of 0 or 61 is refused.
 - [ ] Speed (`number.catwandconnect_speed`) matches the main screen's speed slider; moving it in Home Assistant moves the slider on an open robot page, moving the slider changes it in Home Assistant, and the joystick goes faster or slower accordingly.
 - [ ] During a Play session, `sensor.catwandconnect_play_session_end` (Play session end) shows when it ends (*in 9 minutes* for a 10-minute session, matching the main screen's countdown to within a few seconds); after Stop or when the time is up it shows *Unknown*. Restarting Home Assistant during a session brings the same end time back.
+- [ ] Schedule and Automatic sessions switches follow the robot's page both ways within a second or so. Next Play session shows the same start as the main screen, and *Unknown* with a switch off or, after a robot restart, until its page is opened.
 
 ## Native integration (discovery and API)
 
@@ -303,6 +318,7 @@ Use a Home Assistant 2026.10 or later with HACS, on the robot's network, and a r
 - [x] With the MQTT connection also on, a second device appears with ids ending in `_2`, as the guide warns; turning MQTT off in the robot and deleting the MQTT device leaves one.
 - [x] The ready-made Native integration dashboard from the guide, pasted as is, shows every card with no "Entity not available".
 - [ ] With integration 0.3.0+ and a firmware with the journal, the device has a Play session event and Sessions today. Starting a session from the main screen fires `started` with `source` `device_interface`; Play session off in Home Assistant fires `stopped` with `source` `home_assistant_native` and `reason` `stop`. Restarting the robot makes Sessions today known again once the integration reconnects, without opening the robot's page. With an older firmware, neither entity is created and the others work.
+- [ ] With an integration newer than 0.2.0 and a firmware with the Schedule, the device has the Schedule and Automatic sessions switches (they follow the robot's page both ways, with a Settings PIN too) and Next Play session, the same start as the main screen. After a robot restart it is known again without opening the robot's page, and a slot then starts. With an older firmware, none of the three is created; they appear by themselves after the robot's update.
 - [x] The joystick card (integration 0.1.1+) is in the card picker; holding and dragging moves the wand, letting go stops it; it greys out while the robot is offline.
 
 ## Web flasher and releases

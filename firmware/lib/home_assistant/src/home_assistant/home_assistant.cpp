@@ -15,6 +15,18 @@ constexpr const char* kAxisTitles[] = {"Horizontal", "Vertical"};
 constexpr const char* kStateKeys[] = {"h", "v"};
 constexpr const char* kSpeedKeys[] = {"hs", "vs"};
 
+struct OnOff {
+  const char* object;
+  const char* name;
+  const char* icon;
+  const char* key;  // in the state payload
+  CommandKind command;
+};
+constexpr OnOff kScheduleSwitches[] = {
+    {"schedule", "Schedule", "mdi:calendar-check", "sched", CommandKind::Schedule},
+    {"automatic_sessions", "Automatic sessions", "mdi:autorenew", "auto", CommandKind::AutomaticSessions},
+};
+
 std::string nodeId(const Device& device) {
   std::string id = "catwandconnect_";
   for (char c : device.mac) {
@@ -251,6 +263,33 @@ std::vector<Message> discovery(const Device& device, const std::string& prefix) 
     doc["state_class"] = "total_increasing";
     messages.push_back(config(prefix, "sensor", device, "sessions_today", doc));
   }
+
+  for (const OnOff& each : kScheduleSwitches) {
+    JsonDocument doc;
+    common(doc.to<JsonObject>(), device, topics, each.object);
+    doc["name"] = each.name;
+    doc["icon"] = each.icon;
+    doc["state_topic"] = topics.state();
+    doc["value_template"] = std::string("{{ value_json.") + each.key + " }}";
+    doc["command_topic"] = topics.base + "/" + each.object + "/set";
+    doc["payload_on"] = "ON";
+    doc["payload_off"] = "OFF";
+    doc["state_on"] = "ON";
+    doc["state_off"] = "OFF";
+    messages.push_back(config(prefix, "switch", device, each.object, doc));
+  }
+
+  {
+    // Home Assistant's MQTT sensor reads the text "None" as unknown.
+    JsonDocument doc;
+    common(doc.to<JsonObject>(), device, topics, "next_play_session");
+    doc["name"] = "Next Play session";
+    doc["icon"] = "mdi:calendar-clock";
+    doc["device_class"] = "timestamp";
+    doc["state_topic"] = topics.state();
+    doc["value_template"] = "{{ value_json.next | as_datetime if value_json.next else 'None' }}";
+    messages.push_back(config(prefix, "sensor", device, "next_play_session", doc));
+  }
   return messages;
 }
 
@@ -283,6 +322,10 @@ std::string statePayload(const State& state) {
   doc["sp"] = static_cast<int>(state.playSpeed * 100 + 0.5f);
   if (state.sessionsToday >= 0) doc["today"] = state.sessionsToday;
   else doc["today"] = nullptr;
+  doc["sched"] = state.scheduleOn ? "ON" : "OFF";
+  doc["auto"] = state.automaticOn ? "ON" : "OFF";
+  if (state.nextPlayS > 0) doc["next"] = state.nextPlayS;
+  else doc["next"] = nullptr;
   std::string payload;
   serializeJson(doc, payload);
   return payload;
@@ -308,6 +351,12 @@ Command parseCommand(const Topics& topics, const std::string& topic, const std::
   if (topic == topics.base + "/play_session/set") {
     if (payload == "ON") command.kind = CommandKind::StartPlay;
     if (payload == "OFF") command.kind = CommandKind::StopPlay;
+    return command;
+  }
+  for (const OnOff& each : kScheduleSwitches) {
+    if (topic != topics.base + "/" + each.object + "/set") continue;
+    if (payload == "ON" || payload == "OFF") command.kind = each.command;
+    command.on = payload == "ON";
     return command;
   }
   if (topic == topics.base + "/speed/set") {
