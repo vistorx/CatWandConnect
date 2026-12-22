@@ -14,7 +14,16 @@ La version de l'API n'augmente que quand un changement casserait une intégratio
 
 | Version de l'API | Premier firmware | Ce qu'elle contient |
 |------------------|------------------|---------------------|
-| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page, dont `api` et `id` dans `GET /api/info`, `POST /api/position` et le service `_catwandconnect._tcp`. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. Ajoutés depuis, sans nouvelle version de l'API : `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages et `POST /api/update/available` (0.2.0-beta.4) ; `GET /api/journal`, `POST /api/time`, le message WebSocket `journal`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le message WebSocket `hello` et le topic d'événement de session de jeu (non publié, #239). |
+| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. |
+
+Ajouts depuis, sans nouvelle version de l'API :
+
+| Firmware | Ajouts |
+|----------|--------|
+| 0.2.0-beta.4 | `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages, `POST /api/update/available`. |
+| 0.3.0-beta.1 | `GET /api/journal`, `POST /api/time`, les messages WebSocket `journal` et `hello`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le topic d'événement de session de jeu, `/api/remote-access`. |
+| 0.3.0-beta.2 | `/api/camera`. |
+| 0.3.0-beta.3 | `GET /api/camera/stream` et l'identifiant de la caméra ; NetBird, WireGuard et Headscale dans `/api/remote-access` ; `/api/schedule`, `schedule` dans `state`, `offsets` dans `POST /api/time` et les topics MQTT de la programmation ; `stopButtonPin` dans `/api/hardware` et la source `stop_button` du journal. |
 
 ## Découverte (mDNS)
 
@@ -80,6 +89,7 @@ Messages texte JSON, un par trame, chacun avec un type dans `t`.
 | `play` | Seulement quand `activity` vaut `playing` : `{"remaining": <secondes>}`, le temps restant de la session de jeu, arrondi au-dessus. |
 | `name` | Le nom du robot. |
 | `sessionsToday` | Les sessions de jeu lancées depuis minuit (heure locale), `null` tant que l'horloge du robot n'est pas réglée (voir [Journal des sessions de jeu](#journal-des-sessions-de-jeu)). |
+| `schedule` | `{"enabled": true, "automatic": true, "next": 1792771200}` : les interrupteurs Programmation et Sessions automatiques, et la prochaine session de jeu en secondes depuis 1970 UTC, `null` si elle est inconnue (voir [Programmation](#programmation)). |
 
 `journal` est envoyé à tous les clients quand un événement de session de jeu est enregistré, avec l'événement comme dans [`GET /api/journal`](#journal-des-sessions-de-jeu) :
 
@@ -131,6 +141,43 @@ Chaque démarrage, fin, arrêt anticipé et refus est enregistré dans le [journ
 
 Pour changer la durée de session sans lancer de session, envoie `PUT /api/settings` avec seulement `{"sessionMinutes": 15}` (sans code PIN, comme `playSpeed`). Elle est écrite en flash une fois le robot au repos, et seulement si elle a changé.
 
+### Programmation
+
+Le robot lance des sessions de jeu tout seul, à 8 créneaux au plus. `GET /api/schedule` (sans code PIN) renvoie :
+
+```json
+{
+  "enabled": true,
+  "automatic": true,
+  "slots": [
+    {"start": "18:00", "days": 127, "minutes": 15},
+    {"start": "10:00", "days": 96, "minutes": null}
+  ],
+  "restMinutes": 30,
+  "dailyLimit": 8,
+  "quietHours": {"enabled": false, "from": "22:00", "to": "07:00"},
+  "zone": "Europe/Paris",
+  "clockSet": true,
+  "next": 1792771200
+}
+```
+
+| Champ | Signification |
+|-------|---------------|
+| `enabled` | L'interrupteur Programmation : `false` met tous les créneaux en pause sans les supprimer. |
+| `automatic` | Sessions automatiques : `false` refuse tout démarrage que le robot ferait tout seul (raison `automatic_off` dans le journal). |
+| `slots` | 8 au plus. `start` est une heure locale, `HH:MM` ; `days` ses jours, sous forme de somme : lundi 1, mardi 2, mercredi 4, jeudi 8, vendredi 16, samedi 32, dimanche 64 (127 = tous les jours) ; `minutes` sa durée, de 1 à 60, ou `null` pour la durée de session, qu'un créneau ne change jamais. |
+| `restMinutes` | Le temps de repos après une session, de 0 à 240 minutes, 0 = aucun (`rest_time`). |
+| `dailyLimit` | Les sessions par jour (heure locale), qui que ce soit qui les ait lancées, de 0 à 50, 0 = aucune limite (`daily_limit`). |
+| `quietHours` | Les heures calmes, de `from` à `to`, à cheval sur minuit si besoin (`quiet_hours`). |
+| `zone` | Le fuseau horaire du robot (nom IANA), vide tant qu'aucun n'est enregistré. |
+| `clockSet` | Si le robot a l'heure. Lecture seule. |
+| `next` | La prochaine session de jeu, en secondes depuis 1970 UTC. `null` quand rien ne démarrera (un interrupteur est éteint, aucun créneau, tous dans les heures calmes) ou que l'horloge n'est pas réglée. Le temps de repos et la limite du jour peuvent encore la refuser. Lecture seule. |
+
+🔒 `PUT /api/schedule` avec n'importe lesquels de ces champs les change et renvoie l'ensemble ; `slots` remplace la liste. Une `zone` s'envoie avec ses `offsets`, comme dans [`POST /api/time`](#horloge-du-robot) ; une fois enregistrée, elle passe avant le fuseau de qui règle l'horloge. Erreurs, sans rien changer : `400` avec `too_many_slots`, `slot_start_invalid`, `slot_days_invalid`, `slot_minutes_invalid`, `slot_duplicate` (la même heure un même jour), `rest_time_out_of_range`, `daily_limit_out_of_range`, `quiet_hours_invalid`, `invalid_zone` ou `invalid_request` ; `500 storage`.
+
+Un créneau démarre une fois, quand l'horloge atteint sa minute, si le robot est calibré, au repos (`idle`) et qu'aucun firmware n'est en cours d'envoi. Sinon il est sauté, sans nouvel essai, et le journal enregistre `refused` avec `source` `schedule` ; si une session de jeu tourne déjà, elle continue et rien n'est enregistré. Un démarrage déjà passé quand l'horloge est réglée ou déplacée n'est pas rattrapé. Un créneau dans l'heure sautée au printemps ne démarre pas ce jour-là ; un créneau dans l'heure répétée en automne ne démarre que la première fois. Ces règles ne s'appliquent jamais à `POST /api/play` ni à l'interrupteur de session de jeu de Home Assistant.
+
 ### Journal des sessions de jeu
 
 Le robot garde ses 50 derniers événements de session de jeu en flash, même après un redémarrage. Aucune donnée personnelle : seulement ce qui s'est passé, quand, d'où et pourquoi.
@@ -152,11 +199,11 @@ Le robot garde ses 50 derniers événements de session de jeu en flash, même ap
 | Champ | Signification |
 |-------|---------------|
 | `clock` | L'horloge du robot : `set` et, une fois réglée, le décalage UTC `offset` en minutes (positif à l'est) et le nom de fuseau IANA `zone` reçu (peut être vide). `offset` et `zone` valent `null` tant qu'elle n'est pas réglée. |
-| `sessionsToday` | Les sessions de jeu lancées depuis minuit (selon le décalage de l'horloge), `null` tant que l'horloge n'est pas réglée. Compté à partir du journal, donc juste après un redémarrage dès que l'horloge est de nouveau réglée. |
+| `sessionsToday` | Les sessions de jeu lancées depuis minuit (selon le décalage de l'horloge), `null` tant que l'horloge n'est pas réglée. Compte aussi les sessions déjà sorties du journal, et reste juste après un redémarrage dès que l'horloge est de nouveau réglée. |
 | `id` | Augmente de un à chaque événement, conservé au redémarrage. |
 | `what` | `started` (démarrée) ; `ended` (la durée de session est écoulée) ; `stopped` (arrêtée avant la fin, voir `reason`) ; `refused` (un démarrage qui n'a pas eu lieu, voir `reason`). Relancer pendant une session enregistre un nouveau `started`. |
-| `source` | D'où venait la commande : `device_interface` (l'interface du robot ou tout autre client de l'API), `home_assistant_mqtt`, `home_assistant_native`. `ended` garde la source du démarrage. Réservés pour plus tard : `paw_tap`, `schedule`. |
-| `reason` | `null`, ou pour `refused` : `busy` (rangement, calibration ou réglage de vitesse en cours), `not_calibrated` ; pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. Réservés pour de futurs refus : `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`. |
+| `source` | D'où venait la commande : `device_interface` (l'interface du robot ou tout autre client de l'API), `home_assistant_mqtt`, `home_assistant_native`, `stop_button` (le bouton d'arrêt du robot ; sa `reason` est `stow`), ou `schedule` pour un créneau. `ended` garde la source du démarrage. Réservé pour plus tard : `paw_tap`. |
+| `reason` | `null`, ou pour `refused` : `busy` (rangement, calibration ou réglage de vitesse en cours), `not_calibrated` et, pour les démarrages automatiques seulement (voir [Programmation](#programmation)), `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off` ; pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. |
 | `at` | Quand, en secondes depuis 1970 UTC, ou `null` si on ne le sait pas. |
 | `ago` | Les secondes écoulées depuis l'événement, ou `null` si on ne le sait pas (un événement sans heure d'avant un redémarrage). |
 
@@ -164,9 +211,9 @@ Un démarrage avec une durée de session hors limites (`400`) n'est pas un refus
 
 ### Horloge du robot
 
-Le robot n'a pas d'horloge à lui et ne va jamais sur Internet (docs/adr/0013). Après chaque démarrage, son horloge n'est pas réglée tant qu'on ne lui donne pas l'heure :
+Le robot n'a pas d'horloge à lui et ne prend jamais l'heure sur internet ([ADR 0013](adr/0013-the-robot-clock-comes-from-the-browser-and-home-assistant.md), en anglais). L'heure NTP dont NetBird et WireGuard ont besoin pour leur chiffrement ne la règle pas. Après chaque démarrage, son horloge n'est pas réglée tant qu'on ne lui donne pas l'heure :
 
-`POST /api/time` (sans code PIN) avec `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` la règle et renvoie `{"set":true,"sessionsToday":2}`. `epochMs` est en millisecondes depuis 1970 UTC, `offset` le décalage UTC actuel en minutes (UTC+02:00 donne `120`, UTC-05:00 donne `-300`), `zone` le nom de fuseau horaire IANA, facultatif, gardé pour plus tard. L'interface du robot l'envoie à chaque chargement de page, l'intégration native en se connectant. Une heure avant 2024 ou après 2099, un décalage hors de -720…840 ou un fuseau avec d'autres caractères que des lettres, des chiffres, `/`, `_`, `+` et `-` (64 au plus) renvoie `400 {"error":"invalid_time"}` ; un champ manquant ou du mauvais type `400 {"error":"invalid_request"}`.
+`POST /api/time` (sans code PIN) avec `{"epochMs":1792771200000,"offset":120,"zone":"Europe/Paris"}` la règle et renvoie `{"set":true,"sessionsToday":2}`. `epochMs` est en millisecondes depuis 1970 UTC, `offset` le décalage UTC actuel en minutes (UTC+02:00 donne `120`, UTC-05:00 donne `-300`), `zone` le nom de fuseau horaire IANA, facultatif. `offsets`, facultatif, donne les décalages UTC du fuseau pour les années à venir, pour que le robot suive les changements d'heure tout seul : 1 à 12 paires `[from, offset]` dans l'ordre, chaque décalage valant à partir de ce moment (secondes depuis 1970 UTC) jusqu'au suivant, par exemple `[[1792166400,120],[1792890000,60],[1806195600,120]]`. Sans lui, `offset` est gardé jusqu'au prochain appel. Une fois que la [programmation](#programmation) a un fuseau, un appel pour un autre fuseau ne règle que l'heure. L'interface du robot l'envoie à chaque chargement de page, l'intégration native en se connectant. Une heure avant 2024 ou après 2099, un décalage hors de -720…840 ou un fuseau avec d'autres caractères que des lettres, des chiffres, `/`, `_`, `+` et `-` (64 au plus) ou une liste `offsets` incorrecte renvoie `400 {"error":"invalid_time"}` ; un champ manquant ou du mauvais type `400 {"error":"invalid_request"}`.
 
 L'horloge n'existe qu'en mémoire. Les événements enregistrés avant son réglage gardent leur âge (`ago`) et reçoivent leur heure (`at`) une fois qu'elle est réglée ; les événements sans heure d'avant un redémarrage restent sans heure.
 
@@ -271,7 +318,7 @@ Recent log:
 - **Par l'accès à distance** (la requête vient de `100.64.0.0/10`, une adresse de tailnet, ou du réseau NetBird du robot), l'envoi demande aussi l'en-tête `X-Remote-Confirm: 1`, que l'interface du robot envoie après une deuxième confirmation. Sans lui : `428 {"error":"remote_confirm_required"}`, rien n'est écrit.
 - **Pendant l'écriture**, il arrête le pilotage manuel et écrit l'image dans l'emplacement OTA inactif. Seule une image complète et vérifiée est marquée comme démarrable.
 - **Succès :** `200 {"ok":true,"restart":true}`, et le robot redémarre sur le nouveau firmware environ une seconde plus tard.
-- **Échec :** `400 {"error":"update_failed","detail":"…"}`. Si l'envoi est interrompu, le robot continue avec son firmware actuel.
+- **Échec :** `400 {"error":"update_failed","detail":"…"}`, aussi quand une autre mise à jour est en cours de réception. Une requête sans fichier reçoit `not_firmware`, et rien ne redémarre. Si l'envoi est interrompu, le robot continue avec son firmware actuel et accepte tout de suite un nouvel envoi.
 
 Les réglages, la calibration, le Wi-Fi, le nom, le code PIN et le Canal de mise à jour sont en NVS et sont conservés. Une session de jeu en cours se termine au début de la mise à jour. Exemple : `curl -F firmware=@catwandconnect-esp32-ota.bin http://catwandconnect-3f9a.local/api/update`.
 
@@ -306,37 +353,40 @@ Un canal sans version publiée est absent. Les images sont les fichiers `-ota.bi
 
 ### Accès à distance
 
-Désactivé par défaut ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)). Le propriétaire choisit un fournisseur d'accès à distance : Tailscale ou NetBird. `GET /api/remote-access` renvoie :
+Désactivé par défaut ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)). Le propriétaire choisit un fournisseur d'accès à distance : Tailscale, NetBird ou WireGuard. `GET /api/remote-access` renvoie :
 
 ```json
 {"enabled": true, "state": "connected_relay", "provider": "netbird", "managementUrl": "https://api.netbird.io",
- "providers": [{"id": "tailscale", "available": true, "routes": true}, {"id": "netbird", "available": true, "routes": false}],
- "address": "100.92.4.7", "deviceName": "catwandconnect-3f9a", "keyExpiry": null, "routes": false, "viaRemoteAccess": false}
+ "providers": [{"id": "tailscale", "available": true, "routes": true}, {"id": "netbird", "available": true, "routes": false},
+               {"id": "wireguard", "available": true, "routes": false}],
+ "address": "100.92.4.7", "deviceName": "catwandconnect-3f9a", "keyExpiry": null, "problem": null, "routes": false, "viaRemoteAccess": false}
 ```
 
 | Champ | Signification |
 |---|---|
 | `enabled` | Le propriétaire l'a activé. |
-| `state` | `off`, `connecting`, `connected_direct` (au moins un appareil joint le robot sans le relais du fournisseur ; jamais avec NetBird), `connected_relay`, `key_expired` (le fournisseur a refusé la clé : en coller une nouvelle), `error` (le client n'a pas pu démarrer ; nouvel essai toutes les 30 s), `unsupported` (la carte n'a pas de PSRAM, dont l'accès à distance a besoin ; il reste désactivé même s'il avait été activé) ou `restart_required` (le client NetBird ne démarre qu'une fois par démarrage du robot : une fois qu'il a tourné, réactiver l'accès à distance, avec une nouvelle clé ou un autre fournisseur, demande un redémarrage ; le robot redémarre tout seul environ 3 s plus tard et se connecte après). |
-| `provider` | Le fournisseur choisi, même désactivé : `tailscale` (par défaut) ou `netbird`. |
-| `managementUrl` | Le serveur de gestion NetBird : `https://api.netbird.io` pour NetBird cloud, ou celui du propriétaire. `""` pour Tailscale. |
+| `state` | `off`, `connecting`, `connected` (WireGuard : le serveur du propriétaire a répondu à l'échange de clés), `connected_direct` (au moins un appareil joint le robot sans le relais du fournisseur ; jamais avec NetBird ni WireGuard), `connected_relay`, `key_expired` (le fournisseur a refusé la clé : en coller une nouvelle), `error` (le client n'a pas pu démarrer, ou le serveur WireGuard ne répond pas ; nouvel essai ensuite), `unsupported` (la carte n'a pas de PSRAM, dont l'accès à distance a besoin ; il reste désactivé même s'il avait été activé) ou `restart_required` (le client NetBird ne démarre qu'une fois par démarrage du robot : une fois qu'il a tourné, réactiver l'accès à distance, avec une nouvelle clé ou un autre fournisseur, demande un redémarrage ; le robot redémarre tout seul environ 3 s plus tard et se connecte après). |
+| `provider` | Le fournisseur choisi, même désactivé : `tailscale` (par défaut), `netbird` ou `wireguard`. |
+| `managementUrl` | Le serveur de gestion NetBird : `https://api.netbird.io` pour NetBird cloud, ou celui du propriétaire. Avec Tailscale, le serveur Headscale du propriétaire, ou `""` pour celui de Tailscale. Toujours `""` avec WireGuard : le serveur est dans sa configuration, jamais renvoyée. |
 | `providers` | Les fournisseurs de ce firmware : `id`, `available` (`false` sur une carte sans PSRAM) et `routes`. |
-| `address` | L'adresse IPv4 du robot sur le réseau privé (le tailnet ou le réseau NetBird), `""` tant qu'elle n'est pas connue. Ouvre `http://<address>/` depuis un appareil du même réseau. |
+| `address` | L'adresse IPv4 du robot sur le réseau privé (le tailnet, le réseau NetBird ou le tunnel WireGuard), `""` tant qu'elle n'est pas connue. Ouvre `http://<address>/` depuis un appareil du même réseau. |
 | `deviceName` | Le nom du robot sur le réseau privé : son nom d'hôte. |
-| `keyExpiry` | Quand la clé du robot expire (temps Unix), `null` si jamais ou pas connu (toujours avec NetBird). |
-| `routes` | Le fournisseur choisi peut proposer des routes vers d'autres appareils du réseau de la maison (Tailscale oui, NetBird non). Pas utilisé : le robot relaie lui-même l'image de la caméra ([Caméra](#caméra)). |
-| `viaRemoteAccess` | Cette requête est arrivée par l'accès à distance : depuis `100.64.0.0/10` (Tailscale, et NetBird par défaut) ou depuis le réseau NetBird du robot. |
+| `keyExpiry` | Quand la clé du robot expire (temps Unix), `null` si jamais ou pas connu (toujours avec NetBird et WireGuard). |
+| `problem` | Ce qui empêche la connexion, quand le robot le sait, sinon `null` : `server_unreachable` (le serveur Headscale du propriétaire n'a pas répondu comme tel au bout de 30 s : mauvaise adresse, injoignable, ou certificat qui ne vient pas d'une autorité publique ; le robot continue d'essayer). Avec WireGuard : `no_time` (aucun serveur NTP n'a donné l'heure), `server_not_found` (le nom du serveur), `no_handshake` (le serveur ne répond pas depuis 90 s), `overlaps_home` (le tunnel utilise les adresses du réseau de la maison, donc le robot ne l'ouvre pas), et, une fois connecté, `ranges_left_out` (une partie des `AllowedIPs` recouvre le réseau de la maison et n'est pas utilisée). |
+| `routes` | Le fournisseur choisi peut proposer des routes vers d'autres appareils du réseau de la maison (Tailscale oui, les autres non). Pas utilisé : le robot relaie lui-même l'image de la caméra ([Caméra](#caméra)). |
+| `viaRemoteAccess` | Cette requête est arrivée par l'accès à distance : depuis `100.64.0.0/10` (Tailscale, et NetBird par défaut) depuis le réseau NetBird du robot, ou par le tunnel WireGuard. |
 
-La clé n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapport de diagnostic. Le rapport masqué cache l'adresse et le nom du robot sur le réseau privé, et indique seulement `self-hosted` pour un serveur de gestion NetBird autre que NetBird cloud.
+La clé n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapport de diagnostic. Le rapport masqué cache l'adresse et le nom du robot sur le réseau privé, et indique seulement `self-hosted` pour le serveur du propriétaire (Headscale, ou un serveur de gestion NetBird autre que NetBird cloud).
 
 🔒 `PUT /api/remote-access` :
 
-- `{"enabled":true,"provider":"tailscale","key":"tskey-auth-…"}` enregistre la clé et rejoint le tailnet.
+- `{"enabled":true,"provider":"tailscale","key":"tskey-auth-…"}` enregistre la clé et rejoint le tailnet. Avec `"managementUrl":"https://headscale.example.com"`, il passe par le serveur Headscale du propriétaire, avec une de ses clés de pré-authentification (`hskey-auth-…`) ; `""` est le serveur de Tailscale, et absent, le serveur actuel est gardé si Tailscale est déjà le fournisseur. Le robot n'utilise jamais le serveur de Tailscale quand un autre est réglé.
 - `{"enabled":true,"provider":"netbird","key":"A616097E-FCF0-48FA-9354-CA4A61142761","managementUrl":"https://netbird.example.com"}` enregistre la clé de configuration et rejoint le réseau NetBird. `managementUrl` est facultatif : `""` ou absent, c'est NetBird cloud (absent, le serveur actuel est gardé si NetBird est déjà le fournisseur).
+- `{"enabled":true,"provider":"wireguard","key":"[Interface]\nPrivateKey = …"}` enregistre la configuration client WireGuard (tout le texte, 4096 caractères au plus) et se connecte au serveur. Voir [ce qui passe par le tunnel](remote-access.fr.md#ce-qui-passe-par-le-tunnel). `managementUrl` est ignoré.
 - `provider` est facultatif : absent, c'est le fournisseur choisi. Une nouvelle clé, un autre fournisseur ou un autre serveur alors qu'il est activé remplace l'appareil : le robot quitte le réseau puis le rejoint avec eux. `{"enabled":true}` sans clé garde la clé actuelle.
-- `{"enabled":false}` déconnecte, efface les clés d'appareil du robot et oublie la clé. Le choix du fournisseur et le serveur NetBird restent.
+- `{"enabled":false}` déconnecte, efface les clés d'appareil du robot et oublie la clé. Le choix du fournisseur et son serveur restent.
 - Renvoie le même objet que `GET`, avec `state` à `connecting` ou `off` tout de suite ; la connexion prend quelques secondes.
-- **Invalide :** `400` avec `invalid_request` (pas de booléen `enabled`), `invalid_provider` (ni `tailscale` ni `netbird`), `key_required` (activation sans clé, ou avec un autre fournisseur ou serveur), `invalid_key` (Tailscale : pas `tskey-` suivi de lettres, chiffres et tirets, 120 caractères au plus ; NetBird : pas une clé de configuration, un UUID comme `A616097E-FCF0-48FA-9354-CA4A61142761`), `invalid_url` (pas `https://` suivi d'un nom d'hôte ou d'une adresse IPv4, d'un port facultatif et d'un `/` final facultatif, 127 caractères au plus) ou `unsupported` (pas de PSRAM).
+- **Invalide :** `400` avec `invalid_request` (pas de booléen `enabled`), `invalid_provider` (ni `tailscale`, ni `netbird`, ni `wireguard`), `key_required` (activation sans clé, ou avec un autre fournisseur ou serveur), `invalid_key` (Tailscale : pas `tskey-` suivi de lettres, chiffres et tirets, 120 caractères au plus ; avec un serveur Headscale : ni `hskey-auth-…`, ni une ancienne clé de 48 caractères ; NetBird : pas une clé de configuration, un UUID comme `A616097E-FCF0-48FA-9354-CA4A61142761`), `invalid_url` (pas `https://` suivi d'un nom d'hôte ou d'une adresse IPv4, d'un port facultatif et d'un `/` final facultatif, 127 caractères au plus), pour un serveur Headscale aussi `url_not_https`, `url_path` (quelque chose après l'hôte et le port) et `url_too_long` (un nom d'hôte de plus de 63 caractères), ou `unsupported` (pas de PSRAM). Pour une configuration WireGuard, un de ceux-ci : `wg_empty`, `wg_too_long`, `wg_syntax`, `wg_private_key`, `wg_public_key`, `wg_preshared_key`, `wg_no_address`, `wg_address`, `wg_several_addresses`, `wg_no_peer`, `wg_several_peers`, `wg_no_endpoint`, `wg_endpoint`, `wg_endpoint_ipv6`, `wg_no_allowed_ips`, `wg_allowed_ips`, `wg_too_many_ranges` (plus de 8), `wg_allowed_everything` (`0.0.0.0/0` avec une adresse en `/32`), `wg_number` (`ListenPort`, `MTU` ou `PersistentKeepalive`).
 
 ### Caméra
 
@@ -357,7 +407,7 @@ L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'ima
 
 Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'identifiant. L'adresse est une donnée personnelle : le rapport de diagnostic masqué l'affiche comme `<camera>`, son hôte comme `<camera-host>` et le nom d'utilisateur comme `<camera-user>` ; le mot de passe n'est jamais dans le rapport. Le robot ne les écrit jamais dans son log et ne les envoie pas à Home Assistant.
 
-🔒 `PUT /api/camera` avec `{"address":"http://192.168.1.50:8080/video","mode":"stream","user":"admin","password":"…"}` l'enregistre (gardée en flash après les redémarrages et les mises à jour) et renvoie le même objet que `GET`. `{"address":""}` retire la caméra et son identifiant. `mode` est facultatif (`stream` s'il manque) ; `relay` (`true`/`false`) est facultatif, gardé s'il manque. `user` et `password` sont facultatifs : absents ou vides, ceux enregistrés sont gardés ; `"credentials": false` oublie l'identifiant. Un `utilisateur:motdepasse@` dans l'adresse est déplacé dans l'identifiant.
+🔒 `PUT /api/camera` avec `{"address":"http://192.168.1.50:8080/video","mode":"stream","user":"admin","password":"…"}` l'enregistre (gardée en flash après les redémarrages et les mises à jour) et renvoie le même objet que `GET`. `{"address":""}` retire la caméra et son identifiant. `mode` est facultatif (`stream` s'il manque) ; `relay` (`true`/`false`) est facultatif, gardé s'il manque. `user` et `password` sont facultatifs : absents ou vides, ceux enregistrés sont gardés tant que l'adresse reste sur la même caméra (même protocole, même hôte, même port) ; une autre ne les reçoit jamais. `"credentials": false` oublie l'identifiant. Un `utilisateur:motdepasse@` dans l'adresse est déplacé dans l'identifiant.
 
 - **Invalide :** `400` avec `invalid_camera_address` (ni vide ni `http://` ou `https://` avec un hôte, plus de 200 caractères, ou des espaces, guillemets, `<`, `>`, `\`, `` ` `` ou caractères non ASCII ; le RTSP est refusé, les navigateurs ne savent pas le lire), `invalid_camera_mode`, `invalid_camera_user` (plus de 64 caractères, un deux-points, des caractères non ASCII, ou un mot de passe sans nom d'utilisateur), `invalid_camera_password` (plus de 64 caractères ou des caractères non ASCII), `camera_relay_unsupported` (un identifiant sur une carte sans PSRAM) ou `camera_relay_https` (un identifiant avec une adresse `https://` : le relais ne parle que http). `500 {"error":"storage"}` si l'écriture en flash a échoué.
 
@@ -373,6 +423,7 @@ Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'id
 {
   "chip": "ESP32",
   "allowedPins": [4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33],
+  "stopButtonPin": null,
   "axes": {
     "horizontal": {"pin": 18, "inverted": false, "minPulse": 400, "maxPulse": 2200},
     "vertical":   {"pin": 19, "inverted": false, "minPulse": 600, "maxPulse": 2400}
@@ -380,12 +431,13 @@ Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'id
 }
 ```
 
-🔒 `PUT /api/hardware` avec n'importe quel sous-ensemble de `axes` le modifie.
+🔒 `PUT /api/hardware` avec n'importe quel sous-ensemble de `axes`, `stopButtonPin` ou les deux le modifie.
 
 - **Les broches autorisées** sont celles que la puce peut utiliser sans danger. Les broches de la flash, de la PSRAM, de l'USB, de la console série, de configuration au démarrage (strapping) et celles en entrée seule sont exclues, et les deux servos ne peuvent pas partager une broche.
+- **`stopButtonPin`** est le GPIO du [bouton d'arrêt](wiring.fr.md#bouton-darrêt) facultatif, relié à GND (le robot active la résistance de tirage interne de la broche), ou `null` s'il n'y en a pas, la valeur par défaut. Ce doit être une broche autorisée qui ne pilote aucun servo. Absent d'un `PUT`, il ne change pas. Le modifier n'efface jamais la calibration. Un appui range la baguette comme `POST /api/stow` ; pendant un rangement, il ne fait rien.
 - **Les impulsions** (`minPulse` à 0°, `maxPulse` à 180°) doivent être entre 300 et 2700 µs, avec au moins 500 µs d'écart.
 - **Valide :** `200` avec le nouveau câblage plus `"restart": true`, et le robot redémarre environ une seconde plus tard pour l'appliquer. `"calibrationReset": true` signifie que le changement de sens ou de plage d'impulsions a rendu les anciennes limites de course sans objet : la calibration est oubliée et les mouvements reviennent à 60°–120°.
-- **Invalide :** `400` avec `pin_not_allowed`, `pin_duplicate` ou `pulse_out_of_range`, plus `axis`.
+- **Invalide :** `400` avec `pin_not_allowed`, `pin_duplicate` ou `pulse_out_of_range`, plus `axis` ; ou `stop_button_pin_not_allowed` ou `stop_button_pin_duplicate` (la broche pilote un servo), sans `axis`.
 
 ### Réglages
 
@@ -443,15 +495,16 @@ Quand c'est activé dans les Réglages, le robot se connecte à un broker MQTT e
 | Topic | Sens | Contenu |
 |-------|------|---------|
 | `<base>/status` | robot → | `online` / `offline` (retenu ; `offline` est le dernier message, « last will ») |
-| `<base>/state` | robot → | `{"h":92,"v":88,"hs":90,"vs":90,"activity":"idle","play":"OFF","sm":10}` (retenu) : positions en degrés, vitesses maximales en °/s ; `activity` comme dans `/ws` (`playing` pendant une session de jeu) ; `play` vaut `ON` tant qu'une session de jeu tourne ; `sm` est la durée de session en minutes ; `today` les sessions de jeu lancées aujourd'hui, `null` tant que l'horloge du robot n'est pas réglée |
+| `<base>/state` | robot → | `{"h":92,"v":88,"hs":90,"vs":90,"activity":"idle","play":"OFF","sm":10,"sp":60,"today":2,"sched":"ON","auto":"ON","next":1792771200}` (retenu) : positions en degrés, vitesses maximales en °/s ; `activity` comme dans `/ws` (`playing` pendant une session de jeu) ; `play` vaut `ON` tant qu'une session de jeu tourne ; `sm` est la durée de session en minutes ; `today` les sessions de jeu lancées aujourd'hui, `null` tant que l'horloge du robot n'est pas réglée ; `sched` et `auto` les interrupteurs Programmation et Sessions automatiques ; `next` la prochaine session de jeu en secondes depuis 1970 UTC, `null` si elle est inconnue |
 | `<base>/stow/set` | → robot | `PRESS` |
 | `<base>/horizontal/position/set`, `<base>/vertical/position/set` | → robot | Un nombre de degrés. L'axe s'y déplace à la vitesse du pilotage manuel, ramené dans les limites de course. |
 | `<base>/horizontal/max_speed/set`, `<base>/vertical/max_speed/set` | → robot | Un nombre de °/s. Validé comme la valeur des Réglages. |
 | `<base>/play_session/set` | → robot | `ON` lance une session de jeu pour la durée de session, `OFF` l'arrête (rangement). Un lancement refusé (pas calibré, occupé) est enregistré dans le journal des sessions de jeu et l'état est republié avec `play` toujours à `OFF`. |
 | `<base>/play_session/event` | robot → | `{"event_type":"refused","source":"home_assistant_mqtt","reason":"busy"}` (non retenu), un par nouvel événement du journal des sessions de jeu, pour l'entité événement Play session. `event_type` et `reason` comme `what` et `reason` dans [`GET /api/journal`](#journal-des-sessions-de-jeu) ; `reason` est toujours là, `null` s'il n'y en a pas. |
+| `<base>/schedule/set`, `<base>/automatic_sessions/set` | → robot | `ON` / `OFF` : les interrupteurs Programmation et Sessions automatiques. Sans code PIN, comme les autres commandes MQTT. |
 | `<base>/session_duration/set` | → robot | Des minutes entières, de 1 à 60. Enregistrée dès que le robot est au repos ; les autres valeurs sont ignorées. |
 | `<base>/play_session/remaining` | robot → | Le temps restant de la session de jeu en secondes entières, `0` quand aucune session ne tourne (retenu). Envoyé quand une session commence ou se termine, quand sa fin bouge (une nouvelle session lancée pendant une autre), à la connexion et quand Home Assistant revient en ligne (`online` sur `homeassistant/status`, auquel le robot s'abonne) ; pas toutes les secondes. Le modèle du capteur de fin de session de jeu l'ajoute à l'heure de Home Assistant : le robot n'a pas d'horloge à lui. |
 | `<base>/update` | robot → | `{"installed_version":"0.2.0-beta.3","latest_version":"0.2.0-beta.4","release_url":"https://…","title":"CatWandConnect firmware"}` (retenu), pour l'entité de mise à jour Firmware. `latest_version` est celle indiquée par `POST /api/update/available` si elle est plus récente que la version installée, sinon la version installée (à jour, sans `release_url`). Il n'y a pas de commande d'installation : le robot ne peut pas télécharger. |
-| `homeassistant/<component>/catwandconnect_<mac>/<object>/config` | robot → | Messages de découverte (retenus) pour le bouton Ranger, les cinq nombres, le capteur d'activité, l'interrupteur de session de jeu, l'entité de mise à jour Firmware, le capteur de fin de session de jeu (`device_class: timestamp`), l'entité événement Play session et le capteur Sessions today. |
+| `homeassistant/<component>/catwandconnect_<mac>/<object>/config` | robot → | Messages de découverte (retenus) pour le bouton Ranger, les cinq nombres, le capteur d'activité, l'interrupteur de session de jeu, l'entité de mise à jour Firmware, le capteur de fin de session de jeu (`device_class: timestamp`), l'entité événement Play session, le capteur Sessions today, les interrupteurs Schedule et Automatic sessions et le capteur Next Play session (`device_class: timestamp`). |
 
 Les commandes passent par le Robot core comme le pilotage manuel : les limites de course, les limites de vitesse et les priorités s'appliquent, et le rangement passe avant tout.

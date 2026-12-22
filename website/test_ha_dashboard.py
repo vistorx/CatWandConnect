@@ -35,9 +35,12 @@ MQTT_ENTITIES = {
     "number.catwandconnect_vertical_maximum_speed",
     "update.catwandconnect_firmware",
     "sensor.catwandconnect_play_session_end",
+    "sensor.catwandconnect_next_play_session",
+    "switch.catwandconnect_schedule",
+    "switch.catwandconnect_automatic_sessions",
 }
 
-# The Native integration's 11 entities (vistorx/ha-catwandconnect, entity
+# The Native integration's 14 entities (vistorx/ha-catwandconnect, entity
 # translation keys in comments). Home Assistant builds their ids from the
 # device name + the English entity name, whatever the user's language. They
 # match the MQTT ones on purpose: with both connections, Home Assistant
@@ -54,6 +57,9 @@ NATIVE_ENTITIES = {
     "number.catwandconnect_vertical_maximum_speed",    # vertical_max_speed
     "update.catwandconnect_firmware",                  # firmware
     "sensor.catwandconnect_play_session_end",          # play_session_end
+    "sensor.catwandconnect_next_play_session",         # next_play_session
+    "switch.catwandconnect_schedule",                  # schedule
+    "switch.catwandconnect_automatic_sessions",        # automatic_sessions
 }
 
 # Custom cards a dashboard may use: the Native integration ships its joystick

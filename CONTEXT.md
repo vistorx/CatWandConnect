@@ -32,6 +32,10 @@ _Avoid_: Endstops, butées
 Moving the wand to its rest position and stopping everything else. Takes priority over any other command.
 _Avoid_: Park, home
 
+**Stop button**:
+An optional push button on the robot, wired between a GPIO and GND, that Stows the wand from any activity, without a phone. None by default; its pin is set in Settings → Hardware → Wiring. A convenience, not a safety device: it doesn't cut the servos' power.
+_Avoid_: Emergency stop, kill switch, Stow button (that is the Device interface's and Home Assistant's)
+
 **Minimum speed**:
 The slowest speed of an axis under Manual control, at the bottom of the speed slider: the slowest it still moves smoothly. Set per axis, below the maximum speed.
 _Avoid_: Crawl speed, low speed
@@ -61,11 +65,39 @@ How long a Play session lasts, in minutes (1–60). Remembered for the next sess
 _Avoid_: Timer, play time
 
 **Play session journal**:
-The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
+The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration, the Stop button, the Schedule) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
 _Avoid_: History, log (the log is the firmware's text lines), activity log
 
+**Schedule**:
+The robot starting Play sessions by itself at the owner's Time slots, set in Settings → Schedule. Its switch pauses every slot without deleting them. A slot starts only at its exact minute, with the robot calibrated and its Activity idle; a missed or refused one is skipped, never caught up. Waits while the Robot clock is unset.
+_Avoid_: Timer, planner, programme, calendar
+
+**Time slot**:
+One entry of the Schedule, 8 at most: a local start time, the days of the week it runs, and its own duration (1–60 min) or the Session duration.
+_Avoid_: Schedule (the whole), event, alarm
+
+**Next Play session**:
+When the next Time slot will start, leaving out those inside Quiet hours. Unknown when nothing will start (Schedule or Automatic sessions off, no slot) or while the Robot clock is unset.
+_Avoid_: Next run, next event
+
+**Automatic sessions**:
+Play sessions the robot starts by itself, today from the Schedule; and the switch, on by default, that refuses them all. The guards below apply to them only, never to a start by hand (Device interface, API, Home Assistant and its automations).
+_Avoid_: Auto mode, automatic mode
+
+**Rest time**:
+A guard of Automatic sessions: how long after any Play session none starts by itself (0–240 min, 30 by default, 0 = none).
+_Avoid_: Cooldown, Pause range (between two moves of one session)
+
+**Daily limit**:
+A guard of Automatic sessions: none starts by itself once this many Play sessions, started by anyone, ran on the local day (0–50, 8 by default, 0 = none).
+_Avoid_: Quota, cap
+
+**Quiet hours**:
+A guard of Automatic sessions: a daily time span, possibly across midnight, in which none starts by itself. Off by default. A session already running goes on.
+_Avoid_: Night mode, do not disturb
+
 **Robot clock**:
-The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). Never from NTP or anything else on the internet (ADR 0013). In memory only: unset after every boot until one of them sets it.
+The robot's idea of the current time and UTC offset, given by the Device interface (the browser's time, on every page load) or by the Native integration (Home Assistant's, when it connects). With its time zone's offsets for the years to come, so local time stays right across summer-time changes (ADR 0017); the zone saved with the Schedule wins over the one of whoever sets the clock. Never from the internet (ADR 0013): the NTP time that NetBird and WireGuard need for their encryption doesn't set it. In memory only: unset after every boot until one of them sets it.
 _Avoid_: RTC, NTP time, system time
 
 **Calibration**:
@@ -77,7 +109,7 @@ Connecting the robot to Home Assistant through an MQTT broker and MQTT discovery
 _Avoid_: MQTT mode, legacy integration
 
 **Native integration**:
-The CatWandConnect Home Assistant integration (V2, installed through HACS from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Support for it happens in this repository.
+The CatWandConnect Home Assistant integration (V2, installed from Home Assistant's Marketplace, HACS before Home Assistant 2026.11, from `vistorx/ha-catwandconnect`), which finds the robot on the network and talks to it directly, with no broker. Its bugs are reported in its own repository.
 _Avoid_: HACS integration, custom component, add-on, app (an add-on/app is something else in Home Assistant)
 
 **API version**:
@@ -85,12 +117,12 @@ The version number of the documented Device API contract (`docs/api.md`), starti
 _Avoid_: Protocol version, firmware version (that is `version`)
 
 **Remote access**:
-Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account, and turning it off disconnects the robot and forgets the key. The only outbound connection the robot makes (ADR 0015).
+Opening the robot's page away from home: the robot joins the owner's private network at his Remote access provider (a tailnet for Tailscale, a NetBird network for NetBird, the tunnel of his own server for WireGuard) as its own device, and his phone, with the provider's app, reaches it there. Off by default; the owner turns it on in Settings → Network with a key from his account (for WireGuard, a client configuration from his server), and turning it off disconnects the robot and forgets the key. The only connection the robot makes to the internet (ADR 0015).
 _Avoid_: VPN (the mechanism, not the feature), cloud access, port forwarding, remote control
 
 **Remote access provider**:
-The service that runs the owner's private network and that the robot's client connects to: Tailscale or NetBird (NetBird cloud or the owner's own NetBird server). The owner picks one at a time. The owner's account, not the project's.
-_Avoid_: VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
+The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server), NetBird (NetBird cloud or the owner's own NetBird server), or the owner's own WireGuard server, which the robot reaches through one tunnel. The owner picks one at a time. The owner's account or server, not the project's.
+_Avoid_: Headscale as a provider of its own (it is Tailscale with another server), VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
 
 **Camera address**:
 The address of the owner's IP camera image (an MJPEG stream or a JPEG snapshot), with the camera's optional login (user name and password), kept on the robot and set in Settings → Hardware → Camera with the PIN. The Device interface shows the image behind the joystick, through the Camera relay or, without it, loaded straight from the camera. Nothing is recorded and Home Assistant is not told the address. Personal data: hidden in the redacted Diagnostic report; the login is never sent back to a browser, logged or reported.
@@ -137,7 +169,7 @@ _Avoid_: Update server, manifest (the manifest is the web flasher's per-channel 
 ## Support
 
 **Diagnostic report**:
-The text the robot generates about itself to diagnose a problem: firmware version, chip, last reset reason, settings, Calibration, Wi-Fi, MQTT, Remote access and camera state, and recent log lines. Redacted (Wi-Fi name, IP and MAC addresses, broker address and credentials, the robot's address and names on the Remote access network, a self-hosted NetBird server, Camera address and the camera's user name; never the camera's password) whenever it is sent to support.
+The text the robot generates about itself to diagnose a problem: firmware version, chip, last reset reason, settings, Calibration, Wi-Fi, MQTT, Remote access and camera state, and recent log lines. Redacted (Wi-Fi name, IP and MAC addresses, broker address and credentials, the robot's address and names on the Remote access network, the owner's own Remote access server, Camera address and the camera's user name; never the camera's password) whenever it is sent to support.
 _Avoid_: Crash report, dump, telemetry (the robot never sends anything by itself)
 
 **Pending report**:

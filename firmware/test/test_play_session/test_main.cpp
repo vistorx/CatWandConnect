@@ -283,6 +283,16 @@ void test_remembers_the_session_duration_once_idle() {
   TEST_ASSERT_TRUE(afterSameDuration - writes <= 1);  // at most the resting position
 }
 
+void test_a_session_with_its_own_duration_leaves_the_session_duration_alone() {
+  Rig rig;
+  TEST_ASSERT_TRUE(rig.robot.startPlaySession(25, false));  // e.g. a Time slot's
+  TEST_ASSERT_EQUAL_UINT32(25 * 60, rig.robot.playRemainingS());
+  TEST_ASSERT_EQUAL_UINT8(10, rig.robot.settings().sessionMinutes);
+  rig.robot.stopPlaySession();
+  rig.run(10000);
+  TEST_ASSERT_EQUAL_UINT8(10, loadSettings(rig.storage).sessionMinutes);
+}
+
 void test_sets_the_session_duration_without_playing() {
   Rig rig;
   TEST_ASSERT_FALSE(rig.robot.setSessionMinutes(0));
@@ -313,6 +323,7 @@ int main() {
   RUN_TEST(test_starting_again_starts_from_zero);
   RUN_TEST(test_does_not_survive_a_restart);
   RUN_TEST(test_remembers_the_session_duration_once_idle);
+  RUN_TEST(test_a_session_with_its_own_duration_leaves_the_session_duration_alone);
   RUN_TEST(test_sets_the_session_duration_without_playing);
   return UNITY_END();
 }

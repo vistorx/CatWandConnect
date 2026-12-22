@@ -12,6 +12,7 @@
 
 #include <robot_core/ports.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -28,20 +29,48 @@ enum class Link : uint8_t {
   Failed,
 };
 
+// An IPv4 network, address in host byte order.
+struct Network {
+  uint32_t address = 0;
+  uint8_t prefix = 32;
+
+  uint32_t mask() const { return prefix == 0 ? 0 : 0xffffffffu << (32 - prefix); }
+  bool contains(uint32_t ip) const { return ((ip ^ address) & mask()) == 0; }
+  bool overlaps(const Network& other) const {
+    return prefix <= other.prefix ? contains(other.address) : other.contains(address);
+  }
+};
+
 struct ProviderStatus {
   Link link = Link::Stopped;
   bool direct = false;     // when connected: a direct path to a device, not only the provider's relay
   uint32_t address = 0;    // the robot's IPv4 address on the private network, 0 = none yet
   uint8_t prefixLength = 0;  // the private network around `address` (16 for a /16), 0 = not known
   int64_t keyExpiry = 0;   // Unix time the robot's key expires at, 0 = never or not known
+  const char* problem = "";  // what keeps it from connecting, when the client knows (kServerUnreachable…)
+  bool viaOwnServer = false;  // when connected: through the owner's server, neither a relay nor a direct path
+  std::vector<Network> networks = {};  // the addresses that reach the robot through it, when the client knows
 };
 
-// One Remote access provider's client: Tailscale or NetBird.
+// The owner's own server doesn't answer, or not as such a server.
+constexpr const char* kServerUnreachable = "server_unreachable";
+// WireGuard: the server's name isn't found, it never answers the handshake,
+// or the tunnel uses the home network's addresses.
+constexpr const char* kServerNotFound = "server_not_found";
+constexpr const char* kNoHandshake = "no_handshake";
+// WireGuard: no NTP server gave the robot the time its handshake needs.
+constexpr const char* kNoTime = "no_time";
+constexpr const char* kOverlapsHome = "overlaps_home";
+// WireGuard, connected: some of AllowedIPs aren't used, they overlap the home
+// network.
+constexpr const char* kRangesLeftOut = "ranges_left_out";
+
+// One Remote access provider's client: Tailscale, NetBird or WireGuard.
 class Provider {
  public:
   virtual ~Provider() = default;
 
-  virtual const char* id() const = 0;  // "tailscale", "netbird"
+  virtual const char* id() const = 0;  // "tailscale", "netbird", "wireguard"
   // False when this firmware has no client for the chip it runs on.
   virtual bool available() const = 0;
   // Whether it can offer routes to other devices of the home network (#271).
@@ -50,10 +79,11 @@ class Provider {
   // later start (of any provider) needs a restart of the robot.
   virtual bool startsOncePerBoot() const { return false; }
 
-  // Joins the private network with `key`, as `deviceName`. `server` is the
-  // provider's coordination server for those who host their own (NetBird's
-  // management URL), empty otherwise. False when the client could not even
-  // start (out of memory).
+  // Joins the private network with `key` (a WireGuard configuration for
+  // WireGuard), as `deviceName`. `server` is the
+  // provider's coordination server: NetBird's management URL, or the owner's
+  // own Headscale server for Tailscale, empty for Tailscale's. False when the
+  // client could not even start (out of memory).
   virtual bool start(const std::string& key, const std::string& deviceName, const std::string& server) = 0;
   // Disconnects. May take a few seconds.
   virtual void stop() = 0;
@@ -61,12 +91,16 @@ class Provider {
   virtual void forget() = 0;
   // The Wi-Fi came back after a drop: reopen the connections.
   virtual void networkChanged() = 0;
+  // Called again and again while started and on Wi-Fi, for a client that
+  // doesn't follow its connection by itself. May take a few seconds.
+  virtual void tick() {}
   virtual ProviderStatus status() const = 0;
 };
 
 enum class State : uint8_t {
   Off,
   Connecting,
+  Connected,  // through the owner's own server (WireGuard)
   ConnectedDirect,
   ConnectedRelay,
   KeyExpired,
@@ -75,7 +109,7 @@ enum class State : uint8_t {
   RestartRequired,  // the change needs a restart of the robot to take effect
 };
 
-// "off", "connecting", "connected_direct", "connected_relay", "key_expired",
+// "off", "connecting", "connected", "connected_direct", "connected_relay", "key_expired",
 // "error", "unsupported", "restart_required": the API's and the Diagnostic
 // report's words.
 const char* stateName(State state);
@@ -93,30 +127,48 @@ struct Status {
   bool enabled = false;
   const char* provider = "";  // the chosen provider, also when off
   bool routes = false;
-  std::string server;      // the chosen provider's server (NetBird's management URL), empty for Tailscale
+  std::string server;      // the chosen provider's server (NetBird's management URL, a Headscale server),
+                           // empty for Tailscale's own
   std::string address;     // "100.101.102.103", empty until known
   uint8_t prefixLength = 0;  // the private network around `address`, 0 = not known
   std::string deviceName;  // the robot's name on the private network
   int64_t keyExpiry = 0;   // Unix time, 0 = never or not known
+  const char* problem = "";  // ProviderStatus::problem while turned on
+  std::vector<Network> networks;  // ProviderStatus::networks
   std::vector<ProviderChoice> providers;
 };
 
-enum class Result : uint8_t { Ok, InvalidKey, Unsupported, StorageFailed, InvalidServer, UnknownProvider };
+enum class Result : uint8_t {
+  Ok,
+  InvalidKey,
+  Unsupported,
+  StorageFailed,
+  InvalidServer,
+  UnknownProvider,
+  ServerTooLong,
+  ServerNotHttps,
+  ServerHasPath,
+};
 
 // The API's error code for a refused change: "invalid_key", "unsupported",
-// "storage", "invalid_url", "invalid_provider"; nullptr for Ok.
+// "storage", "invalid_url", "invalid_provider", "url_too_long",
+// "url_not_https", "url_path"; nullptr for Ok.
 const char* errorCode(Result result);
 
 constexpr const char* kTailscale = "tailscale";
 constexpr const char* kNetbird = "netbird";
+constexpr const char* kWireguard = "wireguard";
 // NetBird's own management server, for owners with a NetBird cloud account.
 constexpr const char* kNetbirdCloud = "https://api.netbird.io";
 
 constexpr size_t kMaxKeyLength = 120;
 // Whether `key` looks like a key of `provider`. Tailscale: an auth key,
 // "tskey-" then letters, digits and dashes, at most kMaxKeyLength characters
-// in all. NetBird: a setup key, a UUID (8-4-4-4-12 hexadecimal digits).
-bool validKey(const std::string& provider, const std::string& key);
+// in all; with the owner's own Headscale `server`, a Headscale pre-auth key
+// ("hskey-auth-…", or 48 hexadecimal digits before Headscale 0.28). NetBird: a
+// setup key, a UUID (8-4-4-4-12 hexadecimal digits). WireGuard: a client
+// configuration (wireguard.h, which also says what is wrong with it).
+bool validKey(const std::string& provider, const std::string& key, const std::string& server = "");
 
 // Whether `url` can be a NetBird management URL: "https://", a host name or
 // IPv4 address, an optional port, an optional final "/"; kMaxServerLength
@@ -124,14 +176,40 @@ bool validKey(const std::string& provider, const std::string& key);
 constexpr size_t kMaxServerLength = 127;
 bool validServer(const std::string& url);
 
+// Whether `server` can be `provider`'s server, and if not, what is wrong with
+// it. Tailscale: empty (Tailscale's own) or a Headscale server, an address as
+// for validServer() with a host name of kMaxHeadscaleHost characters at most
+// (the client's limit). HTTPS only: the robot reads the server's public key
+// there, and nothing else proves it is the owner's.
+constexpr size_t kMaxHeadscaleHost = 63;
+Result checkServer(const std::string& provider, const std::string& server);
+
+// The host name and the port (443 by default) of a valid server address.
+std::string serverHost(const std::string& url);
+uint16_t serverPort(const std::string& url);
+
+// What the robot's log says of an error of the NetBird client: the client's
+// text, without the names of the owner's servers, which the redacted
+// Diagnostic report hides. Empty when there is none.
+std::string netbirdErrorText(const std::string& error);
+
+// Overwrites a key before letting go of it.
+void wipe(std::string& text);
+
+// Reads a Headscale server's public key from its answer to
+// `GET /key?v=<version>` (the whole HTTP answer, headers included):
+// {"publicKey":"mkey:<64 hexadecimal digits>"}. False when it isn't there.
+bool parseServerKey(const std::string& answer, uint8_t key[32]);
+
 // Whether an IPv4 address (host byte order) is on a tailnet: 100.64.0.0/10,
 // where Tailscale gives each device its address, and NetBird too by default.
 bool isTailnetAddress(uint32_t address);
 
 // Whether a request from `from` (IPv4, host byte order) comes over remote
-// access: from 100.64.0.0/10, or from the private network the robot is on
-// (a NetBird network may use another range).
-bool viaRemoteAccess(const Status& status, uint32_t from);
+// access: from 100.64.0.0/10, from the private network the robot is on (a
+// NetBird or WireGuard network may use another range), or to the robot's
+// address there (`to`, 0 = not known).
+bool viaRemoteAccess(const Status& status, uint32_t from, uint32_t to = 0);
 
 // "a.b.c.d" for an IPv4 address in host byte order, empty for 0.
 std::string addressText(uint32_t address);
@@ -151,7 +229,9 @@ class RemoteAccess {
 
   // The owner turns it on with `provider` and a key from his account there
   // (Settings → Network → Remote access). `server`: NetBird's management URL,
-  // empty for NetBird's cloud; ignored for Tailscale. Saved at once; joining
+  // empty for NetBird's cloud; or the owner's Headscale server for Tailscale,
+  // empty for Tailscale's own; ignored for WireGuard, whose `key` is the whole
+  // configuration. Saved at once; joining
   // happens in the next tick() with Wi-Fi. Another provider, server or key
   // replaces the device the robot joined as.
   Result turnOn(const std::string& provider, const std::string& key, const std::string& server = "");
@@ -171,6 +251,7 @@ class RemoteAccess {
 
  private:
   bool save();
+  bool saveWireguard();
   Provider* find(const std::string& id) const;
   Provider& chosen() const { return *providers_[chosen_]; }
 

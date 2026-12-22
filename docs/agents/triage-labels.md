@@ -22,4 +22,8 @@ Dev agents work from the private tracker and do not read this repository's issue
 
 ## Area labels
 
-- `ha-integration`: the Native Home Assistant integration, whose code lives in [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect) (issues off there, see ADR 0010). Add it when the bug form's area is *Home Assistant integration (HACS)*; fixes are PRs in that repository that reference the issue here as `vistorx/CatWandConnect#N`.
+- `ha-integration`: the Native Home Assistant integration, whose code lives in [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). Its bugs are reported in that repository (ADR 0010), with the same triage labels. The label stays here for the issues opened before that, and for work that spans both repositories. A new integration bug opened here by mistake is transferred there by the maintainer, before `ready-for-dev` is applied.
+
+## References from a pull request
+
+`Fixes #N` closes an issue of the same repository. For an issue of the other one, write its full name: `Fixes vistorx/CatWandConnect#N` or `Fixes vistorx/ha-catwandconnect#N`.

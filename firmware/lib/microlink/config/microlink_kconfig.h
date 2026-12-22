@@ -33,4 +33,5 @@
 #define CONFIG_ML_CTRL_NOISE_PUBKEY_HEX ""
 // Left out on purpose: ML_OTA_ROLLBACK (the robot's own update flow decides
 // whether a firmware is kept), ML_ENABLE_CONFIG_HTTPD (microlink's own web
-// page), ML_ENABLE_CELLULAR, ML_ZERO_COPY_WG, ML_ROUTER_IPV6, ML_CTRL_TLS.
+// page), ML_ENABLE_CELLULAR, ML_ZERO_COPY_WG, ML_ROUTER_IPV6. ML_CTRL_TLS is in
+// microlink_control.h.

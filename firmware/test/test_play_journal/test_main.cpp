@@ -78,6 +78,93 @@ void test_uptime_keeps_counting_past_the_millisecond_counter_wrap() {
   TEST_ASSERT_EQUAL_UINT64(0x100001000ull, rig.clock.uptimeMs());
 }
 
+// --- Local time across summer-time changes ------------------------------------
+
+namespace {
+
+// Europe/Paris: UTC+2 since 2026-03-29, UTC+1 from 2026-10-25 01:00 UTC,
+// UTC+2 again from 2027-03-28 01:00 UTC.
+constexpr uint32_t kAutumnChangeS = 1792890000u;
+constexpr uint32_t kSpringChangeS = 1806195600u;
+
+ZoneOffsets paris() {
+  ZoneOffsets zone;
+  zone.count = 3;
+  zone.entries[0] = {kFridayFourPmS - 7 * 86400, 120};
+  zone.entries[1] = {kAutumnChangeS, 60};
+  zone.entries[2] = {kSpringChangeS, 120};
+  return zone;
+}
+
+}  // namespace
+
+void test_the_offset_follows_the_summer_time_changes_it_was_given() {
+  Rig rig;
+  TEST_ASSERT_TRUE(rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris", paris()));
+  TEST_ASSERT_EQUAL(120, rig.clock.offsetMinutes());
+  TEST_ASSERT_EQUAL(120, rig.clock.offsetAt(kAutumnChangeS - 1));
+  TEST_ASSERT_EQUAL(60, rig.clock.offsetAt(kAutumnChangeS));
+  TEST_ASSERT_EQUAL(120, rig.clock.offsetAt(kSpringChangeS));
+  rig.advanceS(2 * 86400);  // no page opened since Friday
+  TEST_ASSERT_EQUAL(60, rig.clock.offsetMinutes());
+}
+
+void test_without_a_list_the_offset_is_the_one_given() {
+  Rig rig;
+  rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris");
+  rig.advanceS(2 * 86400);
+  TEST_ASSERT_EQUAL(120, rig.clock.offsetMinutes());
+}
+
+void test_the_robot_s_own_zone_wins_over_a_visitor_s() {
+  Rig rig;
+  rig.clock.useZone("Europe/Paris", paris());
+  // A phone abroad, through remote access.
+  TEST_ASSERT_TRUE(rig.clock.set(kFridayFourPmMs, -420, "America/Los_Angeles"));
+  TEST_ASSERT_EQUAL_INT64(kFridayFourPmMs, rig.clock.nowMs());
+  TEST_ASSERT_EQUAL(120, rig.clock.offsetMinutes());
+  TEST_ASSERT_EQUAL_STRING("Europe/Paris", rig.clock.zone().c_str());
+  // The same zone without a list (an older integration) keeps the known changes.
+  rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris");
+  TEST_ASSERT_EQUAL(60, rig.clock.offsetAt(kAutumnChangeS));
+}
+
+void test_the_same_zone_with_a_newer_list_refreshes_it() {
+  Rig rig;
+  ZoneOffsets old;
+  old.count = 1;
+  old.entries[0] = {kFridayFourPmS - 86400, 120};
+  rig.clock.useZone("Europe/Paris", old);
+  rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris", paris());
+  TEST_ASSERT_EQUAL(60, rig.clock.offsetAt(kAutumnChangeS));
+}
+
+void test_the_clock_refuses_a_disordered_or_absurd_list() {
+  Rig rig;
+  ZoneOffsets zone = paris();
+  zone.entries[2].from = zone.entries[1].from;
+  TEST_ASSERT_FALSE(rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris", zone));
+  zone = paris();
+  zone.entries[1].offset = 1000;
+  TEST_ASSERT_FALSE(rig.clock.set(kFridayFourPmMs, 120, "Europe/Paris", zone));
+  TEST_ASSERT_FALSE(rig.clock.isSet());
+}
+
+void test_reads_the_list_from_json() {
+  ZoneOffsets zone;
+  TEST_ASSERT_TRUE(readOffsets(parse("[[1792166400,120],[1792890000,60]]").as<JsonVariantConst>(), zone));
+  TEST_ASSERT_EQUAL(2, zone.count);
+  TEST_ASSERT_EQUAL(120, zone.at(1792889999));
+  TEST_ASSERT_EQUAL(60, zone.at(1792890000));
+  TEST_ASSERT_FALSE(readOffsets(parse("[]").as<JsonVariantConst>(), zone));
+  TEST_ASSERT_FALSE(readOffsets(parse("[[1792166400]]").as<JsonVariantConst>(), zone));
+  TEST_ASSERT_FALSE(readOffsets(parse("[[1792166400,\"x\"]]").as<JsonVariantConst>(), zone));
+  TEST_ASSERT_FALSE(readOffsets(parse("{\"a\":1}").as<JsonVariantConst>(), zone));
+  std::string many = "[[1,0]";
+  for (int i = 2; i <= 13; ++i) many += ",[" + std::to_string(i) + ",0]";
+  TEST_ASSERT_FALSE(readOffsets(parse(many + "]").as<JsonVariantConst>(), zone));  // 13: too many
+}
+
 // --- Recording ----------------------------------------------------------------
 
 void test_records_events_newest_first_with_increasing_ids() {
@@ -157,6 +244,21 @@ void test_events_are_kept_across_a_restart() {
   TEST_ASSERT_TRUE(next.newest(0).thisBoot);
 }
 
+// Stored as numbers: this one is in the owners' journals from now on.
+void test_a_stop_by_the_stop_button_is_kept_with_its_source() {
+  TEST_ASSERT_EQUAL(5, static_cast<int>(Source::StopButton));
+  TEST_ASSERT_EQUAL_STRING("stop_button", sourceName(Source::StopButton));
+  Rig rig;
+  rig.journal.record(What::Stopped, Source::StopButton, Reason::Stow);
+
+  Journal next{rig.storage, rig.clock};
+  next.begin();
+  JsonDocument doc = parse(next.json());
+  TEST_ASSERT_EQUAL_STRING("stopped", doc["events"][0]["what"]);
+  TEST_ASSERT_EQUAL_STRING("stop_button", doc["events"][0]["source"]);
+  TEST_ASSERT_EQUAL_STRING("stow", doc["events"][0]["reason"]);
+}
+
 void test_an_undated_event_from_before_a_restart_has_no_age_and_stays_undated() {
   Rig rig;
   rig.journal.record(What::Started, Source::DeviceInterface);
@@ -217,6 +319,66 @@ void test_sessions_today_counts_starts_dated_once_the_clock_is_set() {
   rig.clock.set(kFridayFourPmMs, 0, "UTC");
   rig.journal.clockSet();
   TEST_ASSERT_EQUAL(1, rig.journal.sessionsToday());
+}
+
+void test_sessions_today_uses_the_offset_each_session_had() {
+  Rig rig;
+  // Sunday 2026-10-25, the 25-hour day. 23:30 on Saturday is 21:30 UTC.
+  rig.clock.set((kAutumnChangeS - 3 * 3600 - 1800) * 1000LL, 120, "Europe/Paris", paris());
+  rig.journal.record(What::Started, Source::DeviceInterface);
+  rig.advanceS(3600);  // 00:30 on Sunday
+  rig.journal.record(What::Started, Source::DeviceInterface);
+  rig.advanceS(23 * 3600 + 1800);  // 23:00 on Sunday, UTC+1
+  TEST_ASSERT_EQUAL(1, rig.journal.sessionsToday());
+  rig.advanceS(3600);
+  TEST_ASSERT_EQUAL(0, rig.journal.sessionsToday());
+}
+
+void test_sessions_today_keeps_counting_past_the_journal_s_capacity() {
+  Rig rig;
+  rig.clock.set(kFridayFourPmMs, 0, "UTC");
+  for (int i = 0; i < 30; ++i) {
+    rig.journal.record(What::Started, Source::HomeAssistantMqtt);
+    rig.journal.record(What::Stopped, Source::HomeAssistantMqtt, Reason::Stop);
+  }
+  TEST_ASSERT_EQUAL(30, rig.journal.sessionsToday());
+
+  FakeClock uptime;  // and across a restart
+  RobotClock clock{uptime};
+  Journal next{rig.storage, clock};
+  next.begin();
+  clock.set(kFridayFourPmMs, 0, "UTC");
+  TEST_ASSERT_EQUAL(30, next.sessionsToday());
+  uptime.advance(24 * 3600 * 1000);
+  TEST_ASSERT_EQUAL(0, next.sessionsToday());
+}
+
+// --- Time since the last session (Rest time) ----------------------------------
+
+void test_time_since_the_last_session_ignores_refusals() {
+  Rig rig;
+  TEST_ASSERT_EQUAL_INT64(-1, rig.journal.sinceLastSessionS());
+  rig.journal.record(What::Started, Source::DeviceInterface);
+  rig.advanceS(600);
+  rig.journal.record(What::Ended, Source::DeviceInterface);
+  rig.advanceS(100);
+  for (int i = 0; i < 60; ++i) rig.journal.record(What::Refused, Source::HomeAssistantMqtt, Reason::Busy);
+  TEST_ASSERT_EQUAL_INT64(100, rig.journal.sinceLastSessionS());
+}
+
+void test_time_since_the_last_session_across_a_restart() {
+  Rig rig;
+  rig.clock.set(kFridayFourPmMs, 0, "UTC");
+  rig.journal.record(What::Started, Source::DeviceInterface);  // then a power cut
+  FakeClock uptime;
+  RobotClock clock{uptime};
+  Journal next{rig.storage, clock};
+  next.begin();
+  TEST_ASSERT_EQUAL_INT64(-1, next.sinceLastSessionS());  // no clock yet
+  clock.set(kFridayFourPmMs + 300000, 0, "UTC");
+  TEST_ASSERT_EQUAL_INT64(300, next.sinceLastSessionS());
+  clock.set(kFridayFourPmMs - 86400000, 0, "UTC");  // the old clock was a day ahead
+  TEST_ASSERT_EQUAL_INT64(-1, next.sinceLastSessionS());
 }
 
 // --- JSON and report ----------------------------------------------------------
@@ -324,17 +486,28 @@ int main() {
   RUN_TEST(test_the_clock_runs_from_the_time_it_was_given);
   RUN_TEST(test_the_clock_refuses_an_implausible_time_offset_or_zone);
   RUN_TEST(test_uptime_keeps_counting_past_the_millisecond_counter_wrap);
+  RUN_TEST(test_the_offset_follows_the_summer_time_changes_it_was_given);
+  RUN_TEST(test_without_a_list_the_offset_is_the_one_given);
+  RUN_TEST(test_the_robot_s_own_zone_wins_over_a_visitor_s);
+  RUN_TEST(test_the_same_zone_with_a_newer_list_refreshes_it);
+  RUN_TEST(test_the_clock_refuses_a_disordered_or_absurd_list);
+  RUN_TEST(test_reads_the_list_from_json);
   RUN_TEST(test_records_events_newest_first_with_increasing_ids);
   RUN_TEST(test_keeps_the_last_50_events);
   RUN_TEST(test_an_event_before_the_clock_is_set_has_its_age_but_no_time);
   RUN_TEST(test_an_event_after_the_clock_is_set_has_its_time);
   RUN_TEST(test_setting_the_clock_dates_the_events_of_this_boot);
   RUN_TEST(test_events_are_kept_across_a_restart);
+  RUN_TEST(test_a_stop_by_the_stop_button_is_kept_with_its_source);
   RUN_TEST(test_an_undated_event_from_before_a_restart_has_no_age_and_stays_undated);
   RUN_TEST(test_a_missing_or_foreign_record_starts_an_empty_journal);
   RUN_TEST(test_sessions_today_is_unknown_without_a_clock);
   RUN_TEST(test_sessions_today_counts_the_starts_of_the_local_day);
   RUN_TEST(test_sessions_today_counts_starts_dated_once_the_clock_is_set);
+  RUN_TEST(test_sessions_today_uses_the_offset_each_session_had);
+  RUN_TEST(test_sessions_today_keeps_counting_past_the_journal_s_capacity);
+  RUN_TEST(test_time_since_the_last_session_ignores_refusals);
+  RUN_TEST(test_time_since_the_last_session_across_a_restart);
   RUN_TEST(test_journal_json_lists_events_newest_first);
   RUN_TEST(test_journal_json_without_a_clock);
   RUN_TEST(test_event_json_for_the_websocket);

@@ -31,6 +31,12 @@
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
 //
+// Stop button: POST /dev-stop-button presses it, once its pin is set in
+// Settings -> Hardware -> Wiring (404 without one).
+// The Schedule (GET/PUT /api/schedule) starts empty; SCHEDULE=1 starts with a
+// few Time slots. Slots really start a session (with CALIBRATED=1), or journal
+// why not, once a page has given the time.
+//
 // The simulation is rough: it moves the axes at constant speed within the
 // limits and accepts settings with only basic checks. Safety behaviour is
 // specified and tested in the Robot core, not here.
@@ -93,14 +99,32 @@ const cameraRelayed = () => RELAY_AVAILABLE && !!camera.address && /^http:\/\//i
 // As GET /api/camera: never the login, only whether one is saved.
 const cameraView = () => ({ address: camera.address, mode: camera.mode, relay: camera.relay,
   credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
+// The address's host and port as lib/camera reads them, null when it has none.
+function cameraHost(address) {
+  const authority = (/^https?:\/\/([^/?#]*)/i.exec(address) || ['', ''])[1].replace(/^.*@/, '');
+  const [, ipv6, name, port] = /^(?:\[([^\]]*)\]|([^:]*))(.*)$/.exec(authority);
+  return ipv6 || (name && name[0] !== '[') ? { host: (ipv6 || name).toLowerCase(), port } : null;
+}
+function sameCamera(a, b) {
+  const key = address => {
+    const https = /^https:/i.test(address);
+    const { host, port } = cameraHost(address);
+    return [https, host, Number(port.slice(1)) || (https ? 443 : 80)].join();
+  };
+  return !!a && !!b && key(a) === key(b);
+}
+// Only complete %XX are decoded, the rest stays as typed.
+const percentDecoded = text => text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 // lib/camera's rules (applyUpdate): empty, or http(s):// with a host, printable
 // ASCII without spaces, quotes or angle brackets, at most 200 characters; a
 // login in the address moves to the login fields; an empty user name or
-// password keeps the saved one; a login needs PSRAM and http://.
+// password keeps the saved one, as long as the scheme, host and port stay the
+// same; a login needs PSRAM and http:// (a typed one is refused without them,
+// a saved one is dropped).
 function putCamera(body) {
   let address = body.address;
   if (typeof address !== 'string' || address.length > 200
-    || (address && (!/^https?:\/\/([^/?#@]*@)?[^/?#:@]+/i.test(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
+    || (address && (!cameraHost(address) || /[^\x21-\x7e]|["'<>\\`]/.test(address)))) {
     return [400, { error: 'invalid_camera_address' }];
   }
   if (body.mode !== undefined && !['stream', 'snapshot'].includes(body.mode)) return [400, { error: 'invalid_camera_mode' }];
@@ -108,12 +132,12 @@ function putCamera(body) {
   const next = { address, mode: body.mode ?? 'stream', relay: body.relay ?? (camera.address ? camera.relay : true),
     user: '', password: '' };
   if (address) {
-    if (body.credentials !== false) Object.assign(next, { user: camera.user, password: camera.password });
-    const inline = /^(https?:\/\/)([^/?#@]*)@/i.exec(address);
+    if (body.credentials !== false && sameCamera(camera.address, address)) Object.assign(next, { user: camera.user, password: camera.password });
+    const inline = /^(https?:\/\/)([^/?#]*)@/i.exec(address);
     if (inline) {
       const [user, ...rest] = inline[2].split(':');
-      Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: decodeURIComponent(user),
-        password: decodeURIComponent(rest.join(':')) });
+      Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: percentDecoded(user),
+        password: percentDecoded(rest.join(':')) });
     }
     if (body.user) next.user = body.user;
     if (body.password) next.password = body.password;
@@ -122,6 +146,10 @@ function putCamera(body) {
       || (!next.user && next.password)) return [400, { error: 'invalid_camera_user' }];
     if (typeof next.password !== 'string' || next.password.length > 64 || !printable(next.password)) {
       return [400, { error: 'invalid_camera_password' }];
+    }
+    const typed = !!(inline || body.user || body.password);
+    if (next.user && !typed && !(RELAY_AVAILABLE && /^http:\/\//i.test(next.address))) {
+      Object.assign(next, { user: '', password: '' });
     }
     if (next.user) {
       if (!RELAY_AVAILABLE) return [400, { error: 'camera_relay_unsupported' }];
@@ -143,7 +171,15 @@ function relayCamera(request, response) {
   const release = () => { if (!released) { released = true; relayViewers--; } };
   const headers = { 'User-Agent': 'CatWandConnect' };
   if (camera.user) headers.Authorization = `Basic ${Buffer.from(`${camera.user}:${camera.password}`).toString('base64')}`;
-  const upstream = httpGet(camera.address, { headers, timeout: 3000 }, answer => {
+  let target;
+  try {
+    target = new URL(camera.address);
+  } catch {  // a port that isn't one, for example
+    release();
+    return fail(404, 'camera_not_relayed');
+  }
+  const upstream = httpGet(target, { headers, timeout: 3000 }, answer => {
+    upstream.setTimeout(10000);  // the robot ends a stalled image after 10 s
     const type = answer.headers['content-type'] || '';
     const error = answer.statusCode === 401 || answer.statusCode === 403 ? 'camera_auth'
       : answer.statusCode < 200 || answer.statusCode > 299 || !/^(image|multipart)\//i.test(type) ? 'camera_bad_response' : '';
@@ -172,20 +208,28 @@ function relayCamera(request, response) {
 // (remote.html) can show every state; NetBird setup keys are UUIDs, so there
 // the words go in hexadecimal: a key starting with "E" expires, with "0"
 // errs, with "5" stays slow.
+// With the owner's own Headscale server (managementUrl), keys are hskey-auth-…
+// and a server name containing "down" stays connecting with the problem
+// server_unreachable.
+// With WireGuard the key is a client configuration, checked like on the robot,
+// and the server's name (Endpoint) decides: "down" ends in error with
+// no_handshake, "unknown" stays connecting with server_not_found; a tunnel
+// address in 192.168.1.0/24 (the simulated home) gives overlaps_home, and
+// AllowedIPs with 192.168.0.0/16 connects with ranges_left_out.
 // REMOTE=<state> starts in that state (off, connecting, connected_direct,
-// connected_relay, key_expired, error, unsupported, restart_required);
-// REMOTE_PROVIDER=netbird starts with NetBird chosen; REMOTE_VIA=1 treats
+// connected_relay, connected, key_expired, error, unsupported,
+// restart_required); REMOTE_PROVIDER=netbird or wireguard starts with it chosen; REMOTE_VIA=1 treats
 // every request as coming over remote access, so a firmware update asks for
 // its second confirmation and the wizard offers the home-screen tip.
 // REMOTE_EXPIRY_DAYS=<n> makes the robot's key expire in n days (default 180,
 // negative = already past, `never` = no expiry), for the main screen's banner.
 // Like the robot, NetBird's client starts once per boot: once it ran, a new
 // start shows restart_required for 3 s (the simulated restart), then connects.
-const REMOTE_ADDRESS = { tailscale: '100.101.102.103', netbird: '100.92.4.7' };
+const REMOTE_ADDRESS = { tailscale: '100.101.102.103', netbird: '100.92.4.7', wireguard: '10.8.0.5' };
 const NETBIRD_CLOUD = 'https://api.netbird.io';
 const EXPIRY_DAYS = process.env.REMOTE_EXPIRY_DAYS ?? '180';
 const remoteExpiry = EXPIRY_DAYS === 'never' ? null : Math.floor(Date.now() / 1000 + Number(EXPIRY_DAYS) * 86400);
-const remoteProvider = process.env.REMOTE_PROVIDER === 'netbird' ? 'netbird' : 'tailscale';
+const remoteProvider = ['netbird', 'wireguard'].includes(process.env.REMOTE_PROVIDER) ? process.env.REMOTE_PROVIDER : 'tailscale';
 let remote = { enabled: false, state: 'off', key: '', since: 0, provider: remoteProvider,
   server: remoteProvider === 'netbird' ? NETBIRD_CLOUD : '' };
 if (process.env.REMOTE) {
@@ -198,8 +242,57 @@ const viaRemote = () => process.env.REMOTE_VIA === '1';
 const REMOTE_OUTCOMES = {
   tailscale: [['expired', 'key_expired'], ['error', 'error'], ['direct', 'connected_direct'], ['slow', 'connecting']],
   netbird: [[/^E/i, 'key_expired'], [/^0/, 'error'], [/^5/, 'connecting']],
+  wireguard: [[/^address\s*=\s*192\.168\.1\./im, 'error'], [/^endpoint\s*=.*down/im, 'error'], [/^endpoint\s*=.*unknown/im, 'connecting'], [/^/, 'connected']],
 };
-const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i };
+const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, wireguard: null };
+// What is wrong with a WireGuard configuration, null when nothing is
+// (lib/remote_access/wireguard.cpp, simplified).
+function wireguardError(text) {
+  if (text.length > 4096) return 'wg_too_long';
+  const lines = text.split(/\r?\n/).map(l => l.replace(/[#;].*/, '').trim()).filter(Boolean);
+  if (!lines.length) return 'wg_empty';
+  const key = v => /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(v || '');
+  const range = v => /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(v) && v.split(/[./]/).every((n, i) => Number(n) <= (i < 4 ? 255 : 32));
+  const c = { interface: {}, peer: {} };
+  let section = null, peers = 0;
+  for (const line of lines) {
+    if (line[0] === '[') {
+      section = { '[interface]': 'interface', '[peer]': 'peer' }[line.toLowerCase()];
+      if (!section) return 'wg_syntax';
+      if (section === 'peer' && ++peers > 1) return 'wg_several_peers';
+      continue;
+    }
+    const [, name, value] = line.match(/^([^=]+?)\s*=\s*(.*)$/) || [];
+    if (!name || !section) return 'wg_syntax';
+    const k = name.toLowerCase();
+    c[section][k] = c[section][k] && ['address', 'allowedips'].includes(k) ? `${c[section][k]},${value}` : value;
+  }
+  const v4 = list => (list || '').split(',').map(s => s.trim()).filter(s => s && !s.includes(':'));
+  const { interface: i, peer: p } = c;
+  if (!key(i.privatekey)) return 'wg_private_key';
+  const addresses = v4(i.address);
+  if (!addresses.length) return 'wg_no_address';
+  if (!addresses.every(range)) return 'wg_address';
+  if (addresses.length > 1) return 'wg_several_addresses';
+  for (const [value, min, max] of [[i.listenport, 0, 65535], [i.mtu, 576, 1420], [p.persistentkeepalive === 'off' ? 0 : p.persistentkeepalive, 0, 65535]]) {
+    if (value !== undefined && !(/^\d+$/.test(value) && value >= min && value <= max)) return 'wg_number';
+  }
+  if (!peers) return 'wg_no_peer';
+  if (!key(p.publickey)) return 'wg_public_key';
+  if (p.presharedkey !== undefined && !key(p.presharedkey)) return 'wg_preshared_key';
+  if (!p.endpoint) return 'wg_no_endpoint';
+  if (/^\[|^[^/]*:[^/]*:/.test(p.endpoint)) return 'wg_endpoint_ipv6';
+  const [, port] = p.endpoint.match(/^[A-Za-z0-9._-]{1,100}:(\d{1,5})$/) || [];
+  if (!port || port < 1 || port > 65535) return 'wg_endpoint';
+  const allowed = v4(p.allowedips);
+  if (!allowed.length) return 'wg_no_allowed_ips';
+  if (!allowed.every(range)) return 'wg_allowed_ips';
+  if (allowed.length > 8) return 'wg_too_many_ranges';
+  const wide = r => Number(r.split('/')[1] ?? 32) < 8;
+  if (Number(addresses[0].split('/')[1] ?? 32) === 32 && allowed.every(wide)) return 'wg_allowed_everything';
+  return null;
+}
+const HEADSCALE_KEY = /^(?!tskey-)(?!hskey-(?!auth-))[A-Za-z0-9_-]{16,120}$/;
 const REMOTE_SERVER = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/;
 const remoteAvailable = () => remote.state !== 'unsupported';
 function remoteView() {
@@ -208,32 +301,51 @@ function remoteView() {
     remote.since = Date.now();
     netbirdRan = remote.provider === 'netbird';
   }
-  if (remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
+  const down = remote.provider === 'tailscale' && /down/.test(remote.server) && remote.state === 'connecting';
+  if (!down && remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
     const outcome = REMOTE_OUTCOMES[remote.provider].find(([word]) => (word instanceof RegExp ? word.test(remote.key) : remote.key.includes(word)));
     remote.state = (outcome || [])[1] || 'connected_relay';
   }
   const connected = remote.state.startsWith('connected');
   return { enabled: remote.enabled, state: remote.state, provider: remote.provider, managementUrl: remote.server,
-    providers: ['tailscale', 'netbird'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
+    providers: ['tailscale', 'netbird', 'wireguard'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
     address: connected ? REMOTE_ADDRESS[remote.provider] : '', deviceName: info().hostname.replace(/\.local$/, ''),
     keyExpiry: connected && remote.provider === 'tailscale' ? remoteExpiry : null, routes: remote.provider === 'tailscale',
+    problem: down && Date.now() - remote.since > 3000 ? 'server_unreachable' : wireguardProblem(),
     viaRemoteAccess: viaRemote() };
+}
+function wireguardProblem() {
+  if (remote.provider !== 'wireguard') return null;
+  if (remote.state === 'error') return /^address\s*=\s*192\.168\.1\./im.test(remote.key) ? 'overlaps_home' : 'no_handshake';
+  if (remote.state === 'connecting' && /^endpoint\s*=.*unknown/im.test(remote.key)) return 'server_not_found';
+  return remote.state === 'connected' && remote.key.includes('192.168.0.0/16') ? 'ranges_left_out' : null;
+}
+// What is wrong with an own server's address, like the robot (lib/remote_access).
+function serverError(provider, server) {
+  if (provider === 'netbird') return server.length > 127 || !REMOTE_SERVER.test(server) ? 'invalid_url' : null;
+  if (!server) return null;
+  if (!server.startsWith('https://')) return 'url_not_https';
+  if (/^https:\/\/[^/]*\/./.test(server)) return 'url_path';
+  if (server.slice(8).split(/[:/]/)[0].length > 63 || server.length > 127) return 'url_too_long';
+  return REMOTE_SERVER.test(server) ? null : 'invalid_url';
 }
 function putRemote(body) {
   if (typeof body.enabled !== 'boolean') return [400, { error: 'invalid_request' }];
   const key = typeof body.key === 'string' ? body.key : '';
   const provider = body.provider ?? remote.provider;
   if (!(provider in REMOTE_KEYS)) return [400, { error: 'invalid_provider' }];
-  let server = '';
-  if (provider === 'netbird') {
-    server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
-    server ||= NETBIRD_CLOUD;
-  }
+  let server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
+  if (provider === 'netbird') server ||= NETBIRD_CLOUD;
+  if (provider === 'wireguard') server = '';  // in its configuration
   const sameDevice = remote.enabled && provider === remote.provider && server === remote.server;
   if (body.enabled && !remoteAvailable()) return [400, { error: 'unsupported' }];
+  const wrong = serverError(provider, server);
+  if (body.enabled && wrong) return [400, { error: wrong }];
   if (body.enabled && !key && !sameDevice) return [400, { error: 'key_required' }];
-  if (body.enabled && key && !REMOTE_KEYS[provider].test(key)) return [400, { error: 'invalid_key' }];
-  if (body.enabled && provider === 'netbird' && (server.length > 127 || !REMOTE_SERVER.test(server))) return [400, { error: 'invalid_url' }];
+  if (body.enabled && key && provider === 'wireguard') {
+    const error = wireguardError(key);
+    if (error) return [400, { error }];
+  } else if (body.enabled && key && !(provider === 'tailscale' && server ? HEADSCALE_KEY : REMOTE_KEYS[provider]).test(key)) return [400, { error: 'invalid_key' }];
   if (!body.enabled) remote = { ...remote, enabled: false, state: 'off', key: '', since: 0 };
   else if (key) {
     remote = { enabled: true, state: netbirdRan ? 'restart_required' : 'connecting', key, since: Date.now(), provider, server };
@@ -285,7 +397,7 @@ function authorized(request) {
 }
 
 const PROTECTED = new Set(['POST /api/calibration', 'POST /api/speed-tuning', 'PUT /api/hardware', 'PUT /api/device', 'PUT /api/auth/pin',
-  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera']);
+  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'PUT /api/schedule']);
 let startedAt = Date.now();
 let firmwareVersion = process.env.VERSION || '0.0.0-dev (simulator)';
 let channel = null;  // the Update channel; null = never set, follows the firmware
@@ -326,6 +438,7 @@ function info() {
 let hardware = {
   chip: 'ESP32',
   allowedPins: [4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33],
+  stopButtonPin: null,
   axes: { horizontal: { pin: 18, inverted: false, minPulse: 400, maxPulse: 2200 },
     vertical: { pin: 19, inverted: false, minPulse: 600, maxPulse: 2400 } },
 };
@@ -339,6 +452,13 @@ function putHardware(body) {
     if (a.minPulse < 300 || a.maxPulse > 2700 || a.minPulse + 500 > a.maxPulse) return [400, { error: 'pulse_out_of_range', axis }];
   }
   if (next.axes.horizontal.pin === next.axes.vertical.pin) return [400, { error: 'pin_duplicate', axis: 'vertical' }];
+  if ('stopButtonPin' in body) next.stopButtonPin = body.stopButtonPin;  // left out: unchanged; null: none
+  if (next.stopButtonPin !== null) {
+    if (!next.allowedPins.includes(next.stopButtonPin)) return [400, { error: 'stop_button_pin_not_allowed' }];
+    if ([next.axes.horizontal.pin, next.axes.vertical.pin].includes(next.stopButtonPin)) {
+      return [400, { error: 'stop_button_pin_duplicate' }];
+    }
+  }
   const reset = ['horizontal', 'vertical'].some(axis => ['inverted', 'minPulse', 'maxPulse']
     .some(key => next.axes[axis][key] !== hardware.axes[axis][key]));
   if (reset) robot.settings.calibrated = false;
@@ -513,7 +633,7 @@ function journalEvent(e) {
 
 function sessionsToday() {
   if (!robotClock) return null;
-  const day = s => Math.floor((s + robotClock.offset * 60) / 86400);
+  const day = s => Math.floor((s + offsetAt(s) * 60) / 86400);
   const today = day(clockNowS());
   return journal.filter(e => e.what === 'started' && e.at && day(e.at) === today).length;
 }
@@ -527,20 +647,140 @@ function record(what, reason = null, source = commandSource) {
 }
 
 function journalView() {
-  return [200, { clock: { set: !!robotClock, offset: robotClock?.offset ?? null, zone: robotClock?.zone ?? null },
+  return [200, { clock: { set: !!robotClock, offset: robotClock ? offsetAt(clockNowS()) : null, zone: robotClock?.zone ?? null },
     sessionsToday: sessionsToday(), events: journal.slice().reverse().map(journalEvent) }];
 }
 
 function setTime(body) {
-  const { epochMs, offset, zone = '' } = body;
+  const { epochMs, offset, zone = '', offsets } = body;
   if (typeof epochMs !== 'number' || !Number.isInteger(offset)) return [400, { error: 'invalid_request' }];
   if (epochMs < 1704067200000 || epochMs >= 4102444800000 || offset < -720 || offset > 840
-    || typeof zone !== 'string' || zone.length > 64 || !/^[A-Za-z0-9/_+-]*$/.test(zone)) return [400, { error: 'invalid_time' }];
-  robotClock = { epochMs, at: Date.now(), offset, zone };
+    || typeof zone !== 'string' || zone.length > 64 || !/^[A-Za-z0-9/_+-]*$/.test(zone)
+    || (offsets !== undefined && !validOffsets(offsets))) return [400, { error: 'invalid_time' }];
+  robotClock = { epochMs, at: Date.now(), offsets: offsets ?? [[0, offset]], zone };
+  // The robot's own zone, saved with the Schedule, wins over a visitor's.
+  if (schedule.zone && (schedule.zone !== zone || !offsets)) Object.assign(robotClock, { zone: schedule.zone, offsets: schedule.offsets });
   const now = clockNowS();
   for (const e of journal) if (e.uptime !== null && !e.at) e.at = now - (bootS() - e.uptime);
   return [200, { set: true, sessionsToday: sessionsToday() }];
 }
+
+// --- Schedule (lib/schedule) ----------------------------------------------------
+
+const validOffsets = list => Array.isArray(list) && list.length >= 1 && list.length <= 12
+  && list.every((pair, i) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger)
+    && pair[1] >= -720 && pair[1] <= 840 && (i === 0 || pair[0] > list[i - 1][0]));
+const offsetAt = s => robotClock.offsets.reduce((found, [from, offset]) => (from <= s ? offset : found), robotClock.offsets[0][1]);
+const minutesOf = text => (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(text) ? Number(text.slice(0, 2)) * 60 + Number(text.slice(3)) : -1);
+
+let schedule = { enabled: true, automatic: true, slots: [], restMinutes: 30, dailyLimit: 8,
+  quietHours: { enabled: false, from: '22:00', to: '07:00' }, zone: '', offsets: [] };
+if (process.env.SCHEDULE === '1') {
+  schedule.slots = [{ start: '18:00', days: 127, minutes: 15 }, { start: '10:00', days: 96, minutes: null }];
+}
+let scheduleLastS = -1;  // the clock at the last tick
+const scheduleDone = new Set();
+
+function isQuiet(minute) {
+  if (!schedule.quietHours.enabled) return false;
+  const from = minutesOf(schedule.quietHours.from);
+  const to = minutesOf(schedule.quietHours.to);
+  return from < to ? minute >= from && minute < to : minute >= from || minute < to;
+}
+
+// When the local clock first shows `minute` on that local day; undefined in the skipped hour.
+const startOf = (day, minute) => robotClock.offsets.map(([, offset]) => ({ offset, s: day * 86400 + (minute - offset) * 60 }))
+  .filter(({ offset, s }) => offsetAt(s) === offset).map(({ s }) => s).sort((a, b) => a - b)[0];
+
+// Every start of the slots, over `days` local days from today: [start, slot].
+function starts(days) {
+  const now = clockNowS();
+  const today = Math.floor((now + offsetAt(now) * 60) / 86400);
+  const list = [];
+  for (let day = today; day <= today + days; day++) {
+    for (const slot of schedule.slots) {
+      if (!(slot.days & (1 << ((day + 3) % 7)))) continue;
+      const start = startOf(day, minutesOf(slot.start));
+      if (start !== undefined && !scheduleDone.has(start)) list.push([start, slot]);
+    }
+  }
+  return list.sort((a, b) => a[0] - b[0]);
+}
+
+function nextStart() {
+  if (!robotClock || !schedule.enabled || !schedule.automatic) return null;
+  const now = clockNowS();
+  return starts(14).find(([start, slot]) => start > now && !isQuiet(minutesOf(slot.start)))?.[0] ?? null;
+}
+
+function scheduleView() {
+  const { offsets, ...view } = schedule;
+  return [200, { ...view, clockSet: !!robotClock, next: nextStart() }];
+}
+
+function putSchedule(body) {
+  const next = { ...schedule, ...Object.fromEntries(['enabled', 'automatic', 'restMinutes', 'dailyLimit']
+    .filter(key => body[key] !== undefined).map(key => [key, body[key]])) };
+  const refuse = error => [400, { error }];
+  if (typeof next.enabled !== 'boolean' || typeof next.automatic !== 'boolean') return refuse('invalid_request');
+  if (body.slots !== undefined) {
+    if (!Array.isArray(body.slots)) return refuse('invalid_request');
+    if (body.slots.length > 8) return refuse('too_many_slots');
+    for (const { start, days, minutes = null } of body.slots) {
+      if (minutesOf(start) < 0) return refuse('slot_start_invalid');
+      if (!(Number.isInteger(days) && days >= 1 && days <= 127)) return refuse('slot_days_invalid');
+      if (minutes !== null && !validMinutes(minutes)) return refuse('slot_minutes_invalid');
+    }
+    next.slots = body.slots.map(({ start, days, minutes = null }) => ({ start, days, minutes }));
+    if (next.slots.some((a, i) => next.slots.some((b, j) => j < i && a.start === b.start && (a.days & b.days)))) {
+      return refuse('slot_duplicate');
+    }
+  }
+  const within = (value, high) => Number.isInteger(value) && value >= 0 && value <= high;
+  if (!within(next.restMinutes, 240)) return refuse('rest_time_out_of_range');
+  if (!within(next.dailyLimit, 50)) return refuse('daily_limit_out_of_range');
+  next.quietHours = { ...schedule.quietHours, ...body.quietHours };
+  const quiet = next.quietHours;
+  if (minutesOf(quiet.from) < 0 || minutesOf(quiet.to) < 0 || (quiet.enabled && quiet.from === quiet.to)) {
+    return refuse('quiet_hours_invalid');
+  }
+  if (body.zone !== undefined && (body.zone !== schedule.zone || body.offsets !== undefined)) {
+    if (!/^[A-Za-z0-9/_+-]{1,64}$/.test(body.zone) || !validOffsets(body.offsets)) return refuse('invalid_zone');
+    Object.assign(next, { zone: body.zone, offsets: body.offsets });
+  }
+  schedule = next;
+  if (robotClock && schedule.zone) Object.assign(robotClock, { zone: schedule.zone, offsets: schedule.offsets });
+  return scheduleView();
+}
+
+// Seconds since the last Play session ended, for the Rest time.
+function sinceLastSession() {
+  const last = journal.findLast(e => e.what !== 'refused' && e.at);
+  return last && last.at <= clockNowS() ? clockNowS() - last.at : Infinity;
+}
+
+setInterval(() => {
+  if (!robotClock) return;
+  const now = clockNowS();
+  const last = scheduleLastS;
+  scheduleLastS = now;
+  if (last < 0 || now <= last || now - last > 60 || Math.floor(now / 60) === Math.floor(last / 60) || !schedule.enabled) return;
+  const start = now - now % 60;
+  const slot = starts(0).find(([s]) => s === start)?.[1];
+  if (!slot) return;
+  scheduleDone.add(start);
+  if (robot.activity === 'playing') return;  // it carries on
+  const refused = !schedule.automatic ? 'automatic_off' : isQuiet(minutesOf(slot.start)) ? 'quiet_hours'
+    : !robot.settings.calibrated ? 'not_calibrated' : robot.activity !== 'idle' ? 'busy'
+      : schedule.dailyLimit && sessionsToday() >= schedule.dailyLimit ? 'daily_limit'
+        : sinceLastSession() + 30 < schedule.restMinutes * 60 ? 'rest_time' : null;
+  commandSource = 'schedule';
+  const own = robot.settings.sessionMinutes;
+  if (refused) record('refused', refused);
+  else play({ action: 'start', sessionMinutes: slot.minutes ?? own });
+  robot.settings.sessionMinutes = own;  // a slot's duration isn't the Session duration
+  commandSource = 'device_interface';
+}, 250);
 
 // Reports a Play session that stops early, like Robot::leavePlay.
 function leavePlay(reason) {
@@ -694,6 +934,7 @@ function state() {
     activity: robot.activity, held: robot.activity !== 'idle', playSpeed: robot.settings.playSpeed,
     calibrated: robot.settings.calibrated, calibration: robot.calibration.step, name: deviceName,
     sessionMinutes: robot.settings.sessionMinutes, sessionsToday: sessionsToday(),
+    schedule: { enabled: schedule.enabled, automatic: schedule.automatic, next: nextStart() },
     ...(robot.activity === 'tuning_speed' ? { tuning: tuningView() } : {}),
     ...(robot.activity === 'playing' ? { play: { remaining: playView().remaining } } : {}) };
 }
@@ -740,6 +981,14 @@ function stow(quiet = false) {
   robot.calibration.step = 'none';
   robot.command = { horizontal: 0, vertical: 0 };
   robot.activity = 'stowing';
+}
+
+// Robot::pressStopButton: Stows from any activity, except during a Stow.
+function pressStopButton() {
+  if (hardware.stopButtonPin === null) return [404, { error: 'not_found' }];
+  commandSource = 'stop_button';
+  if (robot.activity !== 'stowing') stow();
+  return [202, {}];
 }
 
 const clampUnit = value => Math.max(-1, Math.min(1, Number(value) || 0));
@@ -837,10 +1086,13 @@ const API = {
   'GET /api/speed-tuning': () => [200, tuningView()],
   'POST /api/speed-tuning': speedTuning,
   'POST /api/stow': () => { stow(); return [202, {}]; },
+  'POST /dev-stop-button': pressStopButton,
   'POST /api/position': position,
   'GET /api/play': () => [200, playView()],
   'GET /api/journal': journalView,
   'POST /api/time': setTime,
+  'GET /api/schedule': scheduleView,
+  'PUT /api/schedule': putSchedule,
   'POST /api/play': play,
   // HOTSPOT=1 simulates a robot on its setup hotspot, with no internet on the phone.
   'GET /api/wifi/status': () => [200, wifiStatus()],
@@ -968,13 +1220,13 @@ const server = createServer(async (request, response) => {
 // A Diagnostic report shaped like the robot's (lib/diagnostics), for UI work.
 function remoteReport(full) {
   const r = remoteView();
-  const words = { off: 'off', connecting: 'connecting', connected_direct: 'connected directly',
+  const words = { off: 'off', connecting: 'connecting', connected: "connected to the owner's server", connected_direct: 'connected directly',
     connected_relay: 'connected through the relay', key_expired: 'key expired, a new key is needed',
     error: 'error, retrying', unsupported: 'needs a board with PSRAM', restart_required: 'restarting the robot to start it' };
   if (r.state === 'off' || r.state === 'unsupported') return `Remote access: ${words[r.state]}\n`;
-  const selfHosted = r.provider === 'netbird' && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
+  const selfHosted = r.managementUrl && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
   let text = `Remote access: ${words[r.state]} (${r.provider}${selfHosted})\n`;
-  if (r.address) text += `Remote access address: ${full ? r.address : `<${r.provider === 'netbird' ? 'netbird' : 'tailnet'}-ip>`} (${r.deviceName})\n`;
+  if (r.address) text += `Remote access address: ${full ? r.address : `<${{ netbird: 'netbird', wireguard: 'wireguard' }[r.provider] || 'tailnet'}-ip>`} (${r.deviceName})\n`;
   if (r.keyExpiry) text += `Remote access key expires: ${new Date(r.keyExpiry * 1000).toISOString().slice(0, 10)}\n`;
   return text;
 }

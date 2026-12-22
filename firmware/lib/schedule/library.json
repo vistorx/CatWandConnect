@@ -1,0 +1,6 @@
+{
+  "name": "schedule",
+  "version": "0.0.0",
+  "description": "The Schedule: which Time slot is due, when the next one starts, and the guards of automatic Play session starts. Pure C++17.",
+  "license": "GPL-3.0-or-later"
+}

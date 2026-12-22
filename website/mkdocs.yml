@@ -175,6 +175,7 @@ nav:
               - adr/0014-firmware-runs-on-arduino-esp32-3.md
               - adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md
               - adr/0016-the-robot-relays-the-camera-image.md
+              - adr/0017-the-browser-works-out-the-summer-time-changes.md
           - Agent conventions:
               - agents/index.md
               - agents/domain.md

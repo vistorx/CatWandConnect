@@ -158,6 +158,29 @@ Branche la carte de déclenchement sur le chargeur : la LED de la carte s'allume
 
 ![Toute la chaîne sur la table : le câble USB-C dans la carte de déclenchement, le convertisseur, les connecteurs à levier avec les deux prises des servos, et la carte ESP32 avec sa LED allumée.](../media/photos/wiring-step-15-power-test.jpg)
 
+<details markdown="1">
+<summary>Facultatif : un bouton d'arrêt sur le robot</summary>
+
+### Bouton d'arrêt
+
+Un petit bouton-poussoir qui range la baguette aussitôt, sans téléphone. Tu peux l'ajouter maintenant ou plus tard ; sans lui, le robot marche pareil.
+
+**C'est un confort, pas un arrêt d'urgence :** il demande au robot de se ranger et ne coupe pas l'alimentation des servos. Pour couper le courant, débranche le chargeur.
+
+**Les pièces imprimées actuelles n'ont pas de trou pour lui.** Perce-le toi-même (12 mm pour un bouton de 12 mm) ou laisse le bouton hors du corps. Il n'a pas encore été testé avec un vrai bouton : [raconte-nous](../SUPPORT.fr.md).
+
+Il te faut un bouton-poussoir momentané de 12 mm (il remonte quand tu le relâches ; pas un modèle à verrouillage) et deux fils avec un connecteur Dupont femelle.
+
+1. Débranche le chargeur.
+2. Soude un fil sur chaque patte du bouton. S'il a plus de deux pattes, prends les deux marquées **NO** et **C** (normalement ouvert).
+3. Enfiche un fil sur une broche **GND** libre de la carte et l'autre sur un GPIO libre : **GPIO 27** sur un ESP32, **GPIO 6** sur un S3 ou un C3, par exemple. Le sens n'a pas d'importance ; pas besoin de résistance. Ne branche jamais le bouton sur le 5 V ou le 3,3 V.
+4. Une fois le logiciel installé, choisis cette broche dans **Réglages → Matériel → Câblage → Bouton d'arrêt → Broche du bouton** et enregistre. Le robot redémarre ; la calibration est gardée.
+5. Déplace la baguette avec le joystick, relâche, puis appuie sur le bouton : la baguette revient à sa position de repos.
+
+S'il ne se passe rien, vérifie la broche dans les Réglages et les deux fils. Un bouton maintenu pendant le démarrage du robot ne fait rien tant que tu ne l'as pas relâché une fois.
+
+</details>
+
 L'électronique est prête. Ensuite : [Installer le logiciel](install.fr.md), puis [Assembler le robot](assembly.fr.md).
 
 ## Détails, pour d'autres montages et pour plus tard
@@ -180,11 +203,9 @@ La sortie 5 V du convertisseur abaisseur alimente les deux servos et la carte. C
 | Broche 5V / VIN de la carte | +5 V |
 | Broche GND de la carte | GND |
 
-Utilise un petit bornier, un connecteur type Wago ou une plaque à trous comme « rails » +5 V et GND sur lesquels tout se branche.
-
 ![Câblage : un chargeur USB-C (30–45 W) alimente une carte de déclenchement PD réglée sur 20 V, qui alimente un convertisseur abaisseur réglé sur 5 V ; le convertisseur alimente un rail +5 V et un rail GND ; les fils rouge et marron des deux servos et les broches 5V et GND de la carte se branchent sur les rails ; le GPIO 18 va au fil orange du servo horizontal et le GPIO 19 à celui du servo vertical ; un condensateur est placé entre les rails, près des servos.](images/wiring.svg)
 
-- La carte prend son alimentation sur sa broche **5V/VIN**. Le firmware pilote les servos avec des impulsions PWM à 50 Hz ; la carte envoie seulement les signaux.
+- La carte prend son alimentation sur sa broche **5V/VIN**. Elle n'envoie aux servos que leurs signaux.
 - Ne branche l'USB de la carte sur un ordinateur que pour flasher ou lire les logs. La plupart des cartes ont une diode qui empêche le 5 V externe de remonter vers l'ordinateur, mais pas toutes : si tu n'es pas sûr de la tienne, débranche d'abord le chargeur USB-C.
 
 </details>
@@ -210,7 +231,7 @@ Règle les deux cartes **avant** de brancher les servos ou la carte :
 
 ### Choisir le chargeur
 
-Prends un bon chargeur USB-C PD qui propose le 20 V : **30 W minimum, 45 W c'est beaucoup mieux**. Deux MG996R peuvent tirer chacun plus de 1 A quand ils forcent, et les deux cartes perdent un peu de puissance en la convertissant. 30 W suffit ; 45 W laisse de la marge pour que le chargeur ne coupe pas quand les deux servos démarrent ensemble.
+Prends un bon chargeur USB-C PD qui propose le 20 V : **30 W minimum, 45 W c'est beaucoup mieux**, pour qu'il ne coupe pas quand les deux servos démarrent ensemble.
 
 </details>
 
@@ -221,9 +242,8 @@ Prends un bon chargeur USB-C PD qui propose le 20 V : **30 W minimum, 45 W c'est
 
 - **Masse commune.** Le GND de la carte doit être relié au − de la sortie du convertisseur, sinon les servos tremblent ou ignorent le signal.
 - **N'alimente jamais les servos par la carte.** Ni par sa broche 3,3 V, ni par sa broche 5 V quand elle est alimentée par l'USB. Un MG996R peut tirer plus de 1 A quand il force.
-- **Dimensionne l'alimentation.** Prévois 5 A ou plus en 5 V pour deux MG996R : un convertisseur de 5 A ou plus, un chargeur de 30 W ou plus (ou une simple alimentation 5 V de 3 A ou plus). Une alimentation trop faible fait redémarrer la carte quand les deux servos démarrent ensemble : on voit souvent le robot redémarrer quand la baguette bouge.
+- **Dimensionne l'alimentation.** Prévois 5 A ou plus en 5 V pour deux MG996R : un convertisseur de 5 A ou plus, un chargeur de 30 W ou plus (ou une simple alimentation 5 V de 3 A ou plus). Une alimentation trop faible fait redémarrer le robot quand la baguette bouge : ajoute le [condensateur](#autres-options) si ça arrive.
 - **Fils d'alimentation épais.** Garde les fils 5 V et de masse vers les servos courts et assez épais.
-- **Condensateur.** Si la carte redémarre ou si les mouvements saccadent, ajoute un condensateur (470–1000 µF, 10 V ou plus) entre les rails +5 V et GND, près des servos.
 
 </details>
 
@@ -246,6 +266,6 @@ Sur les S3 et C3, les GPIO 18 et 19 servent à l'USB, d'où des broches par déf
 
 ## Plage d'impulsions des servos
 
-Les valeurs par défaut viennent de la preuve de concept : 400–2200 µs pour le servo horizontal et 600–2400 µs pour le vertical, pour 0° à 180°. Si tes servos ne vont pas au bout de leur course, ou grésillent en butée, ajuste la plage d'impulsions dans **Réglages → Matériel → Câblage**. La même section inverse un axe dont le sens est à l'envers. Les deux changements effacent la calibration : relance-la ensuite.
+Les valeurs par défaut sont 400–2200 µs pour le servo horizontal et 600–2400 µs pour le vertical, pour 0° à 180°. Si tes servos ne vont pas au bout de leur course, ou grésillent en butée, ajuste la plage d'impulsions dans **Réglages → Matériel → Câblage**. La même section inverse un axe dont le sens est à l'envers. Les deux changements effacent la calibration : relance-la ensuite.
 
 </details>

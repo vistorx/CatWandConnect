@@ -17,6 +17,10 @@ constexpr size_t kHeaderSize = 8;
 constexpr size_t kEntrySize = 16;
 constexpr size_t kRecordSize = kHeaderSize + Journal::kCapacity * kEntrySize;
 
+// The starts the journal dropped today, under kDroppedKey: {kRecordVersion,
+// count, local day (u16 LE)}. Written only when a start is dropped.
+constexpr const char* kDroppedKey = "journalDay";
+
 // 2024-01-01 and 2100-01-01 UTC: a clock outside is a browser's mistake.
 constexpr int64_t kEarliestMs = 1704067200000LL;
 constexpr int64_t kLatestMs = 4102444800000LL;
@@ -73,12 +77,12 @@ std::string ageText(int64_t seconds) {
   return text;
 }
 
+}  // namespace
+
 int64_t localDay(int64_t epochS, int offsetMinutes) {
   int64_t local = epochS + offsetMinutes * 60;
   return local >= 0 ? local / 86400 : (local - 86399) / 86400;
 }
-
-}  // namespace
 
 const char* whatName(What what) {
   switch (what) {
@@ -97,6 +101,7 @@ const char* sourceName(Source source) {
     case Source::HomeAssistantNative: return "home_assistant_native";
     case Source::PawTap: return "paw_tap";
     case Source::Schedule: return "schedule";
+    case Source::StopButton: return "stop_button";
   }
   return "unknown";
 }
@@ -143,6 +148,45 @@ Reason reasonOf(cwc::PlayCause cause) {
   return Reason::None;
 }
 
+// --- Time zone ------------------------------------------------------------------
+
+int ZoneOffsets::at(int64_t epochS) const {
+  if (count == 0) return 0;
+  size_t i = count - 1;
+  while (i > 0 && entries[i].from > epochS) --i;
+  return entries[i].offset;
+}
+
+bool ZoneOffsets::valid() const {
+  if (count == 0 || count > kMax) return false;
+  for (size_t i = 0; i < count; ++i) {
+    if (entries[i].offset < kMinOffset || entries[i].offset > kMaxOffset) return false;
+    if (i > 0 && entries[i].from <= entries[i - 1].from) return false;
+  }
+  return true;
+}
+
+bool readOffsets(JsonVariantConst list, ZoneOffsets& out) {
+  JsonArrayConst pairs = list.as<JsonArrayConst>();
+  if (pairs.isNull() || pairs.size() > ZoneOffsets::kMax) return false;
+  ZoneOffsets read;
+  for (JsonVariantConst pair : pairs) {
+    if (pair.size() != 2 || !pair[0].is<uint32_t>() || !pair[1].is<int16_t>()) return false;
+    read.entries[read.count++] = {pair[0].as<uint32_t>(), pair[1].as<int16_t>()};
+  }
+  if (!read.valid()) return false;
+  out = read;
+  return true;
+}
+
+bool validZone(const std::string& zone) {
+  if (zone.size() > kMaxZoneLength) return false;
+  for (char c : zone) {
+    if (!zoneChar(c)) return false;
+  }
+  return true;
+}
+
 // --- Robot clock --------------------------------------------------------------
 
 uint64_t RobotClock::uptimeMs() {
@@ -152,19 +196,32 @@ uint64_t RobotClock::uptimeMs() {
   return high_ + now;
 }
 
-bool RobotClock::set(int64_t epochMs, int offsetMinutes, const std::string& zone) {
+bool RobotClock::set(int64_t epochMs, int offsetMinutes, const std::string& zone, const ZoneOffsets& offsets) {
   if (epochMs < kEarliestMs || epochMs >= kLatestMs) return false;
   if (offsetMinutes < kMinOffset || offsetMinutes > kMaxOffset) return false;
-  if (zone.size() > kMaxZoneLength) return false;
-  for (char c : zone) {
-    if (!zoneChar(c)) return false;
-  }
+  if (!validZone(zone) || (offsets.count > 0 && !offsets.valid())) return false;
   epochAtSetMs_ = epochMs;
   uptimeAtSetMs_ = uptimeMs();
-  offsetMinutes_ = offsetMinutes;
-  zone_ = zone;
+  if (!ownZone_ || zone == zone_) {
+    if (offsets.count > 0) {
+      offsets_ = offsets;
+    } else if (!ownZone_) {
+      offsets_ = ZoneOffsets{};
+      offsets_.count = 1;
+      offsets_.entries[0].offset = static_cast<int16_t>(offsetMinutes);
+    }
+    zone_ = zone;
+  }
   set_ = true;
+  ++changes_;
   return true;
+}
+
+void RobotClock::useZone(const std::string& zone, const ZoneOffsets& offsets) {
+  zone_ = zone;
+  offsets_ = offsets;
+  ownZone_ = true;
+  ++changes_;
 }
 
 int64_t RobotClock::nowMs() {
@@ -178,6 +235,13 @@ void Journal::begin() {
   first_ = 0;
   count_ = 0;
   nextId_ = 1;
+  droppedStarts_ = 0;
+  lastSession_ = Event{};
+  uint8_t dropped[4];
+  if (storage_.read(kDroppedKey, dropped, sizeof dropped) && dropped[0] == kRecordVersion) {
+    droppedStarts_ = dropped[1];
+    droppedDay_ = static_cast<uint16_t>(dropped[2] | dropped[3] << 8);
+  }
   uint8_t record[kRecordSize];
   if (!storage_.read(kKey, record, sizeof record) || record[0] != kRecordVersion) return;
   size_t count = record[1] <= kCapacity ? record[1] : kCapacity;
@@ -191,6 +255,7 @@ void Journal::begin() {
     e.source = static_cast<Source>(at[13]);
     e.reason = static_cast<Reason>(at[14]);
     e.thisBoot = false;
+    if (e.what != What::Refused) lastSession_ = e;
   }
   count_ = count;
   nextId_ = getU32(record + 4);
@@ -215,6 +280,17 @@ void Journal::save() {
   storage_.write(kKey, record, sizeof record);
 }
 
+// Sessions today still counts a start the journal has no room for any more.
+void Journal::drop(const Event& event) {
+  if (event.what != What::Started || event.epochS == 0) return;
+  uint16_t day = static_cast<uint16_t>(localDay(event.epochS, clock_.offsetAt(event.epochS)));
+  if (day != droppedDay_) droppedStarts_ = 0;
+  droppedDay_ = day;
+  if (droppedStarts_ < 255) ++droppedStarts_;
+  uint8_t record[4] = {kRecordVersion, droppedStarts_, static_cast<uint8_t>(day), static_cast<uint8_t>(day >> 8)};
+  storage_.write(kDroppedKey, record, sizeof record);
+}
+
 const Event& Journal::record(What what, Source source, Reason reason) {
   size_t slot;
   if (count_ < kCapacity) {
@@ -222,6 +298,7 @@ const Event& Journal::record(What what, Source source, Reason reason) {
     ++count_;
   } else {
     slot = first_;
+    drop(events_[slot]);
     first_ = (first_ + 1) % kCapacity;
   }
   Event& e = events_[slot];
@@ -232,6 +309,7 @@ const Event& Journal::record(What what, Source source, Reason reason) {
   e.uptimeS = static_cast<uint32_t>(clock_.uptimeMs() / 1000);
   e.epochS = clock_.isSet() ? static_cast<uint32_t>(clock_.nowMs() / 1000) : 0;
   e.thisBoot = true;
+  if (what != What::Refused) lastSession_ = e;
   save();
   return e;
 }
@@ -260,14 +338,19 @@ int64_t Journal::ageS(const Event& event) {
 
 int Journal::sessionsToday() {
   if (!clock_.isSet()) return -1;
-  int offset = clock_.offsetMinutes();
-  int64_t today = localDay(clock_.nowMs() / 1000, offset);
-  int count = 0;
+  int64_t today = localDay(clock_.nowMs() / 1000, clock_.offsetMinutes());
+  int count = droppedDay_ == today ? droppedStarts_ : 0;
   for (size_t i = 0; i < count_; ++i) {
     const Event& e = events_[(first_ + i) % kCapacity];
-    if (e.what == What::Started && e.epochS != 0 && localDay(e.epochS, offset) == today) ++count;
+    if (e.what == What::Started && e.epochS != 0 && localDay(e.epochS, clock_.offsetAt(e.epochS)) == today) ++count;
   }
   return count;
+}
+
+int64_t Journal::sinceLastSessionS() {
+  if (lastSession_.id == 0) return -1;
+  int64_t age = ageS(lastSession_);
+  return age >= 0 ? age : -1;  // ahead of a clock that was corrected: not known
 }
 
 namespace {

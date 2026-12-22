@@ -173,7 +173,7 @@ bool MqttBridge::connect() {
   for (const auto& message : home_assistant::discovery(device)) {
     client.publish(message.topic.c_str(), message.payload.c_str(), true);
   }
-  client.subscribe(topics.commands().c_str());  // stow, play_session, session_duration
+  client.subscribe(topics.commands().c_str());  // stow, play_session, session_duration, schedule...
   client.subscribe(topics.axisCommands().c_str());
   client.subscribe(home_assistant::kHomeAssistantStatus);  // its restarts: resend the time left
   client.publish(topics.availability().c_str(), home_assistant::kOnline, true);
@@ -215,6 +215,10 @@ void MqttBridge::publishState(bool force) {
   }
 
   state.sessionsToday = api_->sessionsToday();
+  DeviceApi::ScheduleState schedule = api_->scheduleState();
+  state.scheduleOn = schedule.enabled;
+  state.automaticOn = schedule.automatic;
+  state.nextPlayS = schedule.next;
   String payload = home_assistant::statePayload(state).c_str();
   bool stale = now - lastStateMs_ >= kStateRefreshMs;
   if (!force && payload == lastState_ && !stale) return;
@@ -256,6 +260,16 @@ void MqttBridge::handleMessage(const char* topic, const uint8_t* payload, unsign
     return;
   }
   home_assistant::Command command = home_assistant::parseCommand(topics, topic, text);
+
+  // They take the robot lock themselves.
+  if (command.kind == home_assistant::CommandKind::Schedule ||
+      command.kind == home_assistant::CommandKind::AutomaticSessions) {
+    bool saved = command.kind == home_assistant::CommandKind::Schedule ? api_->setSchedule(command.on)
+                                                                       : api_->setAutomaticSessions(command.on);
+    if (!saved) logLine("[mqtt] could not save the Schedule");
+    publishState(true);
+    return;
+  }
 
   api_->withRobotFrom(play_journal::Source::HomeAssistantMqtt, [&](cwc::Robot& robot) {
     switch (command.kind) {
@@ -301,6 +315,8 @@ void MqttBridge::handleMessage(const char* topic, const uint8_t* payload, unsign
         if (!robot.applySettings(settings).ok()) logLine("[mqtt] rejected Speed %s", text.c_str());
         break;
       }
+      case home_assistant::CommandKind::Schedule:  // handled above
+      case home_assistant::CommandKind::AutomaticSessions:
       case home_assistant::CommandKind::None:
         break;
     }

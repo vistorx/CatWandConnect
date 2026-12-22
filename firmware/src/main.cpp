@@ -7,6 +7,7 @@
 #include <esp_random.h>
 #include <identity/identity.h>
 #include <robot_core/robot.h>
+#include <robot_core/stop_button.h>
 
 #include "device_api.h"
 #include "diagnostics_api.h"
@@ -64,6 +65,8 @@ PwmServoDriver motors;
 HardwareRandom random;
 cwc::Robot robot(motors, clock, storage, random);
 PlayLog play(clock, storage);  // the Play session journal and the Robot clock
+cwc::StopButton stopButton(clock);
+uint8_t stopButtonPin = cwc::kNoPin;
 
 auth::PinGuard pin([] { return esp_random(); });
 AsyncWebServer server(80);
@@ -98,6 +101,21 @@ bool hasWifiCredentials() {
   return saved;
 }
 
+// The Stop button connects its GPIO to GND while it is down.
+void beginStopButton(uint8_t pin) {
+  stopButtonPin = pin;
+  if (pin == cwc::kNoPin) return;
+  pinMode(pin, INPUT_PULLUP);
+  logLine("[stop button] on GPIO %u", pin);
+}
+
+void pollStopButton() {
+  if (stopButtonPin == cwc::kNoPin || !stopButton.update(digitalRead(stopButtonPin) == LOW)) return;
+  bool stowing = api.withRobotFrom(play_journal::Source::StopButton,
+                                   [](cwc::Robot& robot) { return robot.pressStopButton(); });
+  logLine("[stop button] pressed%s", stowing ? ", stowing" : ", already stowing");
+}
+
 }  // namespace
 
 void setup() {
@@ -113,12 +131,14 @@ void setup() {
   bool legacyHostname = identity::legacyHostname(storage, hasWifiCredentials(), name.c_str());
   String hostname = identity::hostnameFor(name.c_str(), deviceId().c_str(), legacyHostname).c_str();
   motors.begin(hardware);
+  beginStopButton(hardware.stopButtonPin);
   play.journal.begin();
   robot.setPlayObserver(&play);
   robot.begin();
 
   api.begin(server, hardware, name, hostname, legacyHostname);
-  registerOta(server, pin, kChip, [] { api.stopForUpdate(); }, [] { api.restartSoon(); });
+  registerOta(server, pin, kChip, [] { api.stopForUpdate(); }, [] { api.updateRunning(); },
+              [] { api.restartSoon(); });
   registerWebUi(server, [] { return network.inSetup(); });
   network.begin(server, name, hostname, pin);
   mqtt.begin(server, pin, api, name, hostname);
@@ -129,6 +149,7 @@ void setup() {
 
 void loop() {
   network.loop();
+  pollStopButton();
   api.loop();  // also ticks the robot
   delay(5);
 }

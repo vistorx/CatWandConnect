@@ -1,7 +1,7 @@
 {
   "name": "microlink",
   "version": "2.3.0",
-  "description": "microlink 2.3.0 (CamM2325/microlink, MIT AND BSD-3-Clause), the Tailscale client behind Remote access, built against Arduino-ESP32's precompiled ESP-IDF. upstream/ holds the ESP Component Registry's camm2325/microlink 2.3.0 files unchanged (CHECKSUMS.json lists them); config/ replaces its Kconfig, extra/ adds what its public header lacks.",
+  "description": "microlink 2.3.0 (CamM2325/microlink, MIT AND BSD-3-Clause), the Tailscale client behind Remote access, built against Arduino-ESP32's precompiled ESP-IDF. upstream/ holds the ESP Component Registry's camm2325/microlink 2.3.0 files unchanged (CHECKSUMS.json lists them); config/ replaces its Kconfig; extra/ adds what its public header lacks and the connection to the owner's own server (ml_coord_tls.c is built from extra/control_server.c).",
   "license": "MIT AND BSD-3-Clause",
   "platforms": ["espressif32"],
   "frameworks": ["arduino"],
@@ -11,6 +11,7 @@
     "srcFilter": [
       "-<*>",
       "+<upstream/src/*.c>",
+      "-<upstream/src/ml_coord_tls.c>",
       "+<upstream/components/wireguard_lwip/src/wireguard.c>",
       "+<upstream/components/wireguard_lwip/src/wireguardif.c>",
       "+<upstream/components/wireguard_lwip/src/wireguard-filter.c>",
@@ -21,6 +22,7 @@
     ],
     "flags": [
       "-include microlink_kconfig.h",
+      "-include microlink_control.h",
       "-Iconfig",
       "-Iextra",
       "-Iupstream/src",

@@ -117,6 +117,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(convert_alerts("> [!NOTE]\n> Line one\n>\n> Line two\n\nAfter"),
                          "!!! note\n    Line one\n\n    Line two\n\nAfter")
 
+    def test_french_alerts_have_a_french_title(self):
+        self.assertIn('!!! warning "Attention"', rewrite_page("> [!WARNING]\n> Doucement", "docs/wiring.fr.md", "wiring.fr.md"))
+        self.assertIn("!!! warning\n", rewrite_page("> [!WARNING]\n> Slowly", "docs/wiring.md", "wiring.md"))
+
     def test_home_page_hides_the_side_navigation(self):
         self.assertTrue(rewrite_page("# Hi\n", "README.md", "index.md").startswith("---\nhide:"))
         self.assertTrue(rewrite_page("# Salut\n", "README.fr.md", "index.fr.md").startswith("---\nhide:"))

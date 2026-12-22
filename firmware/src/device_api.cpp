@@ -130,6 +130,10 @@ play_journal::Source requestSource(AsyncWebServerRequest* request) {
 // A clock that moved by more than this is worth a log line.
 constexpr int64_t kClockLogDriftMs = 60000;
 
+// No Time slot starts a session this long after the last bytes of a firmware
+// upload.
+constexpr uint32_t kUpdateBusyMs = 180000;
+
 void sendJson(AsyncWebServerRequest* request, int code, const JsonDocument& doc) {
   String body;
   serializeJson(doc, body);
@@ -149,6 +153,7 @@ void DeviceApi::begin(AsyncWebServer& server, const cwc::HardwareConfig& hardwar
   {
     std::lock_guard<std::mutex> guard(robotLock_);
     pushedJournalId_ = play_.journal.lastId();  // only new events go out on /ws
+    scheduler_.begin();
   }
 
   server.on("/api/journal", HTTP_GET, [this](AsyncWebServerRequest* request) { getJournal(request); });
@@ -156,6 +161,12 @@ void DeviceApi::begin(AsyncWebServer& server, const cwc::HardwareConfig& hardwar
       "/api/time", [this](AsyncWebServerRequest* request, JsonVariant& body) { postTime(request, body); });
   time->setMethod(HTTP_POST);
   server.addHandler(time);
+
+  server.on("/api/schedule", HTTP_GET, [this](AsyncWebServerRequest* request) { getSchedule(request); });
+  auto* schedule = new AsyncCallbackJsonWebHandler(
+      "/api/schedule", [this](AsyncWebServerRequest* request, JsonVariant& body) { putSchedule(request, body); });
+  schedule->setMethod(HTTP_PUT);
+  server.addHandler(schedule);
 
   server.on("/api/auth", HTTP_GET, [this](AsyncWebServerRequest* request) { getAuth(request); });
   auto* unlockHandler = new AsyncCallbackJsonWebHandler(
@@ -530,6 +541,8 @@ void DeviceApi::writeHardware(JsonObject out, const cwc::HardwareConfig& hardwar
   JsonArray pins = out["allowedPins"].to<JsonArray>();
   cwc::PinList list = cwc::allowedPins(chip_);
   for (size_t i = 0; i < list.count; ++i) pins.add(list.pins[i]);
+  if (hardware.stopButtonPin == cwc::kNoPin) out["stopButtonPin"] = nullptr;
+  else out["stopButtonPin"] = hardware.stopButtonPin;
   JsonObject axes = out["axes"].to<JsonObject>();
   for (cwc::Axis axis : cwc::kAxes) {
     const cwc::ServoHardware& servo = hardware.axis(axis);
@@ -572,7 +585,14 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
       if (o["minPulse"].is<uint16_t>()) servo.minPulseUs = o["minPulse"];
       if (o["maxPulse"].is<uint16_t>()) servo.maxPulseUs = o["maxPulse"];
     }
+    // Left out: unchanged; null: no Stop button.
+    JsonVariantConst stopButton = body.as<JsonObjectConst>()["stopButtonPin"];
+    bool stopButtonOk = stopButton.isNull() || (stopButton.is<uint8_t>() && stopButton != cwc::kNoPin);
+    if (!stopButton.isUnbound() && stopButtonOk) {
+      next.stopButtonPin = stopButton.isNull() ? cwc::kNoPin : stopButton.as<uint8_t>();
+    }
     check = cwc::validateHardware(next, chip_);
+    if (check.ok() && !stopButtonOk) check = {cwc::HardwareError::StopButtonPinNotAllowed};
     if (check.ok()) {
       bool recalibrate = cwc::invalidatesCalibration(hardware_, next);
       cwc::saveHardware(storage_, next, chip_);
@@ -587,7 +607,7 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
 
   if (!check.ok()) {
     doc["error"] = cwc::hardwareErrorName(check.error);
-    doc["axis"] = axisName(check.axis);
+    if (check.hasAxis()) doc["axis"] = axisName(check.axis);
     sendJson(request, 400, doc);
     return;
   }
@@ -746,6 +766,11 @@ void DeviceApi::postTime(AsyncWebServerRequest* request, JsonVariant& body) {
     request->send(400, "application/json", "{\"error\":\"invalid_request\"}");
     return;
   }
+  play_journal::ZoneOffsets offsets;
+  if (!body["offsets"].isNull() && !play_journal::readOffsets(body["offsets"], offsets)) {
+    request->send(400, "application/json", "{\"error\":\"invalid_time\"}");
+    return;
+  }
   play_journal::Source source = requestSource(request);
   bool ok;
   bool wasSet;
@@ -756,7 +781,7 @@ void DeviceApi::postTime(AsyncWebServerRequest* request, JsonVariant& body) {
     wasSet = play_.clock.isSet();
     int64_t before = play_.clock.nowMs();
     ok = play_.clock.set(static_cast<int64_t>(epoch.as<double>()), offset.as<int>(),
-                         zone.is<const char*>() ? zone.as<const char*>() : "");
+                         zone.is<const char*>() ? zone.as<const char*>() : "", offsets);
     if (ok) {
       driftMs = play_.clock.nowMs() - before;
       play_.journal.clockSet();
@@ -802,7 +827,96 @@ int DeviceApi::sessionsToday() {
 
 String DeviceApi::journalReport() {
   std::lock_guard<std::mutex> guard(robotLock_);
-  return play_.journal.reportText().c_str();
+  return (play_.journal.reportText() + scheduler_.reportText()).c_str();
+}
+
+// --- Schedule -------------------------------------------------------------------
+
+void DeviceApi::getSchedule(AsyncWebServerRequest* request) {
+  std::string body;
+  {
+    std::lock_guard<std::mutex> guard(robotLock_);
+    body = scheduler_.json();
+  }
+  request->send(200, "application/json", body.c_str());
+}
+
+void DeviceApi::putSchedule(AsyncWebServerRequest* request, JsonVariant& body) {
+  if (!requirePin(pin_, request)) return;
+  if (!body.is<JsonObject>()) {
+    request->send(400, "application/json", "{\"error\":\"invalid_json\"}");
+    return;
+  }
+  const char* error = nullptr;
+  bool saved = false;
+  std::string reply;
+  {
+    std::lock_guard<std::mutex> guard(robotLock_);
+    schedule::Config config = scheduler_.config();
+    error = schedule::applyJson(body.as<JsonObjectConst>(), config);
+    if (!error) saved = saveSchedule(config);
+    if (saved) reply = scheduler_.json();
+  }
+  if (error) {
+    JsonDocument doc;
+    doc["error"] = error;
+    sendJson(request, 400, doc);
+    return;
+  }
+  request->send(saved ? 200 : 500, "application/json", saved ? reply.c_str() : "{\"error\":\"storage\"}");
+}
+
+// Caller holds robotLock_.
+bool DeviceApi::saveSchedule(const schedule::Config& config) {
+  if (!scheduler_.save(config)) return false;
+  logLine("[schedule] saved: %s, %u Time slot(s), Automatic sessions %s", config.enabled ? "on" : "off",
+          unsigned(config.count), config.automatic ? "on" : "off");
+  newClient_ = true;  // push the switches and the Next Play session to every open interface
+  return true;
+}
+
+DeviceApi::ScheduleState DeviceApi::scheduleState() {
+  std::lock_guard<std::mutex> guard(robotLock_);
+  return {scheduler_.config().enabled, scheduler_.config().automatic, scheduler_.next()};
+}
+
+bool DeviceApi::setSchedule(bool on) {
+  std::lock_guard<std::mutex> guard(robotLock_);
+  schedule::Config config = scheduler_.config();
+  config.enabled = on;
+  return saveSchedule(config);
+}
+
+bool DeviceApi::setAutomaticSessions(bool on) {
+  std::lock_guard<std::mutex> guard(robotLock_);
+  schedule::Config config = scheduler_.config();
+  config.automatic = on;
+  return saveSchedule(config);
+}
+
+// Starts the Time slot due now, if any, or journals why not.
+void DeviceApi::runSchedule() {
+  const uint32_t lastChunk = lastUpdateChunkMs_;
+  const bool updating = lastChunk != 0 && millis() - lastChunk < kUpdateBusyMs;
+  if (lastChunk != 0 && !updating) lastUpdateChunkMs_ = 0;
+  cwc::Activity activity = robot_.activity();
+  schedule::Decision due = scheduler_.tick(
+      {activity == cwc::Activity::Idle && !updating, activity == cwc::Activity::Playing, robot_.settings().calibrated});
+  switch (due.what) {
+    case schedule::Decision::Nothing:
+      break;
+    case schedule::Decision::Start:
+      play_.setSource(play_journal::Source::Schedule);
+      if (due.minutes > 0) robot_.startPlaySession(due.minutes, false);
+      else robot_.startPlaySession(robot_.settings().sessionMinutes);
+      break;
+    case schedule::Decision::Skip:
+      play_.refuse(play_journal::Source::Schedule, due.reason);
+      break;
+    case schedule::Decision::CarryOn:
+      logLine("[schedule] Time slot skipped: a Play session is already running");
+      break;
+  }
 }
 
 // Sends the journal's new events to every /ws client, oldest first.
@@ -915,6 +1029,12 @@ void DeviceApi::stopForUpdate() {
   inbox_.stop = true;
   inbox_.stopPlay = true;
   inbox_.move = false;
+  updateRunning();
+}
+
+void DeviceApi::updateRunning() {
+  const uint32_t now = millis();
+  lastUpdateChunkMs_ = now != 0 ? now : 1;
 }
 
 void DeviceApi::restartSoon() { restartAt_ = millis() + kRestartDelayMs; }
@@ -1063,6 +1183,7 @@ void DeviceApi::loop() {
   }
   {
     std::lock_guard<std::mutex> guard(robotLock_);
+    runSchedule();  // before the commands, which set their own source
     if (inbox.stop) robot_.manualStop();
     play_.setSource(play_journal::Source::DeviceInterface);  // a firmware upload
     if (inbox.stopPlay) robot_.stopPlaySession();
@@ -1106,6 +1227,12 @@ void DeviceApi::broadcastState(bool force) {
     int today = play_.journal.sessionsToday();
     if (today >= 0) doc["sessionsToday"] = today;
     else doc["sessionsToday"] = nullptr;
+    JsonObject schedule = doc["schedule"].to<JsonObject>();
+    schedule["enabled"] = scheduler_.config().enabled;
+    schedule["automatic"] = scheduler_.config().automatic;
+    int64_t next = scheduler_.next();
+    if (next > 0) schedule["next"] = next;
+    else schedule["next"] = nullptr;
   }
   doc["name"] = name_;
   String state;

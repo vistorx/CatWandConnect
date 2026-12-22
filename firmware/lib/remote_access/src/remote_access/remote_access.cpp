@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "remote_access/wireguard.h"
+
 namespace remote_access {
 
 namespace {
@@ -24,6 +26,18 @@ struct Record {
   char server[kMaxServerLength] = {};
 };
 
+// A WireGuard configuration doesn't fit in the record's key: it has a record
+// of its own, all zeros when WireGuard is off or not the choice.
+constexpr const char* kWireguardKey = "wgconf";
+constexpr uint8_t kWireguardVersion = 1;
+
+struct WireguardRecord {
+  uint8_t version = 0;
+  uint8_t reserved = 0;
+  uint16_t length = 0;
+  char text[wireguard::kMaxSaved] = {};
+};
+
 // Version 1, before NetBird: Tailscale only.
 struct RecordV1 {
   uint8_t version = 0;
@@ -37,6 +51,18 @@ bool keyCharacter(char c) {
 }
 
 bool hexDigit(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+
+// A Headscale pre-auth key: "hskey-auth-" then letters, digits, dashes and
+// underscores, or 48 hexadecimal digits (before Headscale 0.28).
+bool validHeadscaleKey(const std::string& key) {
+  if (key.size() < 16 || key.size() > kMaxKeyLength) return false;
+  if (key.compare(0, 6, "tskey-") == 0) return false;
+  if (key.compare(0, 6, "hskey-") == 0 && key.compare(0, 11, "hskey-auth-") != 0) return false;
+  for (char c : key) {
+    if (!keyCharacter(c) && c != '_') return false;
+  }
+  return true;
+}
 
 bool validTailscaleKey(const std::string& key) {
   static const std::string prefix = "tskey-";
@@ -62,9 +88,24 @@ bool hostCharacter(char c) {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.';
 }
 
-void wipe(std::string& text) {
-  text.assign(text.size(), '\0');
-  text.clear();
+// A host name of labels that don't start or end with a dash, as the Tailscale
+// client wants it.
+bool validHostName(const std::string& host) {
+  size_t start = 0;
+  while (start <= host.size()) {
+    size_t end = host.find('.', start);
+    if (end == std::string::npos) end = host.size();
+    if (end == start || end - start > 63 || host[start] == '-' || host[end - 1] == '-') return false;
+    start = end + 1;
+  }
+  return true;
+}
+
+int hexValue(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
 }
 
 uint32_t parseAddress(const std::string& text) {
@@ -88,6 +129,7 @@ const char* stateName(State state) {
   switch (state) {
     case State::Off: return "off";
     case State::Connecting: return "connecting";
+    case State::Connected: return "connected";
     case State::ConnectedDirect: return "connected_direct";
     case State::ConnectedRelay: return "connected_relay";
     case State::KeyExpired: return "key_expired";
@@ -106,13 +148,20 @@ const char* errorCode(Result result) {
     case Result::StorageFailed: return "storage";
     case Result::InvalidServer: return "invalid_url";
     case Result::UnknownProvider: return "invalid_provider";
+    case Result::ServerTooLong: return "url_too_long";
+    case Result::ServerNotHttps: return "url_not_https";
+    case Result::ServerHasPath: return "url_path";
   }
   return nullptr;
 }
 
-bool validKey(const std::string& provider, const std::string& key) {
-  if (provider == kTailscale) return validTailscaleKey(key);
+bool validKey(const std::string& provider, const std::string& key, const std::string& server) {
+  if (provider == kTailscale) return server.empty() ? validTailscaleKey(key) : validHeadscaleKey(key);
   if (provider == kNetbird) return validNetbirdKey(key);
+  if (provider == kWireguard) {
+    wireguard::Config config;
+    return wireguard::parse(key, config) == wireguard::ParseError::Ok;
+  }
   return false;
 }
 
@@ -133,11 +182,94 @@ bool validServer(const std::string& url) {
   return i == url.size();
 }
 
+Result checkServer(const std::string& provider, const std::string& server) {
+  if (provider == kNetbird) return validServer(server) ? Result::Ok : Result::InvalidServer;
+  if (provider != kTailscale || server.empty()) return Result::Ok;
+  static const std::string scheme = "https://";
+  if (server.compare(0, scheme.size(), scheme) != 0) return Result::ServerNotHttps;
+  const std::string host = serverHost(server);
+  const size_t slash = server.find('/', scheme.size());
+  if (slash != std::string::npos && slash + 1 < server.size()) return Result::ServerHasPath;
+  if (host.size() > kMaxHeadscaleHost || server.size() > kMaxServerLength) return Result::ServerTooLong;
+  return validServer(server) && validHostName(host) ? Result::Ok : Result::InvalidServer;
+}
+
+std::string serverHost(const std::string& url) {
+  const size_t start = std::strlen("https://");
+  if (url.size() <= start) return "";
+  return url.substr(start, url.find_first_of(":/", start) - start);
+}
+
+uint16_t serverPort(const std::string& url) {
+  const size_t colon = url.find(':', std::strlen("https://"));
+  if (colon == std::string::npos) return 443;
+  uint32_t port = 0;
+  for (size_t i = colon + 1; i < url.size() && url[i] >= '0' && url[i] <= '9'; ++i) port = port * 10 + (url[i] - '0');
+  return static_cast<uint16_t>(port);
+}
+
+void wipe(std::string& text) {
+  text.assign(text.size(), '\0');
+  text.clear();
+}
+
+std::string netbirdErrorText(const std::string& error) {
+  // The client's messages that never name a server or an address.
+  static const char* const kPlain[] = {
+      "invalid server key",          "cannot decrypt login response", "Signal registration timed out",
+      "Firewall update failed",      "Out of memory",                 "Cannot start the sync stream",
+      "Management connection lost",  "Sync stream closed by server",  "Device key",
+  };
+  if (error.empty()) return "";
+  for (const char* plain : kPlain) {
+    if (error.compare(0, std::strlen(plain), plain) == 0) return error;
+  }
+  auto starts = [&error](const char* text) { return error.compare(0, std::strlen(text), text) == 0; };
+  if (starts("Connection to management")) return "management server unreachable";
+  if (starts("Signal connection")) return "signal server unreachable";
+  if (starts("Unsupported signal protocol") || starts("Cannot parse signal URI")) return "signal server address not usable";
+  if (starts("Login failed")) return "Login failed";
+  if (starts("GetServerKey failed")) return "management server gave no key";
+  if (starts("Setting the NetBird address")) return "could not set the NetBird address";
+  return "other error";
+}
+
+bool parseServerKey(const std::string& answer, uint8_t key[32]) {
+  // "HTTP/1.1 200 OK"
+  if (answer.size() < 13) return false;
+  if (answer.compare(0, 7, "HTTP/1.") != 0 || answer.compare(8, 5, " 200 ") != 0) return false;
+  static const std::string name = "\"publicKey\"";
+  static const std::string prefix = "\"mkey:";
+  size_t at = answer.find(name);
+  if (at == std::string::npos) return false;
+  at += name.size();
+  while (at < answer.size() && (answer[at] == ' ' || answer[at] == ':')) ++at;
+  if (answer.compare(at, prefix.size(), prefix) != 0) return false;
+  at += prefix.size();
+  if (answer.size() < at + 65 || answer[at + 64] != '"') return false;
+  uint8_t read[32];
+  uint8_t any = 0;
+  for (size_t i = 0; i < 32; ++i) {
+    const int high = hexValue(answer[at + 2 * i]);
+    const int low = hexValue(answer[at + 2 * i + 1]);
+    if (high < 0 || low < 0) return false;
+    read[i] = static_cast<uint8_t>(high << 4 | low);
+    any |= read[i];
+  }
+  if (any == 0) return false;
+  std::memcpy(key, read, sizeof(read));
+  return true;
+}
+
 bool isTailnetAddress(uint32_t address) { return (address & 0xffc00000u) == ((100u << 24) | (64u << 16)); }
 
-bool viaRemoteAccess(const Status& status, uint32_t from) {
+bool viaRemoteAccess(const Status& status, uint32_t from, uint32_t to) {
   if (isTailnetAddress(from)) return true;
+  for (const Network& network : status.networks) {
+    if (network.contains(from)) return true;
+  }
   const uint32_t own = parseAddress(status.address);
+  if (own != 0 && to == own) return true;
   if (own == 0 || status.prefixLength == 0 || status.prefixLength > 32) return false;
   const uint32_t mask = status.prefixLength == 32 ? 0xffffffffu : ~(0xffffffffu >> status.prefixLength);
   return (from & mask) == (own & mask);
@@ -166,11 +298,23 @@ void RemoteAccess::begin(const std::string& deviceName) {
       std::string id(record.provider);
       std::string key(record.key, record.keyLength);
       std::string server(record.server, record.serverLength);
+      if (id == kWireguard) {
+        WireguardRecord saved;
+        key.clear();
+        if (storage_.read(kWireguardKey, &saved, sizeof(saved)) && saved.version == kWireguardVersion &&
+            saved.length <= sizeof(saved.text)) {
+          key.assign(saved.text, saved.length);
+        }
+        saved = WireguardRecord{};
+      }
       for (size_t i = 0; i < providers_.size(); ++i) {
         if (id != providers_[i]->id()) continue;
         chosen_ = i;
-        if (id == kNetbird && validServer(server)) server_ = server;
-        if (record.enabled == 1 && validKey(id, key) && (id != kNetbird || !server_.empty())) {
+        // A server that can't be used leaves Remote access off: never the
+        // provider's own server instead.
+        const bool serverOk = checkServer(id, server) == Result::Ok;
+        if (serverOk) server_ = server;
+        if (record.enabled == 1 && serverOk && validKey(id, key, server)) {
           enabled_ = true;
           key_ = key;
         }
@@ -202,18 +346,24 @@ Result RemoteAccess::turnOn(const std::string& provider, const std::string& key,
   }
   if (index == providers_.size()) return Result::UnknownProvider;
   if (!providers_[index]->available()) return Result::Unsupported;
-  if (!validKey(provider, key)) return Result::InvalidKey;
-  std::string target;
-  if (provider == kNetbird) {
-    target = server.empty() ? kNetbirdCloud : server;
-    if (!validServer(target)) return Result::InvalidServer;
-  }
+  std::string target = provider == kWireguard ? "" : server;
+  if (provider == kNetbird && server.empty()) target = kNetbirdCloud;
+  const Result serverResult = checkServer(provider, target);
+  if (serverResult != Result::Ok) return serverResult;
+  if (!validKey(provider, key, target)) return Result::InvalidKey;
   // Another provider, server or key replaces the device the robot joined as.
   if (started_ || enabled_) leaving_ = &chosen();
   chosen_ = index;
   enabled_ = true;
   wipe(key_);
   key_ = key;
+  if (provider == kWireguard) {
+    wireguard::Config config;
+    wireguard::parse(key, config);
+    key_ = wireguard::serialize(config);  // what the robot uses, in a form that fits its record
+    wipe(config.privateKey);
+    wipe(config.presharedKey);
+  }
   server_ = target;
   startFailed_ = false;
   return save() ? Result::Ok : Result::StorageFailed;
@@ -230,7 +380,25 @@ Result RemoteAccess::turnOff() {
   return save() ? Result::Ok : Result::StorageFailed;
 }
 
+// Writes the WireGuard configuration, or zeros over a former one.
+bool RemoteAccess::saveWireguard() {
+  WireguardRecord record;
+  const bool used = enabled_ && std::strcmp(chosen().id(), kWireguard) == 0;
+  if (!used && (!storage_.read(kWireguardKey, &record, sizeof(record)) || record.version == 0)) return true;
+  record = WireguardRecord{};
+  if (used) {
+    if (key_.size() > sizeof(record.text)) return false;
+    record.version = kWireguardVersion;
+    record.length = static_cast<uint16_t>(key_.size());
+    std::memcpy(record.text, key_.data(), key_.size());
+  }
+  const bool saved = storage_.write(kWireguardKey, &record, sizeof(record));
+  record = WireguardRecord{};
+  return saved;
+}
+
 bool RemoteAccess::save() {
+  const bool wireguardSaved = saveWireguard();
   Record record;
   record.version = kRecordVersion;
   std::strncpy(record.provider, chosen().id(), kMaxProviderLength);
@@ -238,12 +406,14 @@ bool RemoteAccess::save() {
   std::memcpy(record.server, server_.data(), server_.size());
   if (enabled_) {
     record.enabled = 1;
-    record.keyLength = static_cast<uint8_t>(key_.size());
-    std::memcpy(record.key, key_.data(), key_.size());
+    if (std::strcmp(chosen().id(), kWireguard) != 0) {
+      record.keyLength = static_cast<uint8_t>(key_.size());
+      std::memcpy(record.key, key_.data(), key_.size());
+    }
   }
   bool saved = storage_.write(kRecordKey, &record, sizeof(record));
   record = Record{};
-  return saved;
+  return saved && wireguardSaved;
 }
 
 void RemoteAccess::tick(bool wifiConnected) {
@@ -261,6 +431,7 @@ void RemoteAccess::tick(bool wifiConnected) {
 
   if (started_) {
     if (wifiCameBack) provider.networkChanged();
+    provider.tick();
     return;
   }
   // A client that starts once per boot already ran: only a restart helps.
@@ -304,8 +475,12 @@ Status RemoteAccess::status() const {
   s.address = addressText(p.address);
   s.prefixLength = p.address != 0 ? p.prefixLength : 0;
   s.keyExpiry = p.keyExpiry;
+  s.problem = p.problem;
+  s.networks = p.networks;
   switch (p.link) {
-    case Link::Connected: s.state = p.direct ? State::ConnectedDirect : State::ConnectedRelay; break;
+    case Link::Connected:
+      s.state = p.viaOwnServer ? State::Connected : p.direct ? State::ConnectedDirect : State::ConnectedRelay;
+      break;
     case Link::KeyRejected: s.state = State::KeyExpired; break;
     case Link::Failed: s.state = State::Error; break;
     case Link::Stopped:

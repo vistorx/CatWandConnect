@@ -67,13 +67,13 @@ https://github.com/user-attachments/assets/914092e7-1f09-4832-85f9-01eeb9a11499
 ## What it is
 
 - **Play from your phone.** A joystick and a speed slider in any browser on your Wi-Fi, with no app to install.
-- **Play sessions.** Pick a duration and tap Start: the wand plays with your cat on its own, within your limits, then Stows.
+- **Play sessions.** Pick a duration and tap Start: the wand plays with your cat on its own, then Stows. Or set a Schedule, and it starts by itself at the times you choose.
 - **Safe by design.** Travel limits it never exceeds, a Stow button nothing can interrupt, smooth motion, and a stop as soon as your phone disconnects.
 - **Easy to set up.** Install from the browser, enter your Wi-Fi (or skip it and use the robot's hotspot), and let the Calibration wizard fit the robot to your build.
 - **Yours to adapt.** Your pins and servos, your robot's name, English or French, an optional PIN, and updates over Wi-Fi.
 - **Home Assistant if you want it**, through its Native integration or MQTT, and an open API for everything else.
-- **See your cat while you play, if you want.** Add your own IP camera and its image shows behind the joystick, at home or away through Remote access: nothing recorded, and its password stays on the robot.
-- **Reach it from anywhere, if you want.** Optional remote access through your own free Tailscale or NetBird account, off until you turn it on.
+- **See your cat while you play, if you want.** Your own IP camera's image shows behind the joystick, and nothing is recorded.
+- **Reach it from anywhere, if you want.** Remote access goes through your own free Tailscale or NetBird account, or your own server, and is off until you turn it on. Needs a [board with PSRAM](docs/bom.md#which-board).
 
 **[All features →](docs/features.md)**
 
@@ -121,19 +121,18 @@ The servos, the electronics and a skateboard bearing go into the printed parts, 
 
 <p align="center"><img src="media/screenshots/ha-dashboard-native.png" alt="Home Assistant dashboard of the Native integration" width="360"></p>
 
-Add the robot to Home Assistant through the Native integration (HACS) or MQTT, with a ready-made dashboard for each.
+Add the robot to Home Assistant through the Native integration, installed from its Marketplace, or MQTT, with a ready-made dashboard for each.
 
 **[Detailed guide →](docs/home-assistant.md)** · **[Parts list →](docs/home-assistant.md#what-you-need)**
 
 ## Documentation
 
-- [1. Print the parts](docs/print.md)
-- [2. Wire the electronics](docs/wiring.md)
-- [3. Install the software](docs/install.md)
-- [4. Assemble the robot](docs/assembly.md)
-- [5. Set up Home Assistant](docs/home-assistant.md) (optional)
+The five build steps are [above](#build-your-own). Then:
+
 - [Full parts list](docs/bom.md)
 - [Features](docs/features.md)
+- [Camera](docs/camera.md)
+- [Remote access](docs/remote-access.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [What's new](CHANGELOG.md)
 - [Getting help](SUPPORT.md) · [Discord](https://discord.gg/Rbqge3v9dk)

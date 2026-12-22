@@ -45,6 +45,62 @@
     </form>
   </div>
 
+  <div id="tab-schedule" class="tab-panel" role="tabpanel" hidden>
+    <form id="schedule">
+      <h2 data-i18n="schedule.title"></h2>
+      <p class="hint" data-i18n="schedule.hint"></p>
+      <p id="schedule-status" class="note" role="status"></p>
+      <fieldset>
+        <div class="field">
+          <label for="schedule-enabled" data-i18n="schedule.enabled"></label>
+          <input id="schedule-enabled" type="checkbox">
+        </div>
+      </fieldset>
+      <div id="schedule-slots"></div>
+      <button id="schedule-add" type="button" class="secondary" data-i18n="schedule.add"></button>
+      <h2 data-i18n="schedule.guards"></h2>
+      <p class="hint" data-i18n="schedule.guards.hint"></p>
+      <fieldset>
+        <div class="field">
+          <label for="schedule-automatic" data-i18n="schedule.automatic"></label>
+          <input id="schedule-automatic" type="checkbox">
+        </div>
+        <div class="field">
+          <label for="schedule-rest"><span data-i18n="schedule.rest"></span> <span class="unit" data-i18n="play.minutes"></span></label>
+          <input id="schedule-rest" type="number" inputmode="numeric" min="0" max="240" step="1" required>
+        </div>
+        <div class="field">
+          <label for="schedule-limit"><span data-i18n="schedule.limit"></span> <span class="unit" data-i18n="schedule.limit.unit"></span></label>
+          <input id="schedule-limit" type="number" inputmode="numeric" min="0" max="50" step="1" required>
+        </div>
+        <p class="hint" data-i18n="schedule.zero"></p>
+        <div class="field">
+          <label for="schedule-quiet" data-i18n="schedule.quiet"></label>
+          <input id="schedule-quiet" type="checkbox">
+        </div>
+        <div id="schedule-quiet-times">
+          <div class="field">
+            <label for="schedule-quiet-from" data-i18n="schedule.quiet.from"></label>
+            <input id="schedule-quiet-from" type="time" required>
+          </div>
+          <div class="field">
+            <label for="schedule-quiet-to" data-i18n="schedule.quiet.to"></label>
+            <input id="schedule-quiet-to" type="time" required>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <div class="field wide">
+          <label for="schedule-zone" data-i18n="schedule.zone"></label>
+          <select id="schedule-zone"></select>
+        </div>
+        <p class="hint" data-i18n="schedule.zone.hint"></p>
+      </fieldset>
+      <button class="primary" data-i18n="settings.save"></button>
+      <p class="message" role="status"></p>
+    </form>
+  </div>
+
   <div id="tab-hardware" class="tab-panel" role="tabpanel" hidden>
     <form id="hardware">
       <h2 data-i18n="settings.hardware"></h2>
@@ -81,6 +137,7 @@
           <label for="camera-password" data-i18n="camera.password"></label>
           <input id="camera-password" type="password" maxlength="64" autocomplete="new-password">
         </div>
+        <p id="camera-login-moved" class="hint" role="status" data-i18n="camera.login_moved" hidden></p>
       </fieldset>
       <p id="camera-relay-hint" class="hint"></p>
       <p class="hint" data-i18n="camera.readable"></p>
@@ -174,15 +231,28 @@
           <input id="remote-server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="https://api.netbird.io">
         </div>
         <p class="hint" id="remote-server-hint" data-i18n="remote.server.hint" hidden></p>
-        <div class="field wide">
+        <details class="advanced" id="remote-headscale" hidden>
+          <summary data-i18n="remote.headscale"></summary>
+          <div class="field wide">
+            <label for="remote-headscale-url" data-i18n="remote.headscale.url"></label>
+            <input id="remote-headscale-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="https://headscale.example.com">
+          </div>
+          <p class="hint" data-i18n="remote.headscale.hint"></p>
+        </details>
+        <div class="field wide" id="remote-key-row">
           <label for="remote-key" id="remote-key-label" data-i18n="remote.key"></label>
           <input id="remote-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="tskey-auth-…">
+        </div>
+        <div class="stacked" id="remote-config-row" hidden>
+          <label for="remote-config" data-i18n="remote.key.wireguard"></label>
+          <textarea id="remote-config" rows="9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
         </div>
         <p class="hint" id="remote-key-hint"><span id="remote-key-hint-text" data-i18n="remote.key.hint"></span> <a id="remote-key-link" href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener" data-i18n="remote.key.link"></a></p>
         <div class="field wide">
           <span data-i18n="remote.status"></span>
           <output id="remote-status"></output>
         </div>
+        <p class="hint" id="remote-problem" hidden></p>
         <div class="field wide" id="remote-address-row" hidden>
           <span data-i18n="remote.address"></span>
           <output id="remote-address" class="unit"></output>
@@ -312,6 +382,7 @@
 <script src="update.js"></script>
 <script src="links.js"></script>
 <script src="homescreen.js"></script>
+<script src="schedule.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

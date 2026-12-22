@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/914092e7-1f09-4832-85f9-01eeb9a11499
 <em>CatWandConnect en 50 secondes : imprime-le, assemble-le, ajoute le jouet préféré de ton chat, joue.</em>
 
 </td>
-    <td width="22%" align="center" valign="top"><img src="media/screenshots/ui-main-screen-phone.png" alt="L'interface de l'appareil sur un téléphone : joystick, vitesse, session de jeu et Ranger" width="100%"><br><em>Joue depuis ton téléphone</em></td>
+    <td width="22%" align="center" valign="top"><img src="media/screenshots/ui-main-screen-phone.png" alt="L'interface du robot sur un téléphone : joystick, vitesse, session de jeu et Ranger" width="100%"><br><em>Joue depuis ton téléphone</em></td>
     <td width="44%" align="center" valign="top"><img src="media/screenshots/ha-dashboard-native.png" alt="Tableau de bord Home Assistant de l'intégration native, avec la carte joystick" width="100%"><br><em>Home Assistant, intégration native</em><br><br><img src="media/screenshots/ha-dashboard-mqtt.png" alt="Tableau de bord Home Assistant de la connexion MQTT" width="100%"><br><em>Home Assistant, connexion MQTT</em></td>
   </tr>
 </table>
@@ -67,13 +67,13 @@ https://github.com/user-attachments/assets/914092e7-1f09-4832-85f9-01eeb9a11499
 ## Ce que c'est
 
 - **Joue depuis ton téléphone.** Un joystick et un curseur de vitesse dans n'importe quel navigateur sur ton Wi-Fi, sans appli à installer.
-- **Sessions de jeu.** Choisis une durée et touche Démarrer : la baguette joue toute seule avec ton chat, dans tes limites, puis se range.
+- **Sessions de jeu.** Choisis une durée et touche Démarrer : la baguette joue toute seule avec ton chat, puis se range. Ou programme des créneaux, et elle démarre toute seule aux heures choisies.
 - **Sûr par conception.** Des limites de course qu'il ne dépasse jamais, un bouton Ranger que rien ne peut interrompre, des mouvements doux, et un arrêt dès que ton téléphone se déconnecte.
 - **Facile à installer.** Installe-le depuis le navigateur, saisis ton Wi-Fi (ou passe cette étape et utilise le hotspot du robot), puis laisse l'assistant de calibration adapter le robot à ton montage.
 - **À toi de l'adapter.** Tes broches et tes servos, le nom de ton robot, l'anglais ou le français, un code PIN facultatif et des mises à jour par Wi-Fi.
 - **Home Assistant si tu veux**, avec son intégration native ou via MQTT, et une API ouverte pour tout le reste.
-- **Vois ton chat pendant que tu joues, si tu veux.** Ajoute ta propre caméra IP et son image s'affiche derrière le joystick, à la maison ou au loin avec l'accès à distance : rien n'est enregistré, et son mot de passe reste sur le robot.
-- **Joignable de partout, si tu veux.** Un accès à distance facultatif avec ton propre compte Tailscale ou NetBird gratuit, désactivé tant que tu ne l'actives pas.
+- **Vois ton chat pendant que tu joues, si tu veux.** L'image de ta propre caméra IP s'affiche derrière le joystick, et rien n'est enregistré.
+- **Joignable de partout, si tu veux.** L'accès à distance passe par ton propre compte Tailscale ou NetBird gratuit, ou par ton propre serveur, et reste désactivé tant que tu ne l'actives pas. Demande une [carte avec PSRAM](docs/bom.fr.md#quelle-carte-).
 
 **[Toutes les fonctionnalités →](docs/features.fr.md)**
 
@@ -121,19 +121,18 @@ Les servos, l'électronique et un roulement de skateboard se montent dans les pi
 
 <p align="center"><img src="media/screenshots/ha-dashboard-native.png" alt="Tableau de bord Home Assistant de l'intégration native" width="360"></p>
 
-Ajoute le robot à Home Assistant avec l'intégration native (HACS) ou par MQTT, avec un tableau de bord tout prêt pour chacune.
+Ajoute le robot à Home Assistant avec l'intégration native, installée depuis son Marketplace, ou par MQTT, avec un tableau de bord tout prêt pour chacune.
 
 **[Guide détaillé →](docs/home-assistant.fr.md)** · **[Liste des pièces →](docs/home-assistant.fr.md#ce-quil-te-faut)**
 
 ## Documentation
 
-- [1. Imprimer les pièces](docs/print.fr.md)
-- [2. Câbler l'électronique](docs/wiring.fr.md)
-- [3. Installer le logiciel](docs/install.fr.md)
-- [4. Assembler le robot](docs/assembly.fr.md)
-- [5. Configurer Home Assistant](docs/home-assistant.fr.md) (facultatif)
+Les cinq étapes de fabrication sont [plus haut](#fabrique-le-tien). Ensuite :
+
 - [Liste complète des pièces](docs/bom.fr.md)
 - [Fonctionnalités](docs/features.fr.md)
+- [Caméra](docs/camera.fr.md)
+- [Accès à distance](docs/remote-access.fr.md)
 - [Dépannage](docs/troubleshooting.fr.md)
 - [Nouveautés](CHANGELOG.md) (en anglais)
 - [Obtenir de l'aide](SUPPORT.fr.md) · [Discord](https://discord.gg/Rbqge3v9dk)

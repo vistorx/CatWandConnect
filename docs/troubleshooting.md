@@ -1,6 +1,6 @@
 # Troubleshooting
 
-When something goes wrong, open the serial monitor first. Plug the board in over USB and run `pio device monitor` from `firmware/` (115200 baud). The robot logs what it is doing, for example `[wifi] connected, open http://192.168.1.20/`.
+Find your problem below. Not there? See [Still stuck?](#still-stuck).
 
 ## Installing with the web flasher
 
@@ -35,12 +35,13 @@ Browse to `http://192.168.4.1/`. Some phones also ask whether to "stay connected
 Check the network name and password. The ESP32 only supports **2.4 GHz** Wi-Fi; if your router has separate 2.4 GHz and 5 GHz networks, pick the 2.4 GHz one.
 
 **How do I move the robot to another Wi-Fi network?**
-Open **Settings → Network**: the Wi-Fi block shows the current network, the robot's IP address and its `.local` address. Tap **Change Wi-Fi network**, read the warning, then pick the new network and enter its password. Once it joins, put your phone on that network and open the address shown. If it can't join (wrong password, 5 GHz network, out of range), it goes back to the current network within about a minute and nothing changes; if that fails too, its `CatWandConnect-XXXX` hotspot opens, as at first setup. With a settings PIN, the change asks for it.
+Open **Settings → Network**, tap **Change Wi-Fi network**, then pick the new network and enter its password. Put your phone on that network and open the address shown. If the robot can't join, it goes back to the current network within about a minute; if that fails too, its hotspot opens.
 
 **The robot's `.local` address doesn't open.**
-Check the exact address: it is shown at the end of setup, in Settings and on the Info page. With the default name it ends with 4 characters of its own, for example `catwandconnect-3f9a.local` (robots set up before version 0.2.1 keep `catwandconnect.local`). If you renamed the robot, its address changed too, for example `catwandconnect-salon.local`.
-Some Android phones and older Windows PCs don't resolve `.local` names. Use the IP address shown at the end of setup or in Settings → Network, or find it in your router's device list or the serial monitor. Also check that your phone is on the same Wi-Fi as the robot, not on mobile data or a guest network.
-Opened by IP, the robot's page checks whether this phone or computer can open the `.local` address: if it can, it offers to go there; if not, it says so and suggests the next step. Then give the robot a fixed address in your router (a *DHCP reservation*, usually under the connected devices or LAN settings) so the IP address, and the home-screen icon that uses it, keep working.
+
+- Check that your phone is on the same Wi-Fi as the robot, not on mobile data or a guest network.
+- Check the address: it is in **Settings → Network** and on the Info page. It ends with 4 characters of its own, like `catwandconnect-3f9a.local`, and changes if you rename the robot. Robots set up before version 0.2.1 keep `catwandconnect.local`.
+- Some Android phones and older Windows PCs can't open `.local` addresses. Use the robot's IP address instead, from **Settings → Network** or your router's device list. Then reserve that address in your router (a *DHCP reservation*), so it doesn't change.
 
 **The robot keeps falling back to its hotspot.**
 The signal is too weak or the router changed. Move the robot closer, or enter the new password on the hotspot's setup page. While nobody is connected to the hotspot, the robot retries your network every 2 minutes.
@@ -48,6 +49,7 @@ The signal is too weak or the router changed. Move the robot closer, or enter th
 ## Motion
 
 **The servos don't move at all.**
+
 - Check the common ground between the board and the servo supply.
 - Check that the signal wires use the pins shown in Settings → Hardware → Wiring (the defaults are in [Wire the electronics](wiring.md#default-pins)).
 - At power-up the robot crawls very slowly (10 °/s) to its Stow position, then releases the servos. That is expected.
@@ -56,6 +58,7 @@ The signal is too weak or the router changed. Move the robot closer, or enter th
 The power is too weak or the wires too thin. Use a USB-C charger of 30 W or more (45 W is better) with a buck converter of 5 A or more, or a 5 V supply of 3 A or more, and add a 470–1000 µF capacitor across the +5 V and GND rails. See [Power](wiring.md#power).
 
 **The joystick does nothing.**
+
 - Check that the top right corner says "Connected".
 - If the Stow button says "Stowing…", the robot is stowing, and nothing interrupts Stow. Wait for it to finish.
 
@@ -69,7 +72,7 @@ The maximum of an axis must be above its minimum, and the Stow position must be 
 Easiest: start Calibration and tick **Reverse this axis** on that axis's minimum step; the arm stays put and nothing restarts. Or tick **Reverse direction** in Settings → Hardware → Wiring, then run Calibration again.
 
 **I chose the wrong pins and the servos don't move.**
-Rewire to the pins shown in Settings → Hardware → Wiring, or pick the pins you wired. If you can no longer open the interface, erase and reflash the board (`pio run -e <chip> -t erase`, then upload) to return to the defaults.
+Rewire to the pins shown in Settings → Hardware → Wiring, or pick the pins you wired. If you can no longer open the robot's page, [reinstall with **Erase device** ticked](install.md#5-install-the-firmware) to return to the defaults.
 
 ## Firmware updates
 
@@ -83,27 +86,29 @@ Each chip has its own file. The Info page shows your chip (ESP32, ESP32-S3 or ES
 The robot keeps its current firmware: the new one is only used once it has been received completely and verified. Reload the page and try again, closer to the router if Wi-Fi is weak.
 
 **The robot doesn't come back after an update.**
-Reflash it over USB with the web flasher (or PlatformIO). Settings are kept unless you choose to erase.
+[Reinstall it over USB](install.md#steps) with the web flasher, with **Erase device** unticked to keep its settings.
 
 ## Settings PIN
 
 **I forgot the PIN.**
-It can't be recovered over the network. Erase and reflash the robot (`pio run -e <chip> -t erase`, then upload). Everything goes back to factory settings, including Wi-Fi and Calibration.
+It can't be recovered. [Reinstall the firmware](install.md#5-install-the-firmware) with **Erase device** ticked: everything goes back to factory settings, including Wi-Fi and Calibration.
 
 **"Too many wrong PINs".**
 After 5 wrong PINs the robot refuses new tries for 30 s, then longer after each further failure, up to 15 minutes. Wait and try again. Playing and Stow still work meanwhile.
 
 ## The robot stopped responding
 
-**The page says "Offline" or "Need help?" and nothing opens.**
+**The page says "Reconnecting…" or "Need help?" and nothing opens.**
 Your phone can no longer reach the robot, so its own Help page can't open either.
 
 - Check the robot is powered: a USB charger or computer port that gives enough current, and a cable that carries power.
 - Check your phone is on the same Wi-Fi as the robot, not on mobile data or a guest network.
 - If the robot lost your Wi-Fi, it starts its `CatWandConnect-XXXX` hotspot: join it and open `http://192.168.4.1/` (see [Wi-Fi](#wi-fi)).
 - Unplug the robot for a few seconds and plug it back in. The page reconnects by itself.
-- Still nothing: connect it to a computer and open "Logs & Console" on the [web flasher](https://vistorx.github.io/CatWandConnect/flasher/) to read what it says, then ask on [Discord](https://discord.gg/Rbqge3v9dk) or [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) with that log.
+- Still nothing: see [Still stuck?](#still-stuck).
 
 ## Still stuck?
 
-See [Getting help](../SUPPORT.md): ask on the [Discord server](https://discord.gg/Rbqge3v9dk), no GitHub account needed, or [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose). Include the **Diagnostic report** from the Info page (Settings → Robot → Open Info → Copy the report): it already holds the robot's recent log, with your Wi-Fi name and addresses hidden. Security problems go [privately](../SECURITY.md), never in public.
+See [Getting help](../SUPPORT.md): ask on the [Discord server](https://discord.gg/Rbqge3v9dk), no GitHub account needed, or [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose). Include the **Diagnostic report** (Settings → Info → **Copy the report**): it holds the robot's recent log, with your Wi-Fi name and addresses hidden. Security problems go [privately](../SECURITY.md), never in public.
+
+The robot's page doesn't open? Connect the board to a computer, open **Logs & Console** on the [web flasher](https://vistorx.github.io/CatWandConnect/flasher/) and copy what it says.

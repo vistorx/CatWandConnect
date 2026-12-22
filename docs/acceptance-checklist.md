@@ -100,6 +100,20 @@ Use the Play session block under the speed slider on the main screen.
 - [ ] The Diagnostic report has a "Play session journal" section with the clock state and the events, and no time zone name.
 - [ ] With the phone's language set to French, the Journal is in French.
 
+### Schedule
+
+Set these up in Settings → Schedule on a calibrated robot, with slots a few minutes ahead.
+
+- [ ] A slot starts a session at its exact minute with its own duration, and the main screen's duration does not change. The main screen says "Next session: today 18:00" before, and the following start after. Info → Journal shows Started, Schedule.
+- [ ] A slot due while a session runs changes nothing. One due while the joystick is held, during Stow or Calibration is skipped (Refused, busy) and does not start later.
+- [ ] Rest time: a slot 5 minutes after a session started by hand is refused (rest time); Start by hand works right away. Same with the Daily limit reached and inside Quiet hours. The page shows the warning under a slot that would break one.
+- [ ] Automatic sessions off, then Schedule off: no slot starts, Start by hand still works, the slots are still there.
+- [ ] Power cut, no page opened and no Native integration: no slot starts. Opening the page makes the next session known again; the slots missed meanwhile do not start.
+- [ ] A slot starts with every page closed for several hours, and on the robot's hotspot.
+- [ ] With a settings PIN, saving asks for it; the tab can be read without it.
+- [ ] A slot due during a firmware upload does not start.
+- [ ] After the update from a version without the Schedule, settings, Calibration and the journal are kept, and the Schedule is empty.
+
 ## Stow, priority, hold and release
 
 - [ ] The Stow button stays visible at the bottom of the main screen, including on a small phone.
@@ -144,7 +158,7 @@ Use the Play session block under the speed slider on the main screen.
 
 ## Hardware configuration
 
-- [ ] Settings opens on the Motion tab and has four tabs (Motion, Hardware, Network, Robot) that fit a phone screen; each section is in one tab, and reloading keeps the tab.
+- [ ] Settings opens on the Motion tab and has five tabs (Motion, Schedule, Hardware, Network, Robot) that fit a phone screen; each section is in one tab, and reloading keeps the tab.
 - [ ] Settings → Hardware → Wiring lists only pins allowed on the board's chip, and shows the current wiring.
 - [ ] Choosing the same pin for both servos shows an error and saves nothing.
 - [ ] Rewire the Horizontal servo to another allowed pin, select it and save: the robot restarts, and after boot the servo works on the new pin.
@@ -153,6 +167,22 @@ Use the Play session block under the speed slider on the main screen.
 - [ ] Narrowing a pulse range (for example 600–2000 µs) and saving reduces that servo's travel, and resets Calibration.
 - [ ] A pulse range under 500 µs wide shows an error and saves nothing.
 - [ ] The wiring survives a power cycle.
+
+### Stop button
+
+With a momentary push button between a free allowed pin and GND.
+
+- [ ] After an update over the air from the previous version, Settings → Hardware → Wiring shows the same servo pins, directions and pulse ranges as before, and Stop button → Button pin is None. Calibration is kept.
+- [ ] Choosing a servo's pin for the Stop button shows an error and saves nothing.
+- [ ] Choosing the button's pin and saving restarts the robot; the serial log shows `[stop button] on GPIO …`, and Calibration is kept.
+- [ ] A press Stows the wand at once, on press rather than on release: from rest away from Stow, with the joystick held, during a Play session, a Calibration, a Speed tuning and an Acceleration tuning.
+- [ ] Pressing again during that Stow, or during the slow Stow after power-up, changes nothing: same speed, same end.
+- [ ] Holding the button for 10 s Stows once. Once the wand rests, the joystick works while the button is still held.
+- [ ] Powering up with the button held: the robot starts and Stows as usual, and the button does nothing until it is released, then works.
+- [ ] A 10-minute Play session with the button wired, wires routed next to the servos' ones, is never stopped by itself.
+- [ ] A Play session stopped by the button shows "Stopped (Stow) · Stop button" in Info → Journal, and fires the Play session event in Home Assistant with `source` `stop_button` and `reason` `stow`, over MQTT and with the Native integration.
+- [ ] On each chip tested, the button works on the pin the wiring guide suggests (GPIO 27 on an ESP32, GPIO 6 on an S3 or C3).
+- [ ] Setting the pin back to None and saving: the button does nothing.
 
 ## Identity, Info, language and home screen
 
@@ -252,6 +282,7 @@ Use a Home Assistant with the Mosquitto add-on and the MQTT integration ([setup]
 - [ ] Changing Session duration in Home Assistant updates the main screen's duration, and it is still there after a restart. A value of 0 or 61 is refused.
 - [ ] Speed (`number.catwandconnect_speed`) matches the main screen's speed slider; moving it in Home Assistant moves the slider on an open robot page, moving the slider changes it in Home Assistant, and the joystick goes faster or slower accordingly.
 - [ ] During a Play session, `sensor.catwandconnect_play_session_end` (Play session end) shows when it ends (*in 9 minutes* for a 10-minute session, matching the main screen's countdown to within a few seconds); after Stop or when the time is up it shows *Unknown*. Restarting Home Assistant during a session brings the same end time back.
+- [ ] Schedule and Automatic sessions switches follow the robot's page both ways within a second or so. Next Play session shows the same start as the main screen, and *Unknown* with a switch off or, after a robot restart, until its page is opened.
 
 ## Native integration (discovery and API)
 
@@ -263,6 +294,7 @@ Use a Home Assistant with the Mosquitto add-on and the MQTT integration ([setup]
 
 Use a Home Assistant 2026.10 or later with HACS, on the robot's network, and a robot without the MQTT connection ([setup](home-assistant.md#native-integration)). Check the entities on the device page under Settings → Devices & services → CatWandConnect.
 
+- [ ] The install button of the [Home Assistant guide](home-assistant.md#1-install-the-integration) opens CatWandConnect in the Marketplace and offers to add it (after connecting GitHub if needed); the setup link starts its setup. The integration's page in the Marketplace doesn't show the install steps.
 - [x] HACS → Custom repositories accepts `https://github.com/vistorx/ha-catwandconnect` as an Integration; CatWandConnect downloads, and after a restart it is in Add integration.
 - [ ] The robot shows under Discovered with its name. Without a Settings PIN, Add then Submit creates the device with no PIN asked: name, manufacturer CatWandConnect, model, chip, firmware version, and a Visit link that opens the robot's interface.
 - [x] Discovering the robot again (restart Home Assistant or the robot) creates no second device.
@@ -287,6 +319,7 @@ Use a Home Assistant 2026.10 or later with HACS, on the robot's network, and a r
 - [x] With the MQTT connection also on, a second device appears with ids ending in `_2`, as the guide warns; turning MQTT off in the robot and deleting the MQTT device leaves one.
 - [x] The ready-made Native integration dashboard from the guide, pasted as is, shows every card with no "Entity not available".
 - [ ] With integration 0.3.0+ and a firmware with the journal, the device has a Play session event and Sessions today. Starting a session from the main screen fires `started` with `source` `device_interface`; Play session off in Home Assistant fires `stopped` with `source` `home_assistant_native` and `reason` `stop`. Restarting the robot makes Sessions today known again once the integration reconnects, without opening the robot's page. With an older firmware, neither entity is created and the others work.
+- [ ] With an integration newer than 0.2.0 and a firmware with the Schedule, the device has the Schedule and Automatic sessions switches (they follow the robot's page both ways, with a Settings PIN too) and Next Play session, the same start as the main screen. After a robot restart it is known again without opening the robot's page, and a slot then starts. With an older firmware, none of the three is created; they appear by themselves after the robot's update.
 - [x] The joystick card (integration 0.1.1+) is in the card picker; holding and dragging moves the wand, letting go stops it; it greys out while the robot is offline.
 
 ## Web flasher and releases
@@ -338,6 +371,19 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account
 - [ ] With Key expiry left on and less than 14 days left (or a key that expired): the main screen shows the remote access banner; × hides it, and it is back the next day; its link opens the setup on the right step. No banner after Disable key expiry, nor with remote access off.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access, and motion is as smooth as over the home Wi-Fi.
 
+## Remote access (Tailscale with a Headscale server)
+
+Not tested on a real server yet. On an ESP32-S3 with 8 MB of PSRAM, with a Headscale server on an `https://` address with a public certificate, and a phone whose Tailscale app uses that server. Keep the serial monitor open.
+
+- [ ] Setup step 4, **Your own Headscale server** open: `http://headscale.example.com`, an address with a path, and a name of more than 63 characters are each refused with their own message; a Tailscale key (`tskey-auth-…`) with the server's address is refused, and so is a Headscale key without it.
+- [ ] With the server's address and a pre-auth key: the serial log shows the robot connecting to that server on its port and never to `controlplane.tailscale.com`; step 5 goes to "Connected" within a minute; `headscale nodes list` shows the robot under its hostname.
+- [ ] From the phone on mobile data, `http://<remote address>/` opens the Device interface and the joystick moves the wand.
+- [ ] The robot comes back by itself after a power cycle, after the router restarts, and after the Headscale server restarts.
+- [ ] Turned on with the server stopped, or with an address that isn't a Headscale server: Status stays "Connecting…" and, after 30 seconds, says the server can't be reached; the log still shows no connection to `controlplane.tailscale.com`.
+- [ ] A used or expired pre-auth key: "Key expired: paste a new key".
+- [ ] The redacted Diagnostic report says "(tailscale, self-hosted)" and contains neither the server's name nor the key.
+- [ ] Empty the server's address and paste a Tailscale key: the robot joins the tailnet as a new device. Tailscale without a server still connects as before (section above).
+
 ## Remote access (NetBird)
 
 On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud account (app.netbird.io) and the NetBird app on a phone; if possible, also a self-hosted NetBird server. Keep the serial monitor open.
@@ -358,6 +404,24 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud acc
 - [ ] With access control policies that allow only the phone to reach the robot: the phone opens the page, another peer doesn't.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access.
 
+## Remote access (WireGuard)
+
+Tested on a real ESP32-S3 against a test WireGuard peer, not with a real server yet. On an ESP32-S3 with 8 MB of PSRAM, with a WireGuard server reachable from the internet, one client configuration for the robot, another for a phone, and clients allowed to reach each other. Keep the serial monitor open.
+
+- [ ] Setup step 1: pick WireGuard. Step 4: "hello", a configuration without its Endpoint line, and one with two `[Peer]` parts are each refused with their own message.
+- [ ] With the robot's configuration: "Connected to your server" within 30 seconds; the server's `wg show` has a recent handshake; the serial log says "[wireguard] handshake done, lwIP stack left: …" with more than 500 bytes left.
+- [ ] From the phone on mobile data with the tunnel on, `http://<tunnel address>/` opens the Device interface, the joystick moves the wand, and the camera's image shows. From home, the `.local` address and the home IP still open it.
+- [ ] Settings → Robot → Firmware update from the tunnel address asks a second time; from the `.local` address there is no second question.
+- [ ] Power cycle, router restart, server restart: the robot reconnects by itself each time.
+- [ ] Unplug the robot for 10 minutes, plug it back: it reconnects (the server accepts its new handshake).
+- [ ] The connection holds for an hour with the page closed.
+- [ ] Server stopped: within 5 minutes, "Error, retrying" with "Your server doesn't answer"; server started again: connected within a minute and a half.
+- [ ] `AllowedIPs = 0.0.0.0/0` with a `/24` address: connects, and the robot stays reachable at home; Home Assistant stays connected.
+- [ ] `AllowedIPs` with a range that covers the home network: connects, and the page says some ranges aren't used. A tunnel address in the home network: "The tunnel uses the same addresses as your home network", and the robot stays reachable at home.
+- [ ] From the phone through the tunnel, another device of the robot's home network doesn't answer.
+- [ ] Switch to Tailscale and back to WireGuard, and turn Remote access off then on 5 times: it connects each time without a restart, and free heap on the Info page comes back to the same level.
+- [ ] Neither Diagnostic report nor the serial log contains a key or the server's name; the redacted one shows `<wireguard-ip>`.
+
 ## Camera
 
 With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible a second one (or the same) with a JPEG snapshot address. Keep the serial monitor open.
@@ -369,7 +433,7 @@ With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible
 - [ ] On a computer, window at least 1000 px wide, camera on: the image fills the left of the window without scrolling, the joystick in its bottom right corner moves the wand with the mouse, "Joystick only" bottom left; positions, speed, Play session and Stow in a column on the right. Narrowing the window goes back to the phone layout.
 - [ ] Phone upright with the camera on: a rotate button sits in the image's top right corner (not on a computer). On Android Chrome, tapping it goes full screen sideways; tapping it again comes back upright, and the phone turns freely afterwards. On an iPhone, it shows "Turn your phone sideways for the full-screen view." for a few seconds.
 - [ ] A snapshot address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, without flashing blank.
-- [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back and reload: the image is back.
+- [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back: the image comes back by itself.
 - [ ] An address with `user:password@` typed or pasted: the user name and password move to their own fields (on a board with PSRAM, Save keeps them on the robot; on a classic ESP32, Save says a login needs a board with PSRAM).
 - [ ] An `rtsp://` address, or one with a space: Save says to use http:// or https:// (go2rtc for RTSP), and nothing changes.
 - [ ] Restart the robot: the camera is still set. Remove the camera: the main screen is back to the joystick alone, with no switch button.
@@ -385,7 +449,7 @@ On an ESP32-S3 with PSRAM (N16R8 / N8R8), with an `http://` camera that asks for
 - [ ] Main screen at home: the camera's live image shows behind the joystick, loaded from the robot (the image's address is `/api/camera/stream`, not the camera's).
 - [ ] Phone on mobile data, Wi-Fi off, Tailscale on, page opened at the robot's remote address: the camera's image shows as at home, and the joystick moves the wand.
 - [ ] Snapshot: the `/capture` address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, at home and through Remote access.
-- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back after a reload.
+- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back.
 - [ ] Camera unplugged: within about 3 seconds, the main screen says "The robot can't reach the camera…"; the joystick still works.
 - [ ] Two phones show the image at once; a third one says "Too many phones are showing the camera…". Tap "Joystick only" on one of the two, reload the third: it shows the image.
 - [ ] Close the page (or tap "Joystick only"): within a couple of seconds the serial log shows `[camera] relay closed after … phone gone`, and the camera shows no viewer.

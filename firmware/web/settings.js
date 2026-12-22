@@ -63,7 +63,7 @@ const LIMITS = [
   { key: 'stow', unit: '°', step: 0.5, min: 0, max: 180 },
 ];
 
-// --- Wiring: GPIO, direction and pulse range (/api/hardware) -------------------
+// --- Wiring: GPIO, direction and pulse range, Stop button (/api/hardware) -------------------
 
 // Factory pulse ranges, as in defaultHardware() (lib/robot_core/.../hardware.cpp).
 const DEFAULT_PULSES = { horizontal: { min: 400, max: 2200 }, vertical: { min: 600, max: 2400 } };
@@ -97,7 +97,16 @@ function hardwareFields(hardware) {
           <button type="button" class="text-button" data-reset-pulse="${axis}">${I18n.t('settings.pulse.reset')}</button>
         </p>
       </details>
-    </fieldset>`).join('');
+    </fieldset>`).join('') + `
+    <fieldset>
+      <legend>${I18n.t('settings.stop_button')}</legend>
+      <p class="hint">${I18n.t('settings.stop_button.hint')}</p>
+      <div class="field">
+        <label for="stop-button-pin">${I18n.t('settings.stop_button.pin')}</label>
+        <select id="stop-button-pin"><option value="">${I18n.t('settings.stop_button.none')}</option>${options}</select>
+      </div>
+    </fieldset>`;
+  $('stop-button-pin').value = hardware.stopButtonPin ?? '';
   // A wrong value in a collapsed section must be visible to be fixed.
   $('hardware-axes').querySelectorAll('details input').forEach(input => {
     input.addEventListener('invalid', () => { input.closest('details').open = true; });
@@ -128,7 +137,9 @@ async function saveHardware(form) {
       maxPulse: Number($(`${axis}-maxPulse`).value),
     };
   }
-  const { ok, data: result } = await Api.call('PUT', '/api/hardware', { axes });
+  const stopButton = $('stop-button-pin').value;
+  const stopButtonPin = stopButton === '' ? null : Number(stopButton);
+  const { ok, data: result } = await Api.call('PUT', '/api/hardware', { axes, stopButtonPin });
   if (result.error === 'pin_required') return;
   if (!ok) {
     report(form, 'error', I18n.t(`error.${result.error}`, { axis: result.axis ? I18n.t(`axis.${result.axis}`) : '' }));
@@ -156,12 +167,22 @@ function moveLoginOutOfAddress() {
   input.value = match[1] + input.value.trim().slice(match[0].length);
 }
 
+// The saved login stays with its camera: the robot forgets it when the
+// address's scheme, host or port changes (null while there is no whole address).
+function cameraOrigin(address) {
+  try { return new URL(address).origin; } catch { return null; }
+}
+
 // The relay checkbox and the login follow the board and the address: no
 // relay without PSRAM or for https://, and a login always relays.
 function renderCameraRelay() {
   const address = $('camera-address').value.trim();
   const https = /^https:/i.test(address);
-  const login = cameraState.credentials || !!$('camera-user').value.trim();
+  const moved = cameraState.credentials && !!address && cameraOrigin(address) !== cameraOrigin(cameraState.address);
+  const kept = cameraState.credentials && !moved;
+  $('camera-login-moved').hidden = !moved;
+  $('camera-user').placeholder = $('camera-password').placeholder = kept ? I18n.t('camera.login_kept') : '';
+  const login = kept || !!$('camera-user').value.trim();
   const canRelay = cameraState.relayAvailable && !https;
   $('camera-relay').disabled = !canRelay || login;
   if (!canRelay) $('camera-relay').checked = false;
@@ -181,9 +202,6 @@ function showCamera(camera) {
   $('camera-relay').checked = camera.relay !== false;
   $('camera-user').value = '';
   $('camera-password').value = '';
-  const kept = camera.credentials ? I18n.t('camera.login_kept') : '';
-  $('camera-user').placeholder = kept;
-  $('camera-password').placeholder = kept;
   $('camera-remove').hidden = !camera.address;
   $('camera-forget').hidden = !camera.credentials;
   renderCameraRelay();
@@ -207,7 +225,7 @@ async function cameraSection() {
     moveLoginOutOfAddress();
     const body = { address: $('camera-address').value.trim(), mode: $('camera-mode').value };
     if (!$('camera-relay').disabled) body.relay = $('camera-relay').checked;
-    // Left empty: the robot keeps the saved login.
+    // Left empty: the robot keeps the saved login, for the same camera.
     if ($('camera-user').value.trim()) body.user = $('camera-user').value.trim();
     if ($('camera-password').value) body.password = $('camera-password').value;
     saveCamera(body);
@@ -315,6 +333,9 @@ const REMOTE_PROVIDERS = {
     keys: 'https://login.tailscale.com/admin/settings/keys', placeholder: 'tskey-auth-…' },
   netbird: { key: 'remote.key.netbird', hint: 'remote.key.hint.netbird', link: 'remote.key.link.netbird',
     keys: 'https://app.netbird.io/setup-keys', placeholder: 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' },
+  // The owner's own server: a whole configuration instead of a key.
+  wireguard: { key: 'remote.key.wireguard', hint: 'remote.key.hint.wireguard', config: true,
+    placeholder: '[Interface]\nPrivateKey = …\nAddress = 10.8.0.5/24\n\n[Peer]\nPublicKey = …\nAllowedIPs = 10.8.0.0/24\nEndpoint = vpn.example.com:51820' },
 };
 const NETBIRD_CLOUD = 'https://api.netbird.io';
 let remoteSaved = null;  // the last GET/PUT /api/remote-access
@@ -323,8 +344,10 @@ function remoteState(data) {
   return I18n.t(`remote.state.${data.state}`);
 }
 
-// An error in the chosen provider's words when it has its own (error.invalid_key.netbird).
+// An error in the chosen provider's words when it has its own
+// (error.invalid_key.netbird, .headscale for Tailscale with the owner's server).
 function remoteError(error, provider) {
+  if (provider === 'tailscale' && $('remote-headscale-url').value.trim()) provider = 'headscale';
   const own = `error.${error}.${provider}`;
   return I18n.t(I18n.t(own) !== own ? own : `error.${error}`);
 }
@@ -336,33 +359,29 @@ function showRemoteProvider() {
   const netbird = provider === 'netbird';
   $('remote-server-row').hidden = !netbird;
   $('remote-server-hint').hidden = !netbird;
+  $('remote-headscale').hidden = provider !== 'tailscale';
   $('remote-key-label').textContent = I18n.t(p.key);
   $('remote-key-hint-text').textContent = I18n.t(p.hint);
-  $('remote-key-link').textContent = I18n.t(p.link);
-  $('remote-key-link').href = p.keys;
+  $('remote-key-link').hidden = !p.link;
+  if (p.link) {
+    $('remote-key-link').textContent = I18n.t(p.link);
+    $('remote-key-link').href = p.keys;
+  }
+  $('remote-key-row').hidden = !!p.config;
+  $('remote-config-row').hidden = !p.config;
   // Already on with this provider: a new key is only needed to replace an expired one.
   const same = remoteSaved?.enabled && remoteSaved.provider === provider;
-  $('remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
+  $(p.config ? 'remote-config' : 'remote-key').placeholder = same ? I18n.t('remote.key.keep') : p.placeholder;
 }
 
-function showRemote(data) {
-  remoteSaved = data;
-  const unsupported = data.state === 'unsupported';
-  $('remote-unsupported').hidden = !unsupported;
-  $('remote-wizard').hidden = unsupported;
+// What the robot reports, followed by the poll; the choices being made on the
+// form are showRemote()'s.
+function showRemoteStatus(data) {
   // Connected: the wizard opens on the address and its QR code.
   $('remote-wizard').textContent = I18n.t(data.state.startsWith('connected') ? 'remote.wizard.show' : 'remote.wizard.open');
-  $('remote-enabled').disabled = unsupported;
-  $('remote-enabled').checked = data.enabled;
-  // The providers this board can run (both need PSRAM).
-  const providers = (data.providers || [{ id: data.provider, available: !unsupported }]).filter(p => p.available || p.id === data.provider);
-  const list = $('remote-provider');
-  list.innerHTML = providers.map(p => `<option value="${p.id}">${I18n.t(`remote.provider.${p.id}`)}</option>`).join('');
-  list.value = data.provider;
-  list.disabled = unsupported;
-  const server = data.managementUrl && data.managementUrl !== NETBIRD_CLOUD ? data.managementUrl : '';
-  $('remote-server').value = data.provider === 'netbird' ? server : '';
   $('remote-status').textContent = remoteState(data);
+  $('remote-problem').hidden = !data.problem;
+  $('remote-problem').textContent = data.problem ? I18n.t(`remote.problem.${data.problem}`) : '';
   $('remote-address').textContent = data.address ? `http://${data.address}/` : '';
   $('remote-address-row').hidden = !data.address;
   $('remote-name').textContent = data.deviceName || '';
@@ -370,14 +389,38 @@ function showRemote(data) {
   const expiry = data.keyExpiry ? new Date(data.keyExpiry * 1000) : null;
   $('remote-expiry').textContent = expiry ? expiry.toLocaleDateString(document.documentElement.lang) : '';
   $('remote-expiry-row').hidden = !data.enabled || !expiry;
+}
+
+// The whole form, on the first load and after a save.
+function showRemote(data) {
+  remoteSaved = data;
+  const unsupported = data.state === 'unsupported';
+  $('remote-unsupported').hidden = !unsupported;
+  $('remote-wizard').hidden = unsupported;
+  $('remote-enabled').disabled = unsupported;
+  $('remote-enabled').checked = data.enabled;
+  // The providers this board can run (all need PSRAM).
+  const providers = (data.providers || [{ id: data.provider, available: !unsupported }]).filter(p => p.available || p.id === data.provider);
+  const list = $('remote-provider');
+  list.innerHTML = providers.map(p => `<option value="${p.id}">${I18n.t(`remote.provider.${p.id}`)}</option>`).join('');
+  list.value = data.provider;
+  list.disabled = unsupported;
+  const server = data.managementUrl && data.managementUrl !== NETBIRD_CLOUD ? data.managementUrl : '';
+  $('remote-server').value = data.provider === 'netbird' ? server : '';
+  const headscale = data.provider === 'tailscale' ? server : '';
+  $('remote-headscale-url').value = headscale;
+  if (headscale) $('remote-headscale').open = true;
+  // A key or a configuration, which holds a private key, doesn't stay on the page.
+  $('remote-key').value = '';
+  $('remote-config').value = '';
+  showRemoteStatus(data);
   showRemoteProvider();
 }
 
 async function remoteSection() {
   showRemote((await Api.call('GET', '/api/remote-access')).data);
   setInterval(async () => {
-    if (document.activeElement?.closest('#remote')) return;  // don't overwrite what is being typed
-    showRemote((await Api.call('GET', '/api/remote-access')).data);
+    showRemoteStatus((await Api.call('GET', '/api/remote-access')).data);
   }, 3000);
 
   $('remote-provider').addEventListener('change', showRemoteProvider);
@@ -385,16 +428,20 @@ async function remoteSection() {
     event.preventDefault();
     const provider = $('remote-provider').value;
     const body = { enabled: $('remote-enabled').checked };
-    const key = $('remote-key').value.trim();
+    const key = $(REMOTE_PROVIDERS[provider]?.config ? 'remote-config' : 'remote-key').value.trim();
     if (body.enabled) {
       body.provider = provider;
       if (key) body.key = key;
       if (provider === 'netbird') body.managementUrl = $('remote-server').value.trim();
+      if (provider === 'tailscale') body.managementUrl = $('remote-headscale-url').value.trim();
     }
+    // Turned off, or on with a new key or another service: the robot leaves
+    // the network this page may have been opened through.
+    const leaves = !body.enabled || body.key || provider !== remoteSaved.provider;
+    if (leaves && !(await Updates.confirmRemote('remote.leave_confirm')).ok) return;
     const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
     if (data.error === 'pin_required') return;
     if (!ok) return report($('remote'), 'error', remoteError(data.error, provider));
-    $('remote-key').value = '';
     showRemote(data);
     report($('remote'), 'ok', I18n.t(body.enabled ? 'settings.saved' : 'remote.turned_off'));
   });
@@ -644,6 +691,7 @@ $('firmware-copy').addEventListener('click', async () => {
 
 const TABS = [
   { id: 'motion', label: 'settings.tab.motion' },
+  { id: 'schedule', label: 'settings.tab.schedule' },
   { id: 'hardware', label: 'settings.tab.hardware' },
   { id: 'network', label: 'settings.tab.network' },
   { id: 'robot', label: 'settings.tab.robot' },
@@ -659,7 +707,7 @@ function showTab(id, focus = false) {
     $(`tab-${t.id}`).hidden = !selected;
   }
   if (focus) $(`tab-button-${tab.id}`).focus();
-  // Some tab ids are also form ids (#motion, #hardware): don't let the hash
+  // Some tab ids are also form ids (#motion, #schedule, #hardware): don't let the hash
   // scroll the page to them, start each tab at the top.
   window.scrollTo(0, 0);
   if (location.hash.slice(1) !== tab.id) history.replaceState(null, '', `#${tab.id}`);
@@ -701,6 +749,7 @@ async function start() {
   const settings = await (await fetch('/api/settings')).json();
   fill(settings, LIMITS);
   fill(settings, MOTION);
+  Schedule.init(settings);
 
   await mqttSection();
   await remoteSection();

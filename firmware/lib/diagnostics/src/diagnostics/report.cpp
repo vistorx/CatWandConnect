@@ -41,8 +41,10 @@ Redactor redactorFor(const ReportData& d) {
   r.add(d.mqttUser, "mqtt-user");
   r.add(d.ip, "ip");
   r.add(d.mac, "mac");
-  // The robot's address on the private network: a tailnet, or a NetBird network.
-  r.add(d.remoteAddress, d.remoteProvider.compare(0, 7, "netbird") == 0 ? "netbird-ip" : "tailnet-ip");
+  // The robot's address on the private network: a tailnet, a NetBird or a WireGuard network.
+  r.add(d.remoteAddress, d.remoteProvider.compare(0, 7, "netbird") == 0     ? "netbird-ip"
+                         : d.remoteProvider.compare(0, 9, "wireguard") == 0 ? "wireguard-ip"
+                                                                            : "tailnet-ip");
   if (d.remoteDeviceName != d.hostname) r.add(d.remoteDeviceName, "tailnet-device");
   r.add(d.cameraAddress, "camera");
   r.add(d.cameraHost, "camera-host");
@@ -67,6 +69,7 @@ std::string dateText(int64_t unixTime) {
 
 std::string remoteStateText(const std::string& state) {
   if (state == "connecting") return "connecting";
+  if (state == "connected") return "connected to the owner's server";
   if (state == "connected_direct") return "connected directly";
   if (state == "connected_relay") return "connected through the relay";
   if (state == "key_expired") return "key expired, a new key is needed";

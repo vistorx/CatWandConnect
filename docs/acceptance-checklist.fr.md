@@ -102,6 +102,20 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 - [ ] Le rapport de diagnostic a une section « Play session journal » avec l'état de l'horloge et les événements, sans nom de fuseau horaire.
 - [ ] Avec le téléphone en anglais, le Journal est en anglais.
 
+### Programmation
+
+À régler dans Réglages → Programmation sur un robot calibré, avec des créneaux quelques minutes plus tard.
+
+- [ ] Un créneau lance une session à la minute exacte avec sa propre durée, et la durée de l'écran principal ne change pas. L'écran principal affiche avant « Prochaine session : aujourd'hui 18:00 », et le démarrage suivant après. Infos → Journal affiche Démarrée, Programmation.
+- [ ] Un créneau qui tombe pendant une session ne change rien. S'il tombe pendant que le joystick est tenu, pendant un rangement ou une calibration, il est sauté (Refusée, occupé) et ne démarre pas plus tard.
+- [ ] Temps de repos : un créneau 5 minutes après une session lancée à la main est refusé (temps de repos) ; Démarrer à la main marche tout de suite. Pareil avec la limite du jour atteinte et dans les heures calmes. La page affiche l'avertissement sous un créneau qui ne respecterait pas une règle.
+- [ ] Sessions automatiques coupées, puis programmation coupée : aucun créneau ne démarre, Démarrer à la main marche toujours, les créneaux sont toujours là.
+- [ ] Coupure de courant, sans ouvrir de page et sans intégration native : aucun créneau ne démarre. Ouvrir la page refait connaître la prochaine session ; les créneaux manqués entre-temps ne démarrent pas.
+- [ ] Un créneau démarre avec toutes les pages fermées depuis plusieurs heures, et sur le hotspot du robot.
+- [ ] Avec un code PIN des réglages, l'enregistrement le demande ; l'onglet se lit sans lui.
+- [ ] Un créneau qui tombe pendant l'envoi d'un firmware ne démarre pas.
+- [ ] Après la mise à jour depuis une version sans programmation, les réglages, la calibration et le journal sont conservés, et la programmation est vide.
+
 ## Rangement, priorité, maintien et relâchement
 
 - [ ] Le bouton Ranger reste visible en bas de l'écran principal, y compris sur un petit téléphone.
@@ -146,7 +160,7 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 
 ## Configuration matérielle
 
-- [ ] Les Réglages s'ouvrent sur l'onglet Mouvement et ont quatre onglets (Mouvement, Matériel, Réseau, Robot) qui tiennent sur un écran de téléphone ; chaque section est dans un onglet, et recharger la page garde l'onglet.
+- [ ] Les Réglages s'ouvrent sur l'onglet Mouvement et ont cinq onglets (Mouvement, Programmation, Matériel, Réseau, Robot) qui tiennent sur un écran de téléphone ; chaque section est dans un onglet, et recharger la page garde l'onglet.
 - [ ] Réglages → Matériel → Câblage ne liste que les broches autorisées sur la puce de la carte, et affiche le câblage actuel.
 - [ ] Choisir la même broche pour les deux servos affiche une erreur et n'enregistre rien.
 - [ ] Recâble le servo horizontal sur une autre broche autorisée, sélectionne-la et enregistre : le robot redémarre, et après le démarrage le servo fonctionne sur la nouvelle broche.
@@ -155,6 +169,22 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 - [ ] Resserrer une plage d'impulsions (par exemple 600–2000 µs) et enregistrer réduit la course de ce servo, et efface la calibration.
 - [ ] Une plage d'impulsions de moins de 500 µs affiche une erreur et n'enregistre rien.
 - [ ] Le câblage survit à une coupure d'alimentation.
+
+### Bouton d'arrêt
+
+Avec un bouton-poussoir momentané entre une broche autorisée libre et GND.
+
+- [ ] Après une mise à jour par le Wi-Fi depuis la version précédente, Réglages → Matériel → Câblage affiche les mêmes broches, sens et plages d'impulsions des servos qu'avant, et Bouton d'arrêt → Broche du bouton est sur Aucune. La calibration est gardée.
+- [ ] Choisir la broche d'un servo pour le bouton d'arrêt affiche une erreur et n'enregistre rien.
+- [ ] Choisir la broche du bouton et enregistrer redémarre le robot ; le journal série affiche `[stop button] on GPIO …`, et la calibration est gardée.
+- [ ] Un appui range la baguette aussitôt, dès l'appui et non au relâchement : à l'arrêt hors de la position de repos, joystick tenu, pendant une session de jeu, une calibration, un réglage de vitesse et un réglage d'accélération.
+- [ ] Appuyer de nouveau pendant ce rangement, ou pendant le rangement lent qui suit la mise sous tension, ne change rien : même vitesse, même arrivée.
+- [ ] Maintenir le bouton 10 s range une seule fois. Une fois la baguette au repos, le joystick marche alors que le bouton est encore maintenu.
+- [ ] Mise sous tension avec le bouton maintenu : le robot démarre et se range comme d'habitude, et le bouton ne fait rien tant qu'il n'est pas relâché, puis il marche.
+- [ ] Une session de jeu de 10 minutes avec le bouton câblé, ses fils le long de ceux des servos, ne s'arrête jamais toute seule.
+- [ ] Une session de jeu arrêtée par le bouton affiche « Arrêtée (Rangement) · Bouton d'arrêt » dans Infos → Journal, et déclenche l'événement de session de jeu dans Home Assistant avec `source` `stop_button` et `reason` `stow`, en MQTT et avec l'intégration native.
+- [ ] Sur chaque puce testée, le bouton marche sur la broche conseillée par le guide de câblage (GPIO 27 sur un ESP32, GPIO 6 sur un S3 ou un C3).
+- [ ] Remettre la broche sur Aucune et enregistrer : le bouton ne fait plus rien.
 
 ## Identité, Infos, langue et écran d'accueil
 
@@ -252,7 +282,9 @@ Utilise un Home Assistant avec le module Mosquitto et l'intégration MQTT ([conf
 - [ ] L'appareil affiche aussi un événement Play session et Sessions today. Démarrer, arrêter et faire refuser des sessions depuis l'écran principal et depuis Home Assistant déclenche chaque fois l'événement avec les bons `event_type`, `source` et `reason` (Outils de développement → États), et jamais un ancien événement quand Home Assistant ou le robot redémarre.
 - [ ] Après un redémarrage du robot, Sessions today est inconnu jusqu'à ce qu'on ouvre la page du robot sur un téléphone, puis affiche les sessions lancées aujourd'hui.
 - [ ] Changer Session duration dans Home Assistant met à jour la durée sur l'écran principal, et elle est toujours là après un redémarrage. Une valeur de 0 ou 61 est refusée.
+- [ ] Speed (`number.catwandconnect_speed`) correspond au curseur de vitesse de l'écran principal ; le bouger dans Home Assistant bouge le curseur sur une page ouverte du robot, bouger le curseur le change dans Home Assistant, et le joystick va plus ou moins vite en conséquence.
 - [ ] Pendant une session de jeu, `sensor.catwandconnect_play_session_end` (Play session end) indique quand elle se termine (« dans 9 minutes » pour une session de 10 minutes, comme le décompte de l'écran principal à quelques secondes près) ; après Arrêter ou à la fin du temps, il affiche *Inconnu*. Redémarrer Home Assistant pendant une session fait revenir la même heure de fin.
+- [ ] Les interrupteurs Schedule et Automatic sessions suivent la page du robot dans les deux sens, en une seconde environ. Next Play session affiche le même démarrage que l'écran principal, et *Inconnu* avec un interrupteur éteint ou, après un redémarrage du robot, tant que sa page n'a pas été ouverte.
 
 ## Intégration native (découverte et API)
 
@@ -264,6 +296,7 @@ Utilise un Home Assistant avec le module Mosquitto et l'intégration MQTT ([conf
 
 Utilise un Home Assistant 2026.10 ou plus récent avec HACS, sur le réseau du robot, et un robot sans la connexion MQTT ([configuration](home-assistant.fr.md#intégration-native)). Vérifie les entités sur la page de l'appareil, dans Paramètres → Appareils et services → CatWandConnect.
 
+- [ ] Le bouton d'installation du [guide Home Assistant](home-assistant.fr.md#1-installer-lintégration) ouvre CatWandConnect dans le Marketplace et propose de l'ajouter (après avoir connecté GitHub si besoin) ; le lien d'ajout lance sa configuration. La page de l'intégration dans le Marketplace n'affiche pas les étapes d'installation.
 - [x] HACS → Dépôts personnalisés accepte `https://github.com/vistorx/ha-catwandconnect` comme Intégration ; CatWandConnect se télécharge et, après un redémarrage, apparaît dans Ajouter une intégration.
 - [ ] Le robot apparaît sous Découverts avec son nom. Sans code PIN des réglages, Ajouter puis Valider crée l'appareil sans demander de code PIN : nom, fabricant CatWandConnect, modèle, puce, version du firmware, et un lien Visiter qui ouvre l'interface du robot.
 - [x] Une nouvelle découverte du robot (redémarrer Home Assistant ou le robot) ne crée pas de second appareil.
@@ -275,6 +308,7 @@ Utilise un Home Assistant 2026.10 ou plus récent avec HACS, sur le réseau du r
 - [x] Déplacer la baguette avec le joystick met à jour les deux positions en moins d'une seconde. Régler une position dans Home Assistant y déplace l'axe en douceur ; le curseur ne couvre que les limites de course.
 - [x] Changer une vitesse maximale dans Home Assistant se voit dans Réglages → Mouvement sur le robot ; un changement dans les Réglages du robot se voit dans Home Assistant après avoir rechargé la page de l'appareil.
 - [x] Durée de session est égale à celle de l'écran principal ; la changer dans Home Assistant met à jour l'écran principal, et 0 ou 61 est refusé.
+- [ ] Avec une intégration plus récente que la 0.2.0, Vitesse (`number.catwandconnect_speed`) correspond au curseur de vitesse de l'écran principal ; le bouger dans Home Assistant bouge le curseur sur une page ouverte du robot, et inversement ; la carte joystick suit la nouvelle vitesse.
 - [ ] Avec une intégration plus récente que la 0.2.0, Fin de la session de jeu (`sensor.catwandconnect_play_session_end`) indique quand la session de jeu en cours se termine, comme le décompte de l'écran principal à quelques secondes près, et ne bouge pas pendant le décompte ; après Arrêter ou à la fin du temps, il affiche *Inconnu*.
 - [x] Sur un robot calibré, allumer Session de jeu lance une session pour la durée de session ; l'éteindre range la baguette et l'interrupteur reste éteint. Une session lancée depuis l'écran principal allume l'interrupteur, qui s'éteint tout seul à la fin de la session.
 - [x] Avant la calibration, allumer Session de jeu affiche une erreur qui dit que le robot n'est pas calibré, et l'interrupteur reste éteint.
@@ -287,6 +321,7 @@ Utilise un Home Assistant 2026.10 ou plus récent avec HACS, sur le réseau du r
 - [x] Avec la connexion MQTT activée en plus, un second appareil apparaît avec des identifiants qui finissent par `_2`, comme le guide l'annonce ; désactiver MQTT sur le robot et supprimer l'appareil MQTT en laisse un seul.
 - [x] Le tableau de bord tout prêt de l'intégration native, collé tel quel depuis le guide, affiche toutes les cartes sans « Entité non disponible ».
 - [ ] Avec l'intégration 0.3.0 ou plus récente et un firmware qui a le journal, l'appareil a un événement Session de jeu et Sessions aujourd'hui. Lancer une session depuis l'écran principal déclenche `started` avec `source` `device_interface` ; éteindre Session de jeu dans Home Assistant déclenche `stopped` avec `source` `home_assistant_native` et `reason` `stop`. Après un redémarrage du robot, Sessions aujourd'hui redevient connu dès que l'intégration se reconnecte, sans ouvrir la page du robot. Avec un firmware plus ancien, aucune des deux n'est créée et les autres marchent.
+- [ ] Avec une intégration plus récente que la 0.2.0 et un firmware qui a la programmation, l'appareil a les interrupteurs Programmation et Sessions automatiques (ils suivent la page du robot dans les deux sens, avec un code PIN des réglages aussi) et Prochaine session de jeu, le même démarrage que l'écran principal. Après un redémarrage du robot, elle est de nouveau connue sans ouvrir la page du robot, et un créneau démarre ensuite. Avec un firmware plus ancien, aucune des trois n'est créée ; elles apparaissent toutes seules après la mise à jour du robot.
 - [x] La carte joystick (intégration 0.1.1 ou plus récente) est dans le sélecteur de cartes ; maintenir et faire glisser déplace la baguette, lâcher l'arrête ; elle est grisée quand le robot est hors ligne.
 
 ## Flasher web et versions publiées
@@ -338,6 +373,19 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gr
 - [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
 
+## Accès à distance (Tailscale avec un serveur Headscale)
+
+Pas encore testé sur un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur Headscale à une adresse `https://` avec un certificat public, et un téléphone dont l'application Tailscale utilise ce serveur. Garde le moniteur série ouvert.
+
+- [ ] Étape 4 de la configuration, **Ton propre serveur Headscale** ouvert : `http://headscale.example.com`, une adresse avec un chemin et un nom de plus de 63 caractères sont refusés, chacun avec son message ; une clé Tailscale (`tskey-auth-…`) avec l'adresse du serveur est refusée, et une clé Headscale sans elle aussi.
+- [ ] Avec l'adresse du serveur et une clé de pré-authentification : le log série montre le robot qui se connecte à ce serveur, sur son port, et jamais à `controlplane.tailscale.com` ; l'étape 5 passe à « Connecté » en moins d'une minute ; `headscale nodes list` affiche le robot sous son nom d'hôte.
+- [ ] Depuis le téléphone en données mobiles, `http://<adresse à distance>/` ouvre l'interface du robot et le joystick déplace la baguette.
+- [ ] Le robot revient tout seul après une coupure de courant, après un redémarrage de la box et après un redémarrage du serveur Headscale.
+- [ ] Activé avec le serveur arrêté, ou avec une adresse qui n'est pas un serveur Headscale : l'état reste « Connexion… » et, après 30 secondes, indique que le serveur est injoignable ; le log ne montre toujours aucune connexion à `controlplane.tailscale.com`.
+- [ ] Une clé de pré-authentification déjà utilisée ou expirée : « Clé expirée : colle une nouvelle clé ».
+- [ ] Le rapport de diagnostic masqué indique « (tailscale, self-hosted) » et ne contient ni le nom du serveur, ni la clé.
+- [ ] Vide l'adresse du serveur et colle une clé Tailscale : le robot rejoint le tailnet comme un nouvel appareil. Tailscale sans serveur se connecte toujours comme avant (section ci-dessus).
+
 ## Accès à distance (NetBird)
 
 Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird cloud gratuit (app.netbird.io) et l'application NetBird sur un téléphone ; si possible, aussi un serveur NetBird auto-hébergé. Garde le moniteur série ouvert.
@@ -358,6 +406,24 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird clou
 - [ ] Avec des règles d'accès qui n'autorisent que le téléphone à joindre le robot : le téléphone ouvre la page, un autre peer non.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance.
 
+## Accès à distance (WireGuard)
+
+Testé sur une vraie ESP32-S3 face à un pair WireGuard de test, pas encore avec un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur WireGuard joignable depuis internet, une configuration client pour le robot, une autre pour un téléphone, et les clients autorisés à se joindre entre eux. Garde le moniteur série ouvert.
+
+- [ ] Étape 1 de la configuration : choisis WireGuard. Étape 4 : « hello », une configuration sans sa ligne Endpoint et une avec deux parties `[Peer]` sont refusées, chacune avec son message.
+- [ ] Avec la configuration du robot : « Connecté à ton serveur » en moins de 30 secondes ; `wg show` sur le serveur affiche un échange récent ; le log série indique « [wireguard] handshake done, lwIP stack left: … » avec plus de 500 octets restants.
+- [ ] Depuis le téléphone en données mobiles avec le tunnel activé, `http://<adresse du tunnel>/` ouvre l'interface du robot, le joystick déplace la baguette et l'image de la caméra s'affiche. À la maison, l'adresse `.local` et l'IP locale l'ouvrent toujours.
+- [ ] Réglages → Robot → Mise à jour du firmware depuis l'adresse du tunnel demande une deuxième confirmation ; depuis l'adresse `.local`, non.
+- [ ] Coupure de courant, redémarrage de la box, redémarrage du serveur : le robot se reconnecte tout seul à chaque fois.
+- [ ] Débranche le robot 10 minutes, rebranche-le : il se reconnecte (le serveur accepte son nouvel échange).
+- [ ] La connexion tient une heure avec la page fermée.
+- [ ] Serveur arrêté : en moins de 5 minutes, « Erreur, nouvel essai en cours » avec « Ton serveur ne répond pas » ; serveur relancé : connecté en moins d'une minute et demie.
+- [ ] `AllowedIPs = 0.0.0.0/0` avec une adresse en `/24` : il se connecte et reste joignable à la maison ; Home Assistant reste connecté.
+- [ ] `AllowedIPs` avec une plage qui recouvre le réseau de la maison : il se connecte, et la page indique que des plages ne sont pas utilisées. Une adresse de tunnel dans le réseau de la maison : « Le tunnel utilise les mêmes adresses que ton réseau à la maison », et le robot reste joignable chez toi.
+- [ ] Depuis le téléphone par le tunnel, un autre appareil du réseau du robot ne répond pas.
+- [ ] Passe à Tailscale puis reviens à WireGuard, et désactive puis réactive l'accès à distance 5 fois : il se connecte à chaque fois sans redémarrage, et la mémoire libre de la page Infos revient au même niveau.
+- [ ] Ni les rapports de diagnostic ni le log série ne contiennent une clé ou le nom du serveur ; le rapport masqué affiche `<wireguard-ip>`.
+
 ## Caméra
 
 Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible une deuxième (ou la même) avec une adresse d'instantané JPEG. Garde le moniteur série ouvert.
@@ -369,7 +435,7 @@ Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible un
 - [ ] Sur un ordinateur, fenêtre d'au moins 1000 px de large, caméra affichée : l'image remplit la gauche de la fenêtre sans défilement, le joystick dans son coin en bas à droite bouge la baguette à la souris, « Joystick seul » en bas à gauche ; positions, vitesse, session de jeu et Ranger dans une colonne à droite. Rétrécir la fenêtre revient à la disposition du téléphone.
 - [ ] Téléphone droit avec la caméra : un bouton de rotation est en haut à droite de l'image (pas sur un ordinateur). Sur Android avec Chrome, le toucher passe en plein écran à l'horizontale ; le toucher de nouveau revient à la verticale, et le téléphone tourne ensuite librement. Sur un iPhone, il affiche « Tourne ton téléphone à l'horizontale pour la vue plein écran. » quelques secondes.
 - [ ] Une adresse d'instantané avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, sans clignoter en blanc.
-- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la et recharge : l'image revient.
+- [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la : l'image revient toute seule.
 - [ ] Une adresse avec `utilisateur:motdepasse@` tapée ou collée : le nom d'utilisateur et le mot de passe vont dans leurs propres champs (sur une carte avec PSRAM, Enregistrer les garde sur le robot ; sur un ESP32 classique, Enregistrer dit qu'un identifiant demande une carte avec PSRAM).
 - [ ] Une adresse `rtsp://`, ou avec un espace : Enregistrer dit d'utiliser http:// ou https:// (go2rtc pour le RTSP), et rien ne change.
 - [ ] Redémarre le robot : la caméra est toujours réglée. Retire la caméra : l'écran principal revient au joystick seul, sans bouton de bascule.
@@ -385,7 +451,7 @@ Sur une ESP32-S3 avec PSRAM (N16R8 / N8R8), avec une caméra en `http://` qui de
 - [ ] Écran principal à la maison : l'image en direct de la caméra s'affiche derrière le joystick, chargée depuis le robot (l'adresse de l'image est `/api/camera/stream`, pas celle de la caméra).
 - [ ] Téléphone en données mobiles, Wi-Fi coupé, Tailscale activé, page ouverte à l'adresse à distance du robot : l'image de la caméra s'affiche comme à la maison, et le joystick bouge la baguette.
 - [ ] Instantané : l'adresse `/capture` avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, à la maison et avec l'accès à distance.
-- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth)`. Le bon mot de passe ramène l'image après un rechargement.
+- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth)`. Le bon mot de passe ramène l'image.
 - [ ] Caméra débranchée : en 3 secondes environ, l'écran principal dit « Le robot n'arrive pas à joindre la caméra… » ; le joystick fonctionne toujours.
 - [ ] Deux téléphones affichent l'image en même temps ; un troisième dit « Trop de téléphones affichent la caméra… ». Appuie sur « Joystick seul » sur l'un des deux, recharge le troisième : il affiche l'image.
 - [ ] Ferme la page (ou appuie sur « Joystick seul ») : en une ou deux secondes, le log série affiche `[camera] relay closed after … phone gone`, et la caméra n'indique plus de spectateur.

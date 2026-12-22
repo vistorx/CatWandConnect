@@ -8,6 +8,7 @@ The NetBird client behind Remote access ([ADR 0015](../../../docs/adr/0015-the-r
 - **`config/netbird_lite_kconfig.h`** replaces its Kconfig (8 peers, SNTP while the clock is unset).
 - **Chips:** only linked where the chip can have PSRAM (`SOC_SPIRAM_SUPPORTED`, see `src/remote_access/netbird.cpp`): not on the ESP32-C3.
 - **`config/netbird_lite_names.h`** renames netbird_lite's copy of wireguard-lwip and its crypto, which share their function names with microlink's copy.
+- **`extra/`** is ours: the plain WireGuard tunnel of the WireGuard provider, on the same copy of wireguard-lwip. `extra/wg_tunnel.c` includes `wireguardif.c`, which is therefore not built on its own, to stop its timer. `library.json` raises `WIREGUARD_MAX_SRC_IPS` to 8 (upstream: 2) for its `AllowedIPs`. After an update, check that `wireguardif_tmr`, `peer_add_ip` and the `wireguard_device` fields it uses are still there.
 
 Both headers are force-included in every netbird_lite source. PlatformIO doesn't track force-included headers: after changing one, delete `.pio/build/<env>/lib*/netbird_lite` before building.
 

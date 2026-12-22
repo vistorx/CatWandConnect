@@ -202,6 +202,12 @@ void Robot::stow() {
   stowNow();
 }
 
+bool Robot::pressStopButton() {
+  if (activity_ == Activity::Stowing) return false;
+  stow();
+  return true;
+}
+
 void Robot::stowNow() {
   manualStop();
   endCalibration();
@@ -432,7 +438,7 @@ void Robot::stepSpeedTuning(Axis axis, float dt) {
   if (motion.atRest() && motion.position() == target) tuningTowardMax_ = !tuningTowardMax_;
 }
 
-bool Robot::startPlaySession(uint8_t minutes) {
+bool Robot::startPlaySession(uint8_t minutes, bool remember) {
   if (minutes < kMinSessionMinutes || minutes > kMaxSessionMinutes) return false;
   if (!settings_.calibrated) {
     report(PlayEvent::Refused, PlayCause::NotCalibrated);
@@ -443,7 +449,7 @@ bool Robot::startPlaySession(uint8_t minutes) {
     return false;
   }
   manualStop();
-  settings_.sessionMinutes = minutes;
+  if (remember) settings_.sessionMinutes = minutes;
   for (Axis axis : kAxes) drawMove(axis);
   playEndMs_ = clock_.nowMs() + minutes * 60000u;
   activity_ = Activity::Playing;

@@ -1,6 +1,7 @@
 #include <remote_access/remote_access.h>
 #include <unity.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -30,11 +31,13 @@ class FakeProvider : public Provider {
   }
   void forget() override { calls.push_back("forget"); }
   void networkChanged() override { calls.push_back("networkChanged"); }
+  void tick() override { ++ticks; }
   ProviderStatus status() const override { return reported; }
 
   bool isAvailable = true;
   bool startWorks = true;
   bool running = false;
+  int ticks = 0;
   ProviderStatus reported;
   std::vector<std::string> calls;
 
@@ -502,6 +505,282 @@ void test_requests_from_the_netbird_network_come_over_remote_access() {
   TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
 }
 
+// --- Tailscale with the owner's own Headscale server -----------------------------
+
+const std::string kHeadscaleKey = "hskey-auth-0a1B2c3D4e5F-" + std::string(63, 'x') + "_";
+const std::string kHeadscale = "https://headscale.example.com";
+
+void test_headscale_keys_need_the_owners_server_and_tailscale_keys_refuse_it() {
+  TEST_ASSERT_TRUE(validKey(kTailscale, kHeadscaleKey, kHeadscale));
+  // Headscale before 0.28: 48 hexadecimal digits.
+  TEST_ASSERT_TRUE(validKey(kTailscale, "0123456789abcdef0123456789abcdef0123456789abcdef", kHeadscale));
+  TEST_ASSERT_FALSE(validKey(kTailscale, kHeadscaleKey));
+  TEST_ASSERT_FALSE(validKey(kTailscale, kKey, kHeadscale));
+  for (const std::string& key : {std::string(""), std::string("short"), "hskey-api-" + std::string(40, 'a'),
+                                 std::string("0123456789abcdef 0123456789abcdef"), std::string(121, 'a')}) {
+    TEST_ASSERT_FALSE_MESSAGE(validKey(kTailscale, key, kHeadscale), key.c_str());
+  }
+}
+
+void test_a_wrong_headscale_address_says_what_is_wrong() {
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, ""));  // Tailscale's own
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, kHeadscale));
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, "https://headscale.example.com:8443/"));
+  TEST_ASSERT_EQUAL(Result::ServerNotHttps, checkServer(kTailscale, "http://headscale.example.com"));
+  TEST_ASSERT_EQUAL(Result::ServerNotHttps, checkServer(kTailscale, "headscale.example.com"));
+  TEST_ASSERT_EQUAL(Result::ServerHasPath, checkServer(kTailscale, "https://example.com/headscale"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://headscale.example.com:0"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://exa mple.com"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://-example-.com"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://example..com"));
+  // The client keeps a host name of 63 characters at most.
+  const std::string host63 = std::string(59, 'a') + ".com";
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, "https://" + host63));
+  TEST_ASSERT_EQUAL(Result::ServerTooLong, checkServer(kTailscale, "https://a" + host63));
+  TEST_ASSERT_EQUAL_STRING("url_too_long", errorCode(Result::ServerTooLong));
+  TEST_ASSERT_EQUAL_STRING("url_not_https", errorCode(Result::ServerNotHttps));
+  TEST_ASSERT_EQUAL_STRING("url_path", errorCode(Result::ServerHasPath));
+}
+
+void test_a_server_address_splits_into_its_host_and_port() {
+  TEST_ASSERT_EQUAL_STRING("headscale.example.com", serverHost(kHeadscale).c_str());
+  TEST_ASSERT_EQUAL(443, serverPort(kHeadscale));
+  TEST_ASSERT_EQUAL_STRING("headscale.example.com", serverHost("https://headscale.example.com:8443/").c_str());
+  TEST_ASSERT_EQUAL(8443, serverPort("https://headscale.example.com:8443/"));
+}
+
+void test_tailscale_joins_the_owners_headscale_server_and_keeps_it_across_a_restart() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale));
+  f.remote.tick(true);
+  const std::string started = "start " + kHeadscaleKey + " as minou at " + kHeadscale;
+  TEST_ASSERT_EQUAL_STRING(started.c_str(), f.tailscale.calls[0].c_str());
+  TEST_ASSERT_EQUAL_STRING(kHeadscale.c_str(), f.remote.status().server.c_str());
+
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(1, tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING(started.c_str(), tailscale.calls[0].c_str());
+}
+
+void test_changing_the_headscale_server_forgets_the_device_keys() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kTailscale, kKey);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(4, f.tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING("stop", f.tailscale.calls[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("forget", f.tailscale.calls[2].c_str());
+
+  // And back to Tailscale's own server.
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kKey, ""));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL_STRING("forget", f.tailscale.calls[5].c_str());
+  TEST_ASSERT_EQUAL_STRING(("start " + kKey + " as minou").c_str(), f.tailscale.calls[6].c_str());
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().server.c_str());
+}
+
+void test_an_unusable_saved_server_never_falls_back_to_tailscales() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale);
+  auto& record = f.storage.blobs["remote"];
+  const std::string https = "https://h";
+  auto at = std::search(record.begin(), record.end(), https.begin(), https.end());
+  TEST_ASSERT_TRUE(at != record.end());
+  at[4] = 'x';
+
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_TRUE(tailscale.calls.empty());
+  TEST_ASSERT_EQUAL(State::Off, restarted.status().state);
+}
+
+void test_the_servers_public_key_is_read_from_its_key_page() {
+  const std::string hex = "00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f";
+  uint8_t key[32] = {};
+  TEST_ASSERT_TRUE(parseServerKey("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+                                  "{\"legacyPublicKey\":\"mkey:" + std::string(64, '0') + "\",\"publicKey\":\"mkey:" + hex + "\"}\n",
+                                  key));
+  TEST_ASSERT_EQUAL_HEX8(0x00, key[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x11, key[1]);
+  TEST_ASSERT_EQUAL_HEX8(0x0f, key[31]);
+  TEST_ASSERT_TRUE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{ \"publicKey\" : \"mkey:" + hex + "\" }", key));
+  // Cut short, another answer, no key, or an all-zero key.
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{\"publicKey\":\"mkey:0011", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 302 Found\r\n\r\n{\"publicKey\":\"mkey:" + hex + "\"}", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n<html>Welcome</html>", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{\"publicKey\":\"mkey:" + std::string(64, '0') + "\"}", key));
+  TEST_ASSERT_FALSE(parseServerKey("", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.", key));  // the first bytes only
+}
+
+void test_the_netbird_errors_logged_leave_out_the_owners_server() {
+  // The log goes into the Diagnostic report.
+  for (const char* error : {"Connection to management nb.example.org failed", "Signal connection to nb.example.org failed",
+                            "Unsupported signal protocol for http://nb.example.org (HTTPS only)",
+                            "Cannot parse signal URI nb.example.org", "Login failed (nb.example.org said no)",
+                            "GetServerKey failed (nb.example.org)", "Setting the NetBird address nb.example.org failed, reconnecting",
+                            "A new message about nb.example.org"}) {
+    const std::string text = netbirdErrorText(error);
+    TEST_ASSERT_TRUE_MESSAGE(text.find("example") == std::string::npos, error);
+    TEST_ASSERT_FALSE_MESSAGE(text.empty(), error);
+  }
+  TEST_ASSERT_EQUAL_STRING("signal server unreachable", netbirdErrorText("Signal connection to a.b failed").c_str());
+  TEST_ASSERT_EQUAL_STRING("Login failed", netbirdErrorText("Login failed (setup key is invalid)").c_str());
+  TEST_ASSERT_EQUAL_STRING("Management connection lost", netbirdErrorText("Management connection lost").c_str());
+  TEST_ASSERT_EQUAL_STRING("", netbirdErrorText("").c_str());
+}
+
+void test_the_provider_can_say_what_is_wrong() {
+  Fixture f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().problem);
+  f.remote.turnOn(kKey);
+  f.remote.tick(true);
+  f.provider.reported.link = Link::Connecting;
+  f.provider.reported.problem = kServerUnreachable;
+  TEST_ASSERT_EQUAL(State::Connecting, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("server_unreachable", f.remote.status().problem);
+  f.remote.turnOff();
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().problem);
+}
+
+// --- The owner's own WireGuard server ----------------------------------------------
+
+const std::string kWgPrivate = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=";
+const std::string kWgConfig =
+    "[Interface]\nPrivateKey = " + kWgPrivate + "\nAddress = 10.8.0.5/24\nDNS = 10.8.0.1\n\n[Peer]\n"
+    "PublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\nAllowedIPs = 10.8.0.0/24\n"
+    "Endpoint = vpn.example.com:51820\n";
+
+struct WithWireguard {
+  FakeProvider tailscale{"tailscale", true};
+  FakeProvider wireguard{"wireguard", false};
+  cwc::test::FakeStorage storage;
+  cwc::test::FakeClock clock;
+  RemoteAccess remote{{&tailscale, &wireguard}, storage, clock};
+};
+
+void test_wireguard_starts_with_the_pasted_configuration() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::InvalidKey, f.remote.turnOn(kWireguard, kKey));
+  TEST_ASSERT_TRUE(f.storage.blobs.empty());
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kWireguard, kWgConfig));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(1, f.wireguard.calls.size());
+  TEST_ASSERT_TRUE(f.wireguard.calls[0].find("PrivateKey=" + kWgPrivate) != std::string::npos);
+  TEST_ASSERT_TRUE(f.wireguard.calls[0].find("Address=10.8.0.5/24") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().server.c_str());
+}
+
+void test_wireguard_is_neither_a_relay_nor_a_direct_path_to_the_devices() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.wireguard.reported.link = Link::Connected;
+  f.wireguard.reported.viaOwnServer = true;
+  TEST_ASSERT_EQUAL(State::Connected, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("connected", stateName(State::Connected));
+}
+
+void test_the_wireguard_configuration_survives_a_restart_and_is_erased_when_off() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  {
+    FakeProvider tailscale{"tailscale"};
+    FakeProvider wireguard{"wireguard", false};
+    RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+    restarted.begin("minou");
+    restarted.tick(true);
+    TEST_ASSERT_EQUAL(1, wireguard.calls.size());
+    TEST_ASSERT_TRUE(wireguard.calls[0].find(kWgPrivate) != std::string::npos);
+  }
+  TEST_ASSERT_TRUE(storageHolds(f.storage, kWgPrivate));
+  f.remote.turnOff();
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kWgPrivate));
+  TEST_ASSERT_FALSE(storageHolds(f.storage, "vpn.example.com"));
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider wireguard{"wireguard", false};
+  RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_TRUE(wireguard.calls.empty());
+  TEST_ASSERT_EQUAL_STRING("wireguard", restarted.status().provider);
+}
+
+void test_switching_from_wireguard_erases_its_configuration() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kKey));
+  TEST_ASSERT_FALSE(storageHolds(f.storage, kWgPrivate));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL_STRING("stop", f.wireguard.calls[1].c_str());
+  TEST_ASSERT_EQUAL(1, f.tailscale.calls.size());
+}
+
+void test_a_configuration_that_cant_be_saved_is_not_turned_on_at_the_next_restart() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.storage.blobs.erase("wgconf");
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider wireguard{"wireguard", false};
+  RemoteAccess restarted({&tailscale, &wireguard}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(State::Off, restarted.status().state);
+  TEST_ASSERT_TRUE(wireguard.calls.empty());
+}
+
+void test_a_started_provider_is_ticked_while_the_wifi_is_up() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(0, f.wireguard.ticks);
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(1, f.wireguard.ticks);
+  f.remote.tick(false);
+  TEST_ASSERT_EQUAL(1, f.wireguard.ticks);
+}
+
+void test_requests_through_the_wireguard_tunnel_come_over_remote_access() {
+  WithWireguard f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kWireguard, kWgConfig);
+  f.remote.tick(true);
+  f.wireguard.reported = {};
+  f.wireguard.reported.link = Link::Connected;
+  f.wireguard.reported.address = ip(10, 8, 0, 5);
+  f.wireguard.reported.prefixLength = 24;
+  f.wireguard.reported.networks = {{ip(10, 8, 0, 0), 24}, {ip(192, 168, 50, 0), 24}};
+  Status s = f.remote.status();
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(10, 8, 0, 3)));
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(192, 168, 50, 9)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
+  // Whatever its source, a request to the tunnel address came through it.
+  TEST_ASSERT_TRUE(viaRemoteAccess(s, ip(172, 16, 0, 9), ip(10, 8, 0, 5)));
+  TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20), ip(192, 168, 1, 57)));
+  // Not connected yet: no address, nothing to compare with.
+  TEST_ASSERT_FALSE(viaRemoteAccess(Status{}, ip(192, 168, 1, 20), 0));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_remote_access_is_off_by_default_and_never_connects);
@@ -531,5 +810,21 @@ int main() {
   RUN_TEST(test_tailscale_can_start_again_in_the_same_boot);
   RUN_TEST(test_a_record_from_before_netbird_keeps_tailscale_on);
   RUN_TEST(test_requests_from_the_netbird_network_come_over_remote_access);
+  RUN_TEST(test_headscale_keys_need_the_owners_server_and_tailscale_keys_refuse_it);
+  RUN_TEST(test_a_wrong_headscale_address_says_what_is_wrong);
+  RUN_TEST(test_a_server_address_splits_into_its_host_and_port);
+  RUN_TEST(test_tailscale_joins_the_owners_headscale_server_and_keeps_it_across_a_restart);
+  RUN_TEST(test_changing_the_headscale_server_forgets_the_device_keys);
+  RUN_TEST(test_an_unusable_saved_server_never_falls_back_to_tailscales);
+  RUN_TEST(test_the_servers_public_key_is_read_from_its_key_page);
+  RUN_TEST(test_the_netbird_errors_logged_leave_out_the_owners_server);
+  RUN_TEST(test_the_provider_can_say_what_is_wrong);
+  RUN_TEST(test_wireguard_starts_with_the_pasted_configuration);
+  RUN_TEST(test_wireguard_is_neither_a_relay_nor_a_direct_path_to_the_devices);
+  RUN_TEST(test_the_wireguard_configuration_survives_a_restart_and_is_erased_when_off);
+  RUN_TEST(test_switching_from_wireguard_erases_its_configuration);
+  RUN_TEST(test_a_configuration_that_cant_be_saved_is_not_turned_on_at_the_next_restart);
+  RUN_TEST(test_a_started_provider_is_ticked_while_the_wifi_is_up);
+  RUN_TEST(test_requests_through_the_wireguard_tunnel_come_over_remote_access);
   return UNITY_END();
 }
