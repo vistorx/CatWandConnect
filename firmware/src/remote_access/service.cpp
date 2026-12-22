@@ -175,6 +175,11 @@ void RemoteAccessService::getStatus(AsyncWebServerRequest* request) {
   } else {
     doc["keyExpiry"] = nullptr;
   }
+  if (*s.problem != 0) {
+    doc["problem"] = s.problem;
+  } else {
+    doc["problem"] = nullptr;
+  }
   doc["routes"] = s.routes;
   doc["viaRemoteAccess"] = viaRemoteAccess(request);
   String body;
@@ -197,29 +202,29 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
   for (const auto& p : now.providers) {
     if (provider == p.id) choice = &p;
   }
-  // NetBird's management URL: as sent ("" = NetBird cloud), else the current
-  // one when NetBird stays the provider, else NetBird cloud.
+  // The provider's server (NetBird's management URL, a Headscale server): as
+  // sent ("" = the provider's own), else the current one when the provider
+  // stays, else the provider's own.
   std::string server;
-  if (provider == remote_access::kNetbird) {
-    if (body["managementUrl"].is<const char*>()) {
-      server = body["managementUrl"].as<const char*>();
-    } else if (provider == now.provider) {
-      server = now.server;
-    }
-    if (server.empty()) server = remote_access::kNetbirdCloud;
+  if (body["managementUrl"].is<const char*>()) {
+    server = body["managementUrl"].as<const char*>();
+  } else if (provider == now.provider) {
+    server = now.server;
   }
+  if (provider == remote_access::kNetbird && server.empty()) server = remote_access::kNetbirdCloud;
+  const Result serverResult = remote_access::checkServer(provider, server);
   const bool sameDevice = now.enabled && provider == now.provider && server == now.server;
   const char* error = nullptr;
   if (choice == nullptr) {
     error = "invalid_provider";
   } else if (enable && !choice->available) {
     error = "unsupported";
+  } else if (enable && serverResult != Result::Ok) {
+    error = remote_access::errorCode(serverResult);
   } else if (enable && key.empty() && !sameDevice) {
     error = "key_required";
-  } else if (enable && !key.empty() && !remote_access::validKey(provider, key)) {
+  } else if (enable && !key.empty() && !remote_access::validKey(provider, key, server)) {
     error = "invalid_key";
-  } else if (enable && provider == remote_access::kNetbird && !remote_access::validServer(server)) {
-    error = "invalid_url";
   }
   if (error != nullptr) {
     wipe(key);
@@ -247,11 +252,13 @@ void RemoteAccessService::putStatus(AsyncWebServerRequest* request, JsonVariant&
       published_.state = State::Off;
       published_.address.clear();
       published_.keyExpiry = 0;
+      published_.problem = "";
     } else {
       published_.state = State::Connecting;
       published_.address.clear();
       published_.prefixLength = 0;
       published_.keyExpiry = 0;
+      published_.problem = "";
     }
   }
   wipe(key);

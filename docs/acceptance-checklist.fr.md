@@ -354,6 +354,19 @@ Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte Tailscale gr
 - [ ] Avec l'expiration de clé laissée active et moins de 14 jours restants (ou une clé expirée) : l'écran principal affiche le bandeau d'accès à distance ; × le masque, et il revient le lendemain ; son lien ouvre la configuration à la bonne étape. Pas de bandeau après Disable key expiry, ni avec l'accès à distance désactivé.
 - [ ] Connecté : la mémoire libre sur la page Infos reste au-dessus de 40 Ko pendant une session de jeu avec la page ouverte par l'accès à distance, et le mouvement est aussi fluide que par le Wi-Fi de la maison.
 
+## Accès à distance (Tailscale avec un serveur Headscale)
+
+Pas encore testé sur un vrai serveur. Sur une ESP32-S3 avec 8 Mo de PSRAM, avec un serveur Headscale à une adresse `https://` avec un certificat public, et un téléphone dont l'application Tailscale utilise ce serveur. Garde le moniteur série ouvert.
+
+- [ ] Étape 4 de la configuration, **Ton propre serveur Headscale** ouvert : `http://headscale.example.com`, une adresse avec un chemin et un nom de plus de 63 caractères sont refusés, chacun avec son message ; une clé Tailscale (`tskey-auth-…`) avec l'adresse du serveur est refusée, et une clé Headscale sans elle aussi.
+- [ ] Avec l'adresse du serveur et une clé de pré-authentification : le log série montre le robot qui se connecte à ce serveur, sur son port, et jamais à `controlplane.tailscale.com` ; l'étape 5 passe à « Connecté » en moins d'une minute ; `headscale nodes list` affiche le robot sous son nom d'hôte.
+- [ ] Depuis le téléphone en données mobiles, `http://<adresse à distance>/` ouvre l'interface du robot et le joystick déplace la baguette.
+- [ ] Le robot revient tout seul après une coupure de courant, après un redémarrage de la box et après un redémarrage du serveur Headscale.
+- [ ] Activé avec le serveur arrêté, ou avec une adresse qui n'est pas un serveur Headscale : l'état reste « Connexion… » et, après 30 secondes, indique que le serveur est injoignable ; le log ne montre toujours aucune connexion à `controlplane.tailscale.com`.
+- [ ] Une clé de pré-authentification déjà utilisée ou expirée : « Clé expirée : colle une nouvelle clé ».
+- [ ] Le rapport de diagnostic masqué indique « (tailscale, self-hosted) » et ne contient ni le nom du serveur, ni la clé.
+- [ ] Vide l'adresse du serveur et colle une clé Tailscale : le robot rejoint le tailnet comme un nouvel appareil. Tailscale sans serveur se connecte toujours comme avant (section ci-dessus).
+
 ## Accès à distance (NetBird)
 
 Sur une ESP32-S3 avec 8 Mo de PSRAM (N16R8 ou N8R8), avec un compte NetBird cloud gratuit (app.netbird.io) et l'application NetBird sur un téléphone ; si possible, aussi un serveur NetBird auto-hébergé. Garde le moniteur série ouvert.

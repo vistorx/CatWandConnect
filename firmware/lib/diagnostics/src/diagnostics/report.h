@@ -46,7 +46,7 @@ struct ReportData {
 
   // Remote access (remote_access::Status). Never the key.
   std::string remoteState;       // remote_access::stateName(), empty = "off"
-  std::string remoteProvider;    // "tailscale", "netbird" or "netbird, self-hosted"
+  std::string remoteProvider;    // "tailscale" or "netbird", then ", self-hosted" with the owner's own server
   std::string remoteAddress;     // the robot's address on the private network
   std::string remoteDeviceName;  // its name there
   int64_t remoteKeyExpiry = 0;   // Unix time, 0 = never or not known

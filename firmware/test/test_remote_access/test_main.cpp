@@ -1,6 +1,7 @@
 #include <remote_access/remote_access.h>
 #include <unity.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -502,6 +503,138 @@ void test_requests_from_the_netbird_network_come_over_remote_access() {
   TEST_ASSERT_FALSE(viaRemoteAccess(s, ip(192, 168, 1, 20)));
 }
 
+// --- Tailscale with the owner's own Headscale server -----------------------------
+
+const std::string kHeadscaleKey = "hskey-auth-0a1B2c3D4e5F-" + std::string(63, 'x') + "_";
+const std::string kHeadscale = "https://headscale.example.com";
+
+void test_headscale_keys_need_the_owners_server_and_tailscale_keys_refuse_it() {
+  TEST_ASSERT_TRUE(validKey(kTailscale, kHeadscaleKey, kHeadscale));
+  // Headscale before 0.28: 48 hexadecimal digits.
+  TEST_ASSERT_TRUE(validKey(kTailscale, "0123456789abcdef0123456789abcdef0123456789abcdef", kHeadscale));
+  TEST_ASSERT_FALSE(validKey(kTailscale, kHeadscaleKey));
+  TEST_ASSERT_FALSE(validKey(kTailscale, kKey, kHeadscale));
+  for (const std::string& key : {std::string(""), std::string("short"), "hskey-api-" + std::string(40, 'a'),
+                                 std::string("0123456789abcdef 0123456789abcdef"), std::string(121, 'a')}) {
+    TEST_ASSERT_FALSE_MESSAGE(validKey(kTailscale, key, kHeadscale), key.c_str());
+  }
+}
+
+void test_a_wrong_headscale_address_says_what_is_wrong() {
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, ""));  // Tailscale's own
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, kHeadscale));
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, "https://headscale.example.com:8443/"));
+  TEST_ASSERT_EQUAL(Result::ServerNotHttps, checkServer(kTailscale, "http://headscale.example.com"));
+  TEST_ASSERT_EQUAL(Result::ServerNotHttps, checkServer(kTailscale, "headscale.example.com"));
+  TEST_ASSERT_EQUAL(Result::ServerHasPath, checkServer(kTailscale, "https://example.com/headscale"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://headscale.example.com:0"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://exa mple.com"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://-example-.com"));
+  TEST_ASSERT_EQUAL(Result::InvalidServer, checkServer(kTailscale, "https://example..com"));
+  // The client keeps a host name of 63 characters at most.
+  const std::string host63 = std::string(59, 'a') + ".com";
+  TEST_ASSERT_EQUAL(Result::Ok, checkServer(kTailscale, "https://" + host63));
+  TEST_ASSERT_EQUAL(Result::ServerTooLong, checkServer(kTailscale, "https://a" + host63));
+  TEST_ASSERT_EQUAL_STRING("url_too_long", errorCode(Result::ServerTooLong));
+  TEST_ASSERT_EQUAL_STRING("url_not_https", errorCode(Result::ServerNotHttps));
+  TEST_ASSERT_EQUAL_STRING("url_path", errorCode(Result::ServerHasPath));
+}
+
+void test_a_server_address_splits_into_its_host_and_port() {
+  TEST_ASSERT_EQUAL_STRING("headscale.example.com", serverHost(kHeadscale).c_str());
+  TEST_ASSERT_EQUAL(443, serverPort(kHeadscale));
+  TEST_ASSERT_EQUAL_STRING("headscale.example.com", serverHost("https://headscale.example.com:8443/").c_str());
+  TEST_ASSERT_EQUAL(8443, serverPort("https://headscale.example.com:8443/"));
+}
+
+void test_tailscale_joins_the_owners_headscale_server_and_keeps_it_across_a_restart() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale));
+  f.remote.tick(true);
+  const std::string started = "start " + kHeadscaleKey + " as minou at " + kHeadscale;
+  TEST_ASSERT_EQUAL_STRING(started.c_str(), f.tailscale.calls[0].c_str());
+  TEST_ASSERT_EQUAL_STRING(kHeadscale.c_str(), f.remote.status().server.c_str());
+
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_EQUAL(1, tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING(started.c_str(), tailscale.calls[0].c_str());
+}
+
+void test_changing_the_headscale_server_forgets_the_device_keys() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kTailscale, kKey);
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL(4, f.tailscale.calls.size());
+  TEST_ASSERT_EQUAL_STRING("stop", f.tailscale.calls[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("forget", f.tailscale.calls[2].c_str());
+
+  // And back to Tailscale's own server.
+  TEST_ASSERT_EQUAL(Result::Ok, f.remote.turnOn(kTailscale, kKey, ""));
+  f.remote.tick(true);
+  TEST_ASSERT_EQUAL_STRING("forget", f.tailscale.calls[5].c_str());
+  TEST_ASSERT_EQUAL_STRING(("start " + kKey + " as minou").c_str(), f.tailscale.calls[6].c_str());
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().server.c_str());
+}
+
+void test_an_unusable_saved_server_never_falls_back_to_tailscales() {
+  TwoProviders f;
+  f.remote.begin("minou");
+  f.remote.turnOn(kTailscale, kHeadscaleKey, kHeadscale);
+  auto& record = f.storage.blobs["remote"];
+  const std::string https = "https://h";
+  auto at = std::search(record.begin(), record.end(), https.begin(), https.end());
+  TEST_ASSERT_TRUE(at != record.end());
+  at[4] = 'x';
+
+  FakeProvider tailscale{"tailscale"};
+  FakeProvider netbird{"netbird", false, true};
+  RemoteAccess restarted({&tailscale, &netbird}, f.storage, f.clock);
+  restarted.begin("minou");
+  restarted.tick(true);
+  TEST_ASSERT_TRUE(tailscale.calls.empty());
+  TEST_ASSERT_EQUAL(State::Off, restarted.status().state);
+}
+
+void test_the_servers_public_key_is_read_from_its_key_page() {
+  const std::string hex = "00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f";
+  uint8_t key[32] = {};
+  TEST_ASSERT_TRUE(parseServerKey("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+                                  "{\"legacyPublicKey\":\"mkey:" + std::string(64, '0') + "\",\"publicKey\":\"mkey:" + hex + "\"}\n",
+                                  key));
+  TEST_ASSERT_EQUAL_HEX8(0x00, key[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x11, key[1]);
+  TEST_ASSERT_EQUAL_HEX8(0x0f, key[31]);
+  TEST_ASSERT_TRUE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{ \"publicKey\" : \"mkey:" + hex + "\" }", key));
+  // Cut short, another answer, no key, or an all-zero key.
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{\"publicKey\":\"mkey:0011", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 302 Found\r\n\r\n{\"publicKey\":\"mkey:" + hex + "\"}", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n<html>Welcome</html>", key));
+  TEST_ASSERT_FALSE(parseServerKey("HTTP/1.1 200 OK\r\n\r\n{\"publicKey\":\"mkey:" + std::string(64, '0') + "\"}", key));
+  TEST_ASSERT_FALSE(parseServerKey("", key));
+}
+
+void test_the_provider_can_say_what_is_wrong() {
+  Fixture f;
+  f.remote.begin("minou");
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().problem);
+  f.remote.turnOn(kKey);
+  f.remote.tick(true);
+  f.provider.reported.link = Link::Connecting;
+  f.provider.reported.problem = kServerUnreachable;
+  TEST_ASSERT_EQUAL(State::Connecting, f.remote.status().state);
+  TEST_ASSERT_EQUAL_STRING("server_unreachable", f.remote.status().problem);
+  f.remote.turnOff();
+  TEST_ASSERT_EQUAL_STRING("", f.remote.status().problem);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_remote_access_is_off_by_default_and_never_connects);
@@ -531,5 +664,13 @@ int main() {
   RUN_TEST(test_tailscale_can_start_again_in_the_same_boot);
   RUN_TEST(test_a_record_from_before_netbird_keeps_tailscale_on);
   RUN_TEST(test_requests_from_the_netbird_network_come_over_remote_access);
+  RUN_TEST(test_headscale_keys_need_the_owners_server_and_tailscale_keys_refuse_it);
+  RUN_TEST(test_a_wrong_headscale_address_says_what_is_wrong);
+  RUN_TEST(test_a_server_address_splits_into_its_host_and_port);
+  RUN_TEST(test_tailscale_joins_the_owners_headscale_server_and_keeps_it_across_a_restart);
+  RUN_TEST(test_changing_the_headscale_server_forgets_the_device_keys);
+  RUN_TEST(test_an_unusable_saved_server_never_falls_back_to_tailscales);
+  RUN_TEST(test_the_servers_public_key_is_read_from_its_key_page);
+  RUN_TEST(test_the_provider_can_say_what_is_wrong);
   return UNITY_END();
 }

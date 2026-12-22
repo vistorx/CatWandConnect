@@ -311,7 +311,7 @@ Off by default ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-acce
 ```json
 {"enabled": true, "state": "connected_relay", "provider": "netbird", "managementUrl": "https://api.netbird.io",
  "providers": [{"id": "tailscale", "available": true, "routes": true}, {"id": "netbird", "available": true, "routes": false}],
- "address": "100.92.4.7", "deviceName": "catwandconnect-3f9a", "keyExpiry": null, "routes": false, "viaRemoteAccess": false}
+ "address": "100.92.4.7", "deviceName": "catwandconnect-3f9a", "keyExpiry": null, "problem": null, "routes": false, "viaRemoteAccess": false}
 ```
 
 | Field | Meaning |
@@ -319,24 +319,25 @@ Off by default ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-acce
 | `enabled` | The owner turned it on. |
 | `state` | `off`, `connecting`, `connected_direct` (at least one device reaches the robot without the provider's relay; never with NetBird), `connected_relay`, `key_expired` (the provider refused the key: paste a new one), `error` (the client could not start; retried every 30 s), `unsupported` (the board has no PSRAM, which Remote access needs; it stays off even if it was turned on) or `restart_required` (NetBird's client starts once per boot: after it ran, turning Remote access on again, with a new key or another provider, takes a restart; the robot restarts by itself about 3 s later and joins after the restart). |
 | `provider` | The chosen provider, also when off: `tailscale` (the default) or `netbird`. |
-| `managementUrl` | NetBird's management server: `https://api.netbird.io` for NetBird cloud, or the owner's own. `""` for Tailscale. |
+| `managementUrl` | NetBird's management server: `https://api.netbird.io` for NetBird cloud, or the owner's own. With Tailscale, the owner's own Headscale server, or `""` for Tailscale's. |
 | `providers` | Every provider this firmware has: `id`, `available` (`false` on a board without PSRAM) and `routes`. |
 | `address` | The robot's IPv4 address on the private network (the tailnet, or the NetBird network), `""` until known. Open `http://<address>/` from a device on the same network. |
 | `deviceName` | The robot's name on the private network: its hostname. |
 | `keyExpiry` | When the robot's key expires (Unix time), `null` for never or not known (always with NetBird). |
+| `problem` | What keeps it from connecting, when the robot knows, else `null`: `server_unreachable` (the owner's Headscale server hasn't answered as one after 30 s: wrong address, not reachable, or a certificate that isn't from a public authority; the robot keeps trying). |
 | `routes` | The chosen provider can offer routes to other devices of the home network (Tailscale yes, NetBird no). Not used: the robot relays the camera's image itself ([Camera](#camera)). |
 | `viaRemoteAccess` | This request came over remote access: from `100.64.0.0/10` (Tailscale, and NetBird by default) or from the NetBird network the robot is on. |
 
-The key is never returned, logged or put in the Diagnostic report. The redacted report hides the robot's address and name on the private network, and says only `self-hosted` for a NetBird management server other than NetBird cloud.
+The key is never returned, logged or put in the Diagnostic report. The redacted report hides the robot's address and name on the private network, and says only `self-hosted` for the owner's own server (Headscale, or a NetBird management server other than NetBird cloud).
 
 🔒 `PUT /api/remote-access`:
 
-- `{"enabled":true,"provider":"tailscale","key":"tskey-auth-…"}` saves the key and joins the tailnet.
+- `{"enabled":true,"provider":"tailscale","key":"tskey-auth-…"}` saves the key and joins the tailnet. With `"managementUrl":"https://headscale.example.com"`, it joins through the owner's Headscale server instead, with one of its pre-auth keys (`hskey-auth-…`); `""` is Tailscale's own server, and a missing one keeps the current server when Tailscale already is the provider. The robot never uses Tailscale's server while another one is set.
 - `{"enabled":true,"provider":"netbird","key":"A616097E-FCF0-48FA-9354-CA4A61142761","managementUrl":"https://netbird.example.com"}` saves the setup key and joins the NetBird network. `managementUrl` is optional: `""` or missing is NetBird cloud (a missing one keeps the current server when NetBird already is the provider).
 - `provider` is optional: missing, the chosen one. A new key, another provider or another server while on replaces the device: the robot leaves, then joins again with it. `{"enabled":true}` without a key keeps the current key.
-- `{"enabled":false}` disconnects, erases the robot's device keys and forgets the key. The choice of provider and NetBird's server stay.
+- `{"enabled":false}` disconnects, erases the robot's device keys and forgets the key. The choice of provider and its server stay.
 - Returns the same object as `GET`, with `state` `connecting` or `off` right away; joining takes a few seconds.
-- **Invalid:** `400` with `invalid_request` (no boolean `enabled`), `invalid_provider` (not `tailscale` or `netbird`), `key_required` (turning on without a key, or with another provider or server), `invalid_key` (Tailscale: not `tskey-` then letters, digits and dashes, 120 characters at most; NetBird: not a setup key, a UUID like `A616097E-FCF0-48FA-9354-CA4A61142761`), `invalid_url` (not `https://` then a host name or IPv4 address, an optional port and an optional final `/`, 127 characters at most) or `unsupported` (no PSRAM).
+- **Invalid:** `400` with `invalid_request` (no boolean `enabled`), `invalid_provider` (not `tailscale` or `netbird`), `key_required` (turning on without a key, or with another provider or server), `invalid_key` (Tailscale: not `tskey-` then letters, digits and dashes, 120 characters at most; with a Headscale server: not `hskey-auth-…` nor an older 48-character key; NetBird: not a setup key, a UUID like `A616097E-FCF0-48FA-9354-CA4A61142761`), `invalid_url` (not `https://` then a host name or IPv4 address, an optional port and an optional final `/`, 127 characters at most), for a Headscale server also `url_not_https`, `url_path` (something after the host and port) and `url_too_long` (a host name of more than 63 characters), or `unsupported` (no PSRAM).
 
 ### Camera
 

@@ -93,8 +93,8 @@ Opening the robot's page away from home: the robot joins the owner's private net
 _Avoid_: VPN (the mechanism, not the feature), cloud access, port forwarding, remote control
 
 **Remote access provider**:
-The service that runs the owner's private network and that the robot's client connects to: Tailscale or NetBird (NetBird cloud or the owner's own NetBird server). The owner picks one at a time. The owner's account, not the project's.
-_Avoid_: VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
+The service that runs the owner's private network and that the robot's client connects to: Tailscale (or the owner's own Headscale server) or NetBird (NetBird cloud or the owner's own NetBird server). The owner picks one at a time. The owner's account, not the project's.
+_Avoid_: Headscale as a provider of its own (it is Tailscale with another server), VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
 
 **Camera address**:
 The address of the owner's IP camera image (an MJPEG stream or a JPEG snapshot), with the camera's optional login (user name and password), kept on the robot and set in Settings → Hardware → Camera with the PIN. The Device interface shows the image behind the joystick, through the Camera relay or, without it, loaded straight from the camera. Nothing is recorded and Home Assistant is not told the address. Personal data: hidden in the redacted Diagnostic report; the login is never sent back to a browser, logged or reported.
@@ -141,7 +141,7 @@ _Avoid_: Update server, manifest (the manifest is the web flasher's per-channel 
 ## Support
 
 **Diagnostic report**:
-The text the robot generates about itself to diagnose a problem: firmware version, chip, last reset reason, settings, Calibration, Wi-Fi, MQTT, Remote access and camera state, and recent log lines. Redacted (Wi-Fi name, IP and MAC addresses, broker address and credentials, the robot's address and names on the Remote access network, a self-hosted NetBird server, Camera address and the camera's user name; never the camera's password) whenever it is sent to support.
+The text the robot generates about itself to diagnose a problem: firmware version, chip, last reset reason, settings, Calibration, Wi-Fi, MQTT, Remote access and camera state, and recent log lines. Redacted (Wi-Fi name, IP and MAC addresses, broker address and credentials, the robot's address and names on the Remote access network, the owner's own Remote access server, Camera address and the camera's user name; never the camera's password) whenever it is sent to support.
 _Avoid_: Crash report, dump, telemetry (the robot never sends anything by itself)
 
 **Pending report**:

@@ -334,8 +334,10 @@ function remoteState(data) {
   return I18n.t(`remote.state.${data.state}`);
 }
 
-// An error in the chosen provider's words when it has its own (error.invalid_key.netbird).
+// An error in the chosen provider's words when it has its own
+// (error.invalid_key.netbird, .headscale for Tailscale with the owner's server).
 function remoteError(error, provider) {
+  if (provider === 'tailscale' && $('remote-headscale-url').value.trim()) provider = 'headscale';
   const own = `error.${error}.${provider}`;
   return I18n.t(I18n.t(own) !== own ? own : `error.${error}`);
 }
@@ -347,6 +349,7 @@ function showRemoteProvider() {
   const netbird = provider === 'netbird';
   $('remote-server-row').hidden = !netbird;
   $('remote-server-hint').hidden = !netbird;
+  $('remote-headscale').hidden = provider !== 'tailscale';
   $('remote-key-label').textContent = I18n.t(p.key);
   $('remote-key-hint-text').textContent = I18n.t(p.hint);
   $('remote-key-link').textContent = I18n.t(p.link);
@@ -373,7 +376,12 @@ function showRemote(data) {
   list.disabled = unsupported;
   const server = data.managementUrl && data.managementUrl !== NETBIRD_CLOUD ? data.managementUrl : '';
   $('remote-server').value = data.provider === 'netbird' ? server : '';
+  const headscale = data.provider === 'tailscale' ? server : '';
+  $('remote-headscale-url').value = headscale;
+  if (headscale) $('remote-headscale').open = true;
   $('remote-status').textContent = remoteState(data);
+  $('remote-problem').hidden = !data.problem;
+  $('remote-problem').textContent = data.problem ? I18n.t(`remote.problem.${data.problem}`) : '';
   $('remote-address').textContent = data.address ? `http://${data.address}/` : '';
   $('remote-address-row').hidden = !data.address;
   $('remote-name').textContent = data.deviceName || '';
@@ -401,6 +409,7 @@ async function remoteSection() {
       body.provider = provider;
       if (key) body.key = key;
       if (provider === 'netbird') body.managementUrl = $('remote-server').value.trim();
+      if (provider === 'tailscale') body.managementUrl = $('remote-headscale-url').value.trim();
     }
     const { ok, data } = await Api.call('PUT', '/api/remote-access', body);
     if (data.error === 'pin_required') return;

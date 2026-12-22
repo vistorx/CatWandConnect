@@ -10,13 +10,13 @@ Pick one; you can switch later with a key from the other one.
 
 | | Tailscale | NetBird |
 |---|---|---|
-| Account | Free for personal use | Free NetBird cloud plan, or your own NetBird server (open source) |
+| Account | Free for personal use, or your own [Headscale](https://headscale.net/) server (open source) | Free NetBird cloud plan, or your own NetBird server (open source) |
 | Path | Direct when possible, else through Tailscale's relays | Always through your NetBird relay |
 | Devices the robot knows | Up to 32 | Up to 8 |
 | Camera through remote access | Yes, relayed by the robot | Yes, relayed by the robot |
 | Key | Auth key, `tskey-auth-…` | Setup key, like `A616097E-FCF0-48FA-9354-CA4A61142761` |
 
-Not sure? Take Tailscale: it is the simplest. Take NetBird if you already use it or want to run your own server.
+Not sure? Take Tailscale: it is the simplest. Take NetBird if you already use it. Both let you run your own server: Headscale for Tailscale, NetBird's for NetBird.
 
 ## What you need
 
@@ -82,6 +82,21 @@ The last step shows the robot's remote address, like `http://100.101.102.103/`, 
 
 Away from home, turn the Tailscale app on and open the address. Once remote access is on, **Settings → Network → Remote access** has **Show the remote address and QR code** to find them again.
 
+### With Tailscale and your own Headscale server
+
+[Headscale](https://headscale.net/) replaces Tailscale's coordination server with one you run; the robot and your phone keep using the Tailscale client. Follow the Tailscale steps, with these differences:
+
+- **Step 2:** no Tailscale account; tap **Next**.
+- **Step 3:** create the key on your server, for the user your phone is on: `headscale preauthkeys create --user <user>`. It starts with `hskey-auth-` (48 characters without that start before Headscale 0.28).
+- **Step 4:** open **Your own Headscale server** and type its address, like `https://headscale.example.com` (with its port if it isn't 443), then paste the key.
+- **Step 5:** if the step shows a key expiry date, turn it off on your server instead of the Machines page.
+- **Step 6:** in the Tailscale app, set your server's address before you sign in: in its accounts menu, choose the alternate (or custom) coordination server.
+
+Your server needs an `https://` address with a certificate from a public authority, such as Let's Encrypt: the robot refuses `http://`, a self-signed certificate and an address with a path. The server name is 63 characters at most. With an own server set, the robot never logs in to Tailscale's: if yours doesn't answer, it keeps trying and says so.
+
+!!! note "Not tested on a real server yet"
+    The robot's connection to a Headscale server has not been tried on a real one yet. Tell us how it goes.
+
 ### With NetBird
 
 #### 2. Create a free NetBird account
@@ -129,18 +144,18 @@ In **Settings → Network → Remote access**, untick **Enabled** and tap **Save
 ## Good to know
 
 - **Firmware updates from afar ask twice.** If the update goes wrong, nobody may be near the robot to power it back. You can still update; the page asks you to confirm a second time.
-- **The key stays on the robot.** It is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's address and name on your private network too, and the address of your own NetBird server.
+- **The key stays on the robot.** It is stored in the robot's flash like your Wi-Fi password, and never shown again, never in the robot's log and never in the Diagnostic report. The report hides the robot's address and name on your private network too, and the address of your own server.
 - **The camera works too.** When the robot relays the camera's image (a board with PSRAM and an `http://` camera, see [Camera](camera.md#through-the-robot-or-straight-from-the-camera)), the main screen shows it away from home as at home: the robot fetches it from the camera on your home network. Your phone needs nothing more than the Tailscale or NetBird app.
 - **The QR code is made on the page.** No outside service sees the robot's address.
-- **What the robot connects to.** When it is on, and only then, the robot connects to your service's servers to find your devices, and to your devices: with Tailscale, Tailscale's coordination server and relays; with NetBird, its management, signal and relay servers (NetBird cloud's or yours), and an internet time server (`pool.ntp.org`) when the robot doesn't know the time yet, which NetBird needs for its encryption. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
+- **What the robot connects to.** When it is on, and only then, the robot connects to your service's servers to find your devices, and to your devices: with Tailscale, its coordination server (or your Headscale server), the relays it announces (Tailscale's, unless your server has its own), and Tailscale's and Google's address-discovery (STUN) servers, which tell the robot its public address; with NetBird, its management, signal and relay servers (NetBird cloud's or yours), and an internet time server (`pool.ntp.org`) when the robot doesn't know the time yet, which NetBird needs for its encryption. When it is off, it connects to nothing outside your home ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
 - **Up to 32 devices with Tailscale, 8 with NetBird.** The robot keeps the address of that many devices of your network. With more, use access controls ([Tailscale](https://tailscale.com/kb/1018/acls), [NetBird](https://docs.netbird.io/manage/access-control)) so that only your phone can reach the robot: the robot then only gets told about the devices allowed to reach it.
-- **NetBird always goes through its relay.** The robot's NetBird client makes no direct connections, so the page is a little slower than over a direct Tailscale path. It has no routes either: the camera through remote access, when it comes, will need Tailscale.
+- **NetBird always goes through its relay.** The robot's NetBird client makes no direct connections, so the page is a little slower than over a direct Tailscale path.
 
 ## If it does not connect
 
 | Status | What to do |
 |------|-------|
-| *Connecting…* for more than 2 minutes | Check that the robot's Wi-Fi reaches the internet. Some guest or school networks block Tailscale or NetBird. With your own NetBird server, check its management URL. |
+| *Connecting…* for more than 2 minutes | Check that the robot's Wi-Fi reaches the internet. Some guest or school networks block Tailscale or NetBird. With your own server, check its address: the page says so when a Headscale server can't be reached. |
 | *Key expired: paste a new key* | The key was already used, expired or revoked (with NetBird, also: the robot was removed from your network). Tap **Create a new key** and paste the new one. |
 | *Restarting the robot…* | Normal after changing the NetBird key or the service: the robot restarts, then joins. If it stays, reload the page after a minute. |
 | *Error, retrying* | The robot retries every 30 seconds. If it lasts, [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) with the Diagnostic report from the Info page. |

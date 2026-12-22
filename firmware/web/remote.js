@@ -54,6 +54,9 @@ function tk(name) {
 }
 const tt = (name, vars) => I18n.t(tk(name), vars);
 
+// Tailscale with the owner's own Headscale server.
+const headscale = () => provider() === 'tailscale' && remote?.provider === 'tailscale' && !!remote.managementUrl;
+
 const connected = () => !!remote && remote.state.startsWith('connected');
 const address = () => (remote && remote.address ? `http://${remote.address}/` : '');
 // This page was opened at the robot's remote address.
@@ -151,7 +154,7 @@ const RENDER = {
       <ol class="wizard-list">
         ${['1', '2', '3', '4', '5'].map(i => `<li>${tt(`key.${i}`)}</li>`).join('')}
       </ol>
-      ${provider() === 'netbird' ? `<p class="hint">${tt('key.self')}</p>` : ''}`;
+      <p class="hint">${tt('key.self')}</p>`;
   },
 
   paste() {
@@ -168,7 +171,14 @@ const RENDER = {
           <label for="server">${I18n.t('remote.wizard.paste.server')}</label>
           <input id="server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="${NETBIRD_CLOUD}" value="${escape(server)}">
         </div>
-        <p class="hint">${I18n.t('remote.wizard.paste.server_hint')}</p>` : ''}
+        <p class="hint">${I18n.t('remote.wizard.paste.server_hint')}</p>` : `<details class="advanced"${headscale() ? ' open' : ''}>
+          <summary>${I18n.t('remote.headscale')}</summary>
+          <div class="field wide">
+            <label for="server">${I18n.t('remote.headscale.url')}</label>
+            <input id="server" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="127" placeholder="https://headscale.example.com" value="${escape(headscale() ? remote.managementUrl : '')}">
+          </div>
+          <p class="hint">${I18n.t('remote.headscale.hint')}</p>
+        </details>`}
       </fieldset>
       <p class="hint">${I18n.t('remote.wizard.paste.private')}</p>
       ${same ? `<p class="hint">${I18n.t('remote.wizard.paste.saved')}
@@ -185,7 +195,7 @@ const RENDER = {
   },
 
   connect() {
-    $('body').innerHTML = '<div class="note remote-state"><p><strong id="state"></strong></p><p id="state-help"></p></div><div id="expiry"></div>';
+    $('body').innerHTML = '<div class="note remote-state"><p><strong id="state"></strong></p><p id="state-help"></p><p id="state-problem" hidden></p></div><div id="expiry"></div>';
     renderState();
     poll = setInterval(async () => { await load(); renderState(); }, POLL_MS);
   },
@@ -198,7 +208,8 @@ const RENDER = {
       </div>
       <ol class="wizard-list">
         ${['1', '2', '3'].map(i => `<li>${tt(`app.${i}`)}</li>`).join('')}
-      </ol>`;
+      </ol>
+      ${headscale() ? `<p class="hint">${I18n.t('remote.wizard.app.headscale')}</p>` : ''}`;
   },
 
   done() {
@@ -225,7 +236,8 @@ const RENDER = {
 
 // An error in the chosen service's words when it has its own (error.invalid_key.netbird).
 function errorText(error) {
-  const own = `error.${error}.${provider()}`;
+  const service = provider() === 'tailscale' && $('server')?.value.trim() ? 'headscale' : provider();
+  const own = `error.${error}.${service}`;
   return I18n.t(I18n.t(own) !== own ? own : `error.${error}`);
 }
 
@@ -241,7 +253,7 @@ async function connect() {
   if (data.error === 'pin_required') return;
   if (!ok) {
     say('error', errorText(data.error || 'invalid_request'));
-    (data.error === 'invalid_url' ? $('server') : $('key')).focus();
+    (/url/.test(data.error) ? $('server') : $('key')).focus();
     return;
   }
   remote = data;
@@ -255,6 +267,8 @@ function renderState() {
   const state = remote.state;
   $('state').textContent = I18n.t(`remote.state.${state}`);
   $('state-help').innerHTML = tt(`connect.${state}`, { report: `<a href="info.html">${I18n.t('nav.info')}</a>` });
+  $('state-problem').hidden = !remote.problem;
+  $('state-problem').textContent = remote.problem ? I18n.t(`remote.problem.${remote.problem}`) : '';
   $('primary').disabled = !connected();
   $('primary').textContent = I18n.t('remote.wizard.next');
   $('primary').onclick = () => go('app');
@@ -276,8 +290,8 @@ function renderExpiry() {
     return;
   }
   const date = new Date(remote.keyExpiry * 1000).toLocaleDateString(document.documentElement.lang);
-  box.innerHTML = `<div class="note"><p>${I18n.t('remote.wizard.expiry', { date, name: `<b>${escape(remote.deviceName || '')}</b>` })}</p>
-    ${external(LINKS.tailscale.machines, 'remote.wizard.expiry.link')}</div>`;
+  box.innerHTML = `<div class="note"><p>${I18n.t(headscale() ? 'remote.wizard.expiry.headscale' : 'remote.wizard.expiry', { date, name: `<b>${escape(remote.deviceName || '')}</b>` })}</p>
+    ${headscale() ? '' : external(LINKS.tailscale.machines, 'remote.wizard.expiry.link')}</div>`;
 }
 
 // --- QR code, drawn here (qrcode.js), no outside service ---------------------------

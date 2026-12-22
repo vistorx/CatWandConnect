@@ -38,6 +38,18 @@ bool keyCharacter(char c) {
 
 bool hexDigit(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
 
+// A Headscale pre-auth key: "hskey-auth-" then letters, digits, dashes and
+// underscores, or 48 hexadecimal digits (before Headscale 0.28).
+bool validHeadscaleKey(const std::string& key) {
+  if (key.size() < 16 || key.size() > kMaxKeyLength) return false;
+  if (key.compare(0, 6, "tskey-") == 0) return false;
+  if (key.compare(0, 6, "hskey-") == 0 && key.compare(0, 11, "hskey-auth-") != 0) return false;
+  for (char c : key) {
+    if (!keyCharacter(c) && c != '_') return false;
+  }
+  return true;
+}
+
 bool validTailscaleKey(const std::string& key) {
   static const std::string prefix = "tskey-";
   if (key.size() <= prefix.size() || key.size() > kMaxKeyLength) return false;
@@ -60,6 +72,26 @@ bool validNetbirdKey(const std::string& key) {
 
 bool hostCharacter(char c) {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.';
+}
+
+// A host name of labels that don't start or end with a dash, as the Tailscale
+// client wants it.
+bool validHostName(const std::string& host) {
+  size_t start = 0;
+  while (start <= host.size()) {
+    size_t end = host.find('.', start);
+    if (end == std::string::npos) end = host.size();
+    if (end == start || end - start > 63 || host[start] == '-' || host[end - 1] == '-') return false;
+    start = end + 1;
+  }
+  return true;
+}
+
+int hexValue(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
 }
 
 void wipe(std::string& text) {
@@ -106,12 +138,15 @@ const char* errorCode(Result result) {
     case Result::StorageFailed: return "storage";
     case Result::InvalidServer: return "invalid_url";
     case Result::UnknownProvider: return "invalid_provider";
+    case Result::ServerTooLong: return "url_too_long";
+    case Result::ServerNotHttps: return "url_not_https";
+    case Result::ServerHasPath: return "url_path";
   }
   return nullptr;
 }
 
-bool validKey(const std::string& provider, const std::string& key) {
-  if (provider == kTailscale) return validTailscaleKey(key);
+bool validKey(const std::string& provider, const std::string& key, const std::string& server) {
+  if (provider == kTailscale) return server.empty() ? validTailscaleKey(key) : validHeadscaleKey(key);
   if (provider == kNetbird) return validNetbirdKey(key);
   return false;
 }
@@ -131,6 +166,58 @@ bool validServer(const std::string& url) {
   }
   if (i < url.size() && url[i] == '/') ++i;
   return i == url.size();
+}
+
+Result checkServer(const std::string& provider, const std::string& server) {
+  if (provider == kNetbird) return validServer(server) ? Result::Ok : Result::InvalidServer;
+  if (provider != kTailscale || server.empty()) return Result::Ok;
+  static const std::string scheme = "https://";
+  if (server.compare(0, scheme.size(), scheme) != 0) return Result::ServerNotHttps;
+  const std::string host = serverHost(server);
+  const size_t slash = server.find('/', scheme.size());
+  if (slash != std::string::npos && slash + 1 < server.size()) return Result::ServerHasPath;
+  if (host.size() > kMaxHeadscaleHost || server.size() > kMaxServerLength) return Result::ServerTooLong;
+  return validServer(server) && validHostName(host) ? Result::Ok : Result::InvalidServer;
+}
+
+std::string serverHost(const std::string& url) {
+  const size_t start = std::strlen("https://");
+  if (url.size() <= start) return "";
+  return url.substr(start, url.find_first_of(":/", start) - start);
+}
+
+uint16_t serverPort(const std::string& url) {
+  const size_t colon = url.find(':', std::strlen("https://"));
+  if (colon == std::string::npos) return 443;
+  uint32_t port = 0;
+  for (size_t i = colon + 1; i < url.size() && url[i] >= '0' && url[i] <= '9'; ++i) port = port * 10 + (url[i] - '0');
+  return static_cast<uint16_t>(port);
+}
+
+bool parseServerKey(const std::string& answer, uint8_t key[32]) {
+  // "HTTP/1.1 200 OK"
+  if (answer.compare(0, 7, "HTTP/1.") != 0 || answer.compare(8, 5, " 200 ") != 0) return false;
+  static const std::string name = "\"publicKey\"";
+  static const std::string prefix = "\"mkey:";
+  size_t at = answer.find(name);
+  if (at == std::string::npos) return false;
+  at += name.size();
+  while (at < answer.size() && (answer[at] == ' ' || answer[at] == ':')) ++at;
+  if (answer.compare(at, prefix.size(), prefix) != 0) return false;
+  at += prefix.size();
+  if (answer.size() < at + 65 || answer[at + 64] != '"') return false;
+  uint8_t read[32];
+  uint8_t any = 0;
+  for (size_t i = 0; i < 32; ++i) {
+    const int high = hexValue(answer[at + 2 * i]);
+    const int low = hexValue(answer[at + 2 * i + 1]);
+    if (high < 0 || low < 0) return false;
+    read[i] = static_cast<uint8_t>(high << 4 | low);
+    any |= read[i];
+  }
+  if (any == 0) return false;
+  std::memcpy(key, read, sizeof(read));
+  return true;
 }
 
 bool isTailnetAddress(uint32_t address) { return (address & 0xffc00000u) == ((100u << 24) | (64u << 16)); }
@@ -169,8 +256,11 @@ void RemoteAccess::begin(const std::string& deviceName) {
       for (size_t i = 0; i < providers_.size(); ++i) {
         if (id != providers_[i]->id()) continue;
         chosen_ = i;
-        if (id == kNetbird && validServer(server)) server_ = server;
-        if (record.enabled == 1 && validKey(id, key) && (id != kNetbird || !server_.empty())) {
+        // A server that can't be used leaves Remote access off: never the
+        // provider's own server instead.
+        const bool serverOk = checkServer(id, server) == Result::Ok;
+        if (serverOk) server_ = server;
+        if (record.enabled == 1 && serverOk && validKey(id, key, server)) {
           enabled_ = true;
           key_ = key;
         }
@@ -202,12 +292,11 @@ Result RemoteAccess::turnOn(const std::string& provider, const std::string& key,
   }
   if (index == providers_.size()) return Result::UnknownProvider;
   if (!providers_[index]->available()) return Result::Unsupported;
-  if (!validKey(provider, key)) return Result::InvalidKey;
-  std::string target;
-  if (provider == kNetbird) {
-    target = server.empty() ? kNetbirdCloud : server;
-    if (!validServer(target)) return Result::InvalidServer;
-  }
+  std::string target = server;
+  if (provider == kNetbird && server.empty()) target = kNetbirdCloud;
+  const Result serverResult = checkServer(provider, target);
+  if (serverResult != Result::Ok) return serverResult;
+  if (!validKey(provider, key, target)) return Result::InvalidKey;
   // Another provider, server or key replaces the device the robot joined as.
   if (started_ || enabled_) leaving_ = &chosen();
   chosen_ = index;
@@ -304,6 +393,7 @@ Status RemoteAccess::status() const {
   s.address = addressText(p.address);
   s.prefixLength = p.address != 0 ? p.prefixLength : 0;
   s.keyExpiry = p.keyExpiry;
+  s.problem = p.problem;
   switch (p.link) {
     case Link::Connected: s.state = p.direct ? State::ConnectedDirect : State::ConnectedRelay; break;
     case Link::KeyRejected: s.state = State::KeyExpired; break;

@@ -175,6 +175,9 @@ function relayCamera(request, response) {
 // (remote.html) can show every state; NetBird setup keys are UUIDs, so there
 // the words go in hexadecimal: a key starting with "E" expires, with "0"
 // errs, with "5" stays slow.
+// With the owner's own Headscale server (managementUrl), keys are hskey-auth-…
+// and a server name containing "down" stays connecting with the problem
+// server_unreachable.
 // REMOTE=<state> starts in that state (off, connecting, connected_direct,
 // connected_relay, key_expired, error, unsupported, restart_required);
 // REMOTE_PROVIDER=netbird starts with NetBird chosen; REMOTE_VIA=1 treats
@@ -203,6 +206,7 @@ const REMOTE_OUTCOMES = {
   netbird: [[/^E/i, 'key_expired'], [/^0/, 'error'], [/^5/, 'connecting']],
 };
 const REMOTE_KEYS = { tailscale: /^tskey-[A-Za-z0-9-]{1,114}$/, netbird: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i };
+const HEADSCALE_KEY = /^(?!tskey-)(?!hskey-(?!auth-))[A-Za-z0-9_-]{16,120}$/;
 const REMOTE_SERVER = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/;
 const remoteAvailable = () => remote.state !== 'unsupported';
 function remoteView() {
@@ -211,7 +215,8 @@ function remoteView() {
     remote.since = Date.now();
     netbirdRan = remote.provider === 'netbird';
   }
-  if (remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
+  const down = remote.provider === 'tailscale' && /down/.test(remote.server) && remote.state === 'connecting';
+  if (!down && remote.state === 'connecting' && remote.since && Date.now() - remote.since > 3000) {
     const outcome = REMOTE_OUTCOMES[remote.provider].find(([word]) => (word instanceof RegExp ? word.test(remote.key) : remote.key.includes(word)));
     remote.state = (outcome || [])[1] || 'connected_relay';
   }
@@ -220,23 +225,31 @@ function remoteView() {
     providers: ['tailscale', 'netbird'].map(id => ({ id, available: remoteAvailable(), routes: id === 'tailscale' })),
     address: connected ? REMOTE_ADDRESS[remote.provider] : '', deviceName: info().hostname.replace(/\.local$/, ''),
     keyExpiry: connected && remote.provider === 'tailscale' ? remoteExpiry : null, routes: remote.provider === 'tailscale',
+    problem: down && Date.now() - remote.since > 3000 ? 'server_unreachable' : null,
     viaRemoteAccess: viaRemote() };
+}
+// What is wrong with an own server's address, like the robot (lib/remote_access).
+function serverError(provider, server) {
+  if (provider === 'netbird') return server.length > 127 || !REMOTE_SERVER.test(server) ? 'invalid_url' : null;
+  if (!server) return null;
+  if (!server.startsWith('https://')) return 'url_not_https';
+  if (/^https:\/\/[^/]*\/./.test(server)) return 'url_path';
+  if (server.slice(8).split(/[:/]/)[0].length > 63 || server.length > 127) return 'url_too_long';
+  return REMOTE_SERVER.test(server) ? null : 'invalid_url';
 }
 function putRemote(body) {
   if (typeof body.enabled !== 'boolean') return [400, { error: 'invalid_request' }];
   const key = typeof body.key === 'string' ? body.key : '';
   const provider = body.provider ?? remote.provider;
   if (!(provider in REMOTE_KEYS)) return [400, { error: 'invalid_provider' }];
-  let server = '';
-  if (provider === 'netbird') {
-    server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
-    server ||= NETBIRD_CLOUD;
-  }
+  let server = typeof body.managementUrl === 'string' ? body.managementUrl : provider === remote.provider ? remote.server : '';
+  if (provider === 'netbird') server ||= NETBIRD_CLOUD;
   const sameDevice = remote.enabled && provider === remote.provider && server === remote.server;
   if (body.enabled && !remoteAvailable()) return [400, { error: 'unsupported' }];
+  const wrong = serverError(provider, server);
+  if (body.enabled && wrong) return [400, { error: wrong }];
   if (body.enabled && !key && !sameDevice) return [400, { error: 'key_required' }];
-  if (body.enabled && key && !REMOTE_KEYS[provider].test(key)) return [400, { error: 'invalid_key' }];
-  if (body.enabled && provider === 'netbird' && (server.length > 127 || !REMOTE_SERVER.test(server))) return [400, { error: 'invalid_url' }];
+  if (body.enabled && key && !(provider === 'tailscale' && server ? HEADSCALE_KEY : REMOTE_KEYS[provider]).test(key)) return [400, { error: 'invalid_key' }];
   if (!body.enabled) remote = { ...remote, enabled: false, state: 'off', key: '', since: 0 };
   else if (key) {
     remote = { enabled: true, state: netbirdRan ? 'restart_required' : 'connecting', key, since: Date.now(), provider, server };
@@ -992,7 +1005,7 @@ function remoteReport(full) {
     connected_relay: 'connected through the relay', key_expired: 'key expired, a new key is needed',
     error: 'error, retrying', unsupported: 'needs a board with PSRAM', restart_required: 'restarting the robot to start it' };
   if (r.state === 'off' || r.state === 'unsupported') return `Remote access: ${words[r.state]}\n`;
-  const selfHosted = r.provider === 'netbird' && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
+  const selfHosted = r.managementUrl && r.managementUrl !== NETBIRD_CLOUD ? ', self-hosted' : '';
   let text = `Remote access: ${words[r.state]} (${r.provider}${selfHosted})\n`;
   if (r.address) text += `Remote access address: ${full ? r.address : `<${r.provider === 'netbird' ? 'netbird' : 'tailnet'}-ip>`} (${r.deviceName})\n`;
   if (r.keyExpiry) text += `Remote access key expires: ${new Date(r.keyExpiry * 1000).toISOString().slice(0, 10)}\n`;

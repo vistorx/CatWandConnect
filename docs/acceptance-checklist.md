@@ -354,6 +354,19 @@ On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free Tailscale account
 - [ ] With Key expiry left on and less than 14 days left (or a key that expired): the main screen shows the remote access banner; × hides it, and it is back the next day; its link opens the setup on the right step. No banner after Disable key expiry, nor with remote access off.
 - [ ] While connected: free heap on the Info page stays above 40 KB during a Play session with the page open over remote access, and motion is as smooth as over the home Wi-Fi.
 
+## Remote access (Tailscale with a Headscale server)
+
+Not tested on a real server yet. On an ESP32-S3 with 8 MB of PSRAM, with a Headscale server on an `https://` address with a public certificate, and a phone whose Tailscale app uses that server. Keep the serial monitor open.
+
+- [ ] Setup step 4, **Your own Headscale server** open: `http://headscale.example.com`, an address with a path, and a name of more than 63 characters are each refused with their own message; a Tailscale key (`tskey-auth-…`) with the server's address is refused, and so is a Headscale key without it.
+- [ ] With the server's address and a pre-auth key: the serial log shows the robot connecting to that server on its port and never to `controlplane.tailscale.com`; step 5 goes to "Connected" within a minute; `headscale nodes list` shows the robot under its hostname.
+- [ ] From the phone on mobile data, `http://<remote address>/` opens the Device interface and the joystick moves the wand.
+- [ ] The robot comes back by itself after a power cycle, after the router restarts, and after the Headscale server restarts.
+- [ ] Turned on with the server stopped, or with an address that isn't a Headscale server: Status stays "Connecting…" and, after 30 seconds, says the server can't be reached; the log still shows no connection to `controlplane.tailscale.com`.
+- [ ] A used or expired pre-auth key: "Key expired: paste a new key".
+- [ ] The redacted Diagnostic report says "(tailscale, self-hosted)" and contains neither the server's name nor the key.
+- [ ] Empty the server's address and paste a Tailscale key: the robot joins the tailnet as a new device. Tailscale without a server still connects as before (section above).
+
 ## Remote access (NetBird)
 
 On an ESP32-S3 with 8 MB of PSRAM (N16R8 or N8R8), with a free NetBird cloud account (app.netbird.io) and the NetBird app on a phone; if possible, also a self-hosted NetBird server. Keep the serial monitor open.

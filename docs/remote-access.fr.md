@@ -10,13 +10,13 @@ Choisis-en un ; tu pourras changer plus tard avec une clé de l'autre.
 
 | | Tailscale | NetBird |
 |---|---|---|
-| Compte | Gratuit pour un usage personnel | Offre gratuite de NetBird cloud, ou ton propre serveur NetBird (open source) |
+| Compte | Gratuit pour un usage personnel, ou ton propre serveur [Headscale](https://headscale.net/) (open source) | Offre gratuite de NetBird cloud, ou ton propre serveur NetBird (open source) |
 | Chemin | En direct quand c'est possible, sinon via les relais de Tailscale | Toujours via ton relais NetBird |
 | Appareils que le robot connaît | Jusqu'à 32 | Jusqu'à 8 |
 | Caméra par l'accès à distance | Oui, relayée par le robot | Oui, relayée par le robot |
 | Clé | Clé d'authentification, `tskey-auth-…` | Clé de configuration, comme `A616097E-FCF0-48FA-9354-CA4A61142761` |
 
-Tu hésites ? Prends Tailscale : c'est le plus simple. Prends NetBird si tu l'utilises déjà ou si tu veux héberger ton propre serveur.
+Tu hésites ? Prends Tailscale : c'est le plus simple. Prends NetBird si tu l'utilises déjà. Les deux te laissent héberger ton propre serveur : Headscale pour Tailscale, celui de NetBird pour NetBird.
 
 ## Ce qu'il te faut
 
@@ -82,6 +82,21 @@ La dernière étape affiche l'adresse à distance du robot, par exemple `http://
 
 Quand tu n'es pas chez toi, active l'application Tailscale et ouvre l'adresse. Une fois l'accès à distance activé, **Réglages → Réseau → Accès à distance** propose **Afficher l'adresse à distance et son QR code** pour les retrouver.
 
+### Avec Tailscale et ton propre serveur Headscale
+
+[Headscale](https://headscale.net/) remplace le serveur de coordination de Tailscale par un serveur à toi ; le robot et ton téléphone gardent le client Tailscale. Suis les étapes de Tailscale, avec ces différences :
+
+- **Étape 2 :** pas de compte Tailscale ; touche **Suivant**.
+- **Étape 3 :** crée la clé sur ton serveur, pour l'utilisateur de ton téléphone : `headscale preauthkeys create --user <utilisateur>`. Elle commence par `hskey-auth-` (48 caractères sans ce début avant Headscale 0.28).
+- **Étape 4 :** ouvre **Ton propre serveur Headscale** et saisis son adresse, par exemple `https://headscale.example.com` (avec son port si ce n'est pas 443), puis colle la clé.
+- **Étape 5 :** si l'étape affiche une date d'expiration de la clé, désactive-la sur ton serveur plutôt que sur la page Machines.
+- **Étape 6 :** dans l'application Tailscale, indique l'adresse de ton serveur avant de te connecter : dans le menu des comptes, choisis le serveur de coordination alternatif (ou personnalisé).
+
+Ton serveur doit avoir une adresse en `https://` avec un certificat d'une autorité publique, comme Let's Encrypt : le robot refuse `http://`, un certificat auto-signé et une adresse avec un chemin. Le nom du serveur fait 63 caractères au maximum. Quand un serveur à toi est réglé, le robot ne se connecte jamais à celui de Tailscale : si le tien ne répond pas, il continue d'essayer et te le dit.
+
+!!! note "Pas encore testé sur un vrai serveur"
+    La connexion du robot à un serveur Headscale n'a pas encore été essayée sur un vrai serveur. Dis-nous comment ça se passe.
+
 ### Avec NetBird
 
 #### 2. Crée un compte NetBird gratuit
@@ -129,18 +144,18 @@ Dans **Réglages → Réseau → Accès à distance**, décoche **Activé** et a
 ## Bon à savoir
 
 - **Une mise à jour du firmware à distance demande deux confirmations.** Si la mise à jour se passe mal, personne ne sera peut-être près du robot pour le rallumer. Tu peux quand même mettre à jour ; la page te demande de confirmer une deuxième fois.
-- **La clé reste sur le robot.** Elle est enregistrée dans la mémoire flash du robot comme ton mot de passe Wi-Fi, et n'est plus jamais affichée, ni dans le log du robot, ni dans le rapport de diagnostic. Le rapport masque aussi l'adresse et le nom du robot sur ton réseau privé, et l'adresse de ton propre serveur NetBird.
+- **La clé reste sur le robot.** Elle est enregistrée dans la mémoire flash du robot comme ton mot de passe Wi-Fi, et n'est plus jamais affichée, ni dans le log du robot, ni dans le rapport de diagnostic. Le rapport masque aussi l'adresse et le nom du robot sur ton réseau privé, et l'adresse de ton propre serveur.
 - **La caméra marche aussi.** Quand le robot relaie l'image de la caméra (une carte avec PSRAM et une caméra en `http://`, voir [Caméra](camera.fr.md#via-le-robot-ou-directement-depuis-la-caméra)), l'écran principal l'affiche loin de chez toi comme à la maison : le robot va la chercher sur la caméra, sur ton réseau à la maison. Ton téléphone n'a besoin de rien d'autre que l'appli Tailscale ou NetBird.
 - **Le QR code est fabriqué dans la page.** Aucun service extérieur ne voit l'adresse du robot.
-- **À quoi le robot se connecte.** Quand l'accès à distance est activé, et seulement à ce moment-là, le robot se connecte aux serveurs de ton service pour trouver tes appareils, et à tes appareils : avec Tailscale, son serveur de coordination et ses relais ; avec NetBird, ses serveurs de gestion, de signal et de relais (ceux de NetBird cloud ou les tiens), et un serveur de temps sur internet (`pool.ntp.org`) quand le robot ne connaît pas encore l'heure, dont NetBird a besoin pour son chiffrement. Quand il est désactivé, il ne se connecte à rien en dehors de chez toi ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
+- **À quoi le robot se connecte.** Quand l'accès à distance est activé, et seulement à ce moment-là, le robot se connecte aux serveurs de ton service pour trouver tes appareils, et à tes appareils : avec Tailscale, son serveur de coordination (ou ton serveur Headscale), les relais qu'il annonce (ceux de Tailscale, sauf si ton serveur a les siens), et les serveurs de découverte d'adresse (STUN) de Tailscale et de Google, qui donnent au robot son adresse publique ; avec NetBird, ses serveurs de gestion, de signal et de relais (ceux de NetBird cloud ou les tiens), et un serveur de temps sur internet (`pool.ntp.org`) quand le robot ne connaît pas encore l'heure, dont NetBird a besoin pour son chiffrement. Quand il est désactivé, il ne se connecte à rien en dehors de chez toi ([ADR 0015](adr/0015-the-robot-connects-to-the-owners-remote-access-provider.md)).
 - **Jusqu'à 32 appareils avec Tailscale, 8 avec NetBird.** Le robot garde l'adresse de ce nombre d'appareils de ton réseau au plus. Au-delà, utilise les règles d'accès ([Tailscale](https://tailscale.com/kb/1018/acls), [NetBird](https://docs.netbird.io/manage/access-control)) pour que seul ton téléphone puisse joindre le robot : le robot ne reçoit alors que les appareils qui ont le droit de le joindre.
-- **NetBird passe toujours par son relais.** Le client NetBird du robot ne fait pas de connexion directe, donc la page est un peu plus lente que par un chemin direct Tailscale. Il n'a pas non plus de routes : la caméra par l'accès à distance, quand elle arrivera, demandera Tailscale.
+- **NetBird passe toujours par son relais.** Le client NetBird du robot ne fait pas de connexion directe, donc la page est un peu plus lente que par un chemin direct Tailscale.
 
 ## S'il ne se connecte pas
 
 | État | Que faire |
 |------|-------|
-| *Connexion…* pendant plus de 2 minutes | Vérifie que le Wi-Fi du robot a accès à internet. Certains réseaux invités ou d'école bloquent Tailscale ou NetBird. Avec ton propre serveur NetBird, vérifie son URL de gestion. |
+| *Connexion…* pendant plus de 2 minutes | Vérifie que le Wi-Fi du robot a accès à internet. Certains réseaux invités ou d'école bloquent Tailscale ou NetBird. Avec ton propre serveur, vérifie son adresse : la page te le dit quand un serveur Headscale est injoignable. |
 | *Clé expirée : colle une nouvelle clé* | La clé a déjà servi, a expiré ou a été révoquée (avec NetBird, aussi : le robot a été retiré de ton réseau). Touche **Créer une nouvelle clé** et colle la nouvelle. |
 | *Redémarrage du robot…* | Normal après un changement de clé NetBird ou de service : le robot redémarre, puis se connecte. Si ça dure, recharge la page au bout d'une minute. |
 | *Erreur, nouvel essai en cours* | Le robot réessaie toutes les 30 secondes. Si ça dure, [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) avec le rapport de diagnostic de la page Infos. |

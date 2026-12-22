@@ -26,6 +26,19 @@ Consequences:
 
 - When NetBird is on, the robot connects to the NetBird management server (`api.netbird.io` for NetBird cloud, or the owner's), the signal server and the relay it announces (NetBird cloud's `*.relay.netbird.io`, or the owner's), all over TLS, and carries WireGuard inside the relay connection. netbird_lite makes no direct peer-to-peer connection: every packet goes through the relay.
 - TLS and WireGuard's handshakes need the real time, and the robot has no clock of its own (ADR 0013). While NetBird is on and the system time is not set, netbird_lite asks an NTP server (`pool.ntp.org`). That is part of the provider's traffic the owner turned on; the Robot clock still only comes from the browser and Home Assistant, and nothing else uses NTP.
-- netbird_lite has no routes, so the camera through remote access (#271) needs Tailscale; it keeps 8 devices of the network (its maximum), IPv4 only, setup keys only. Requests from the robot's NetBird network count as over remote access (the firmware update's second confirmation), also when a self-hosted server uses another range than `100.64.0.0/10`.
+- netbird_lite has no routes; the camera doesn't need any, since the robot relays its image with every provider ([ADR 0016](0016-the-robot-relays-the-camera-image.md)). It keeps 8 devices of the network (its maximum), IPv4 only, setup keys only. Requests from the robot's NetBird network count as over remote access (the firmware update's second confirmation), also when a self-hosted server uses another range than `100.64.0.0/10`.
 - netbird_lite starts once per boot: after it stops, its network interface stays and it can't start again. A new NetBird key, or a switch to Tailscale, after it ran in this boot reports `restart_required` and the robot restarts by itself to apply it.
 - It adds about 90 KB of flash on the chips that can have PSRAM: the classic ESP32 app uses 86 % of its 1.9 MB slot, the ESP32-S3 83 %. The ESP32-C3 can't have PSRAM, so its firmware leaves the NetBird client out (86 %). The redacted Diagnostic report hides the robot's NetBird address and says only "self-hosted" for an owner's management server.
+
+## Amendment: the owner's own Headscale server
+
+Tailscale's client can log in to another coordination server, and owners who run [Headscale](https://headscale.net/) want theirs. It is the Tailscale provider with an optional server address, not a third provider: same client, same relays and direct paths, another server and its pre-auth keys.
+
+- **HTTPS only, with a certificate from a public authority**, on any port. Before the first login of each start, the robot reads the server's public key from `https://<server>/key`; that key is what the encrypted login then authenticates the server with. Over plain HTTP, anyone on the way could answer with a key of theirs, so `http://` and self-signed certificates are refused. The client keeps a host name of 63 characters at most, and has no notion of a path.
+- **Never Tailscale's server instead.** While an own server is set, an address that can't be used refuses the change, a saved one that can't be read back leaves Remote access off, and a server that doesn't answer is retried and reported (`server_unreachable`).
+- Another server forgets the device keys, as another provider does.
+- microlink chooses TLS or plain port 80 when it is built. `lib/microlink/extra/control_server.c` chooses at run time, so that Tailscale's server keeps the plain connection tested so far; upstream's files stay unchanged. It costs about 5 KB of flash.
+- The robot asks for the device list as a stream, since Headscale doesn't answer microlink's usual one-shot request.
+- Relays and address discovery (STUN) don't change with the server: Headscale announces Tailscale's relays unless its owner set up others, and microlink asks Tailscale's and Google's STUN servers for the robot's public address.
+- The Diagnostic report says only "self-hosted".
+- Not tried on a real Headscale server yet (acceptance checklist).

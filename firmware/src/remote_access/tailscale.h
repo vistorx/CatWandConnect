@@ -1,7 +1,8 @@
 #pragma once
 
 // The Tailscale client (microlink, lib/microlink) as a Remote access
-// provider. Every call comes from the remote access task (remote_access.cpp):
+// provider, with Tailscale's coordination server or the owner's own Headscale
+// server. Every call comes from the remote access task (remote_access.cpp):
 // microlink is not called from anywhere else.
 
 #include <remote_access/remote_access.h>
@@ -28,4 +29,6 @@ class TailscaleProvider : public remote_access::Provider {
   // microlink keeps pointers to these until it is destroyed.
   std::string key_;
   std::string deviceName_;
+  std::string host_;  // the owner's own server, empty for Tailscale's
+  uint32_t startedAt_ = 0;
 };

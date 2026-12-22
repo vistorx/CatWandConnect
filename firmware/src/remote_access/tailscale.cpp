@@ -1,8 +1,11 @@
 #include "tailscale.h"
 
+#include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <microlink.h>
+
+#include "../../lib/microlink/extra/control_server.h"
 
 extern "C" {
 // lib/microlink/extra/key_expiry.c
@@ -19,12 +22,26 @@ void wipe(std::string& text) {
   text.clear();
 }
 
+bool readServerKey(const char* answer, size_t length, uint8_t key[32]) {
+  return remote_access::parseServerKey(std::string(answer, length), key);
+}
+
 }  // namespace
+
+// Long enough for the name lookup and two tries.
+constexpr uint32_t kServerAnswerMs = 30000;
 
 bool TailscaleProvider::available() const { return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0; }
 
-bool TailscaleProvider::start(const std::string& key, const std::string& deviceName, const std::string&) {
+bool TailscaleProvider::start(const std::string& key, const std::string& deviceName, const std::string& server) {
   if (ml_ != nullptr) stop();
+  // Only an address this client can really use: microlink takes an empty host
+  // for Tailscale's server.
+  if (remote_access::checkServer(id(), server) != remote_access::Result::Ok) return false;
+  host_ = server.empty() ? "" : remote_access::serverHost(server);
+  if (!server.empty() && host_.empty()) return false;
+  cwc_microlink_control_server(server.empty() ? 0 : remote_access::serverPort(server), readServerKey);
+  startedAt_ = millis();
   key_ = key;
   deviceName_ = deviceName;
 
@@ -35,6 +52,10 @@ bool TailscaleProvider::start(const std::string& key, const std::string& deviceN
   config.enable_stun = true;
   config.enable_disco = true;
   config.max_peers = 32;  // CONFIG_ML_MAX_PEERS, lib/microlink/config/microlink_kconfig.h
+  if (!host_.empty()) {
+    config.ctrl_host = host_.c_str();
+    config.streaming_map_fetch = true;  // Headscale doesn't answer the one-shot request
+  }
   config.advertise_routes = "";  // no route: the camera goes through the robot (camera relay, ADR 0016)
 
   ml_ = microlink_init(&config);
@@ -83,6 +104,9 @@ remote_access::ProviderStatus TailscaleProvider::status() const {
     case ML_STATE_RECONNECTING: s.link = Link::Connecting; break;
   }
   if (cwc_microlink_key_expired(ml_)) s.link = Link::KeyRejected;
+  if (!host_.empty() && !cwc_microlink_server_answered() && millis() - startedAt_ > kServerAnswerMs) {
+    s.problem = remote_access::kServerUnreachable;
+  }
   // Direct when at least one device reaches the robot without the relay.
   int peers = microlink_get_peer_count(ml_);
   for (int i = 0; i < peers && !s.direct; ++i) {

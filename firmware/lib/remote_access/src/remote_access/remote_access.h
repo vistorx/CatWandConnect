@@ -34,7 +34,11 @@ struct ProviderStatus {
   uint32_t address = 0;    // the robot's IPv4 address on the private network, 0 = none yet
   uint8_t prefixLength = 0;  // the private network around `address` (16 for a /16), 0 = not known
   int64_t keyExpiry = 0;   // Unix time the robot's key expires at, 0 = never or not known
+  const char* problem = "";  // what keeps it from connecting, when the client knows (kServerUnreachable…)
 };
+
+// The owner's own server doesn't answer, or not as such a server.
+constexpr const char* kServerUnreachable = "server_unreachable";
 
 // One Remote access provider's client: Tailscale or NetBird.
 class Provider {
@@ -51,9 +55,9 @@ class Provider {
   virtual bool startsOncePerBoot() const { return false; }
 
   // Joins the private network with `key`, as `deviceName`. `server` is the
-  // provider's coordination server for those who host their own (NetBird's
-  // management URL), empty otherwise. False when the client could not even
-  // start (out of memory).
+  // provider's coordination server: NetBird's management URL, or the owner's
+  // own Headscale server for Tailscale, empty for Tailscale's. False when the
+  // client could not even start (out of memory).
   virtual bool start(const std::string& key, const std::string& deviceName, const std::string& server) = 0;
   // Disconnects. May take a few seconds.
   virtual void stop() = 0;
@@ -93,18 +97,31 @@ struct Status {
   bool enabled = false;
   const char* provider = "";  // the chosen provider, also when off
   bool routes = false;
-  std::string server;      // the chosen provider's server (NetBird's management URL), empty for Tailscale
+  std::string server;      // the chosen provider's server (NetBird's management URL, a Headscale server),
+                           // empty for Tailscale's own
   std::string address;     // "100.101.102.103", empty until known
   uint8_t prefixLength = 0;  // the private network around `address`, 0 = not known
   std::string deviceName;  // the robot's name on the private network
   int64_t keyExpiry = 0;   // Unix time, 0 = never or not known
+  const char* problem = "";  // ProviderStatus::problem while turned on
   std::vector<ProviderChoice> providers;
 };
 
-enum class Result : uint8_t { Ok, InvalidKey, Unsupported, StorageFailed, InvalidServer, UnknownProvider };
+enum class Result : uint8_t {
+  Ok,
+  InvalidKey,
+  Unsupported,
+  StorageFailed,
+  InvalidServer,
+  UnknownProvider,
+  ServerTooLong,
+  ServerNotHttps,
+  ServerHasPath,
+};
 
 // The API's error code for a refused change: "invalid_key", "unsupported",
-// "storage", "invalid_url", "invalid_provider"; nullptr for Ok.
+// "storage", "invalid_url", "invalid_provider", "url_too_long",
+// "url_not_https", "url_path"; nullptr for Ok.
 const char* errorCode(Result result);
 
 constexpr const char* kTailscale = "tailscale";
@@ -115,14 +132,33 @@ constexpr const char* kNetbirdCloud = "https://api.netbird.io";
 constexpr size_t kMaxKeyLength = 120;
 // Whether `key` looks like a key of `provider`. Tailscale: an auth key,
 // "tskey-" then letters, digits and dashes, at most kMaxKeyLength characters
-// in all. NetBird: a setup key, a UUID (8-4-4-4-12 hexadecimal digits).
-bool validKey(const std::string& provider, const std::string& key);
+// in all; with the owner's own Headscale `server`, a Headscale pre-auth key
+// ("hskey-auth-…", or 48 hexadecimal digits before Headscale 0.28). NetBird: a
+// setup key, a UUID (8-4-4-4-12 hexadecimal digits).
+bool validKey(const std::string& provider, const std::string& key, const std::string& server = "");
 
 // Whether `url` can be a NetBird management URL: "https://", a host name or
 // IPv4 address, an optional port, an optional final "/"; kMaxServerLength
 // characters at most.
 constexpr size_t kMaxServerLength = 127;
 bool validServer(const std::string& url);
+
+// Whether `server` can be `provider`'s server, and if not, what is wrong with
+// it. Tailscale: empty (Tailscale's own) or a Headscale server, an address as
+// for validServer() with a host name of kMaxHeadscaleHost characters at most
+// (the client's limit). HTTPS only: the robot reads the server's public key
+// there, and nothing else proves it is the owner's.
+constexpr size_t kMaxHeadscaleHost = 63;
+Result checkServer(const std::string& provider, const std::string& server);
+
+// The host name and the port (443 by default) of a valid server address.
+std::string serverHost(const std::string& url);
+uint16_t serverPort(const std::string& url);
+
+// Reads a Headscale server's public key from its answer to
+// `GET /key?v=<version>` (the whole HTTP answer, headers included):
+// {"publicKey":"mkey:<64 hexadecimal digits>"}. False when it isn't there.
+bool parseServerKey(const std::string& answer, uint8_t key[32]);
 
 // Whether an IPv4 address (host byte order) is on a tailnet: 100.64.0.0/10,
 // where Tailscale gives each device its address, and NetBird too by default.
@@ -151,7 +187,8 @@ class RemoteAccess {
 
   // The owner turns it on with `provider` and a key from his account there
   // (Settings → Network → Remote access). `server`: NetBird's management URL,
-  // empty for NetBird's cloud; ignored for Tailscale. Saved at once; joining
+  // empty for NetBird's cloud; or the owner's Headscale server for Tailscale,
+  // empty for Tailscale's own. Saved at once; joining
   // happens in the next tick() with Wi-Fi. Another provider, server or key
   // replaces the device the robot joined as.
   Result turnOn(const std::string& provider, const std::string& key, const std::string& server = "");
