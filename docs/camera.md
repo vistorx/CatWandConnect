@@ -1,48 +1,58 @@
 # Camera
 
-Play with your cat from another room: with an IP camera aimed at the play area, the robot's main screen shows the camera's image with the joystick on top. You see the cat, the wand and where it goes, and you drag the joystick over the picture.
-
-The camera is optional and yours: any camera that gives an MJPEG stream or a JPEG snapshot over http works, with or without a login (a user name and password), and cameras that only give RTSP work through the free [go2rtc](https://github.com/AlexxIT/go2rtc). The robot has no camera mount: place the camera on a shelf or a wall nearby.
-
-!!! note "Privacy"
-    On a robot with PSRAM, the robot fetches the image from the camera and passes it on to your phone ([through the robot](#through-the-robot-or-straight-from-the-camera)); on other boards, your phone loads it straight from the camera. Either way, nothing is recorded and there is no sound. The robot connects to the camera only while a page shows the image, on your home network, and keeps the camera's login to itself: it never shows it again, never logs it and leaves it out of the Diagnostic report. Anyone who can open the robot's page can see the camera and read its address (never its login): set a [Settings PIN](features.md#safety) to keep guests from changing it, and don't aim the camera where people want privacy.
+Play with your cat from another room: aim an IP camera at the play area, and the robot's main screen shows its image behind the joystick. The camera is optional, and nothing is recorded.
 
 ## What you need
 
 | What | Notes |
 |------|-------|
-| An IP camera on your Wi-Fi | One that gives an **MJPEG** stream or a **JPEG** snapshot at an `http://` address, with or without a login. For a camera that only gives **RTSP** (most recent brand cameras), add go2rtc ([below](#rtsp-cameras)). An old Android phone with an IP camera app, or an ESP32-CAM, works too. |
-| For a camera with a login, or to see it away from home | A robot with PSRAM (ESP32-S3 **N16R8** or **N8R8**, see [Which board?](bom.md#which-board)): it relays the image. On other boards, use a camera address without a login, or go2rtc. |
-| Its address | From its manual, its app, or its web page: see [Find the camera's address](#find-the-cameras-address). |
+| An IP camera on your Wi-Fi | One that gives an **MJPEG** stream or a **JPEG** snapshot at an `http://` address. An old Android phone or an ESP32-CAM works too. Your camera only gives **RTSP** (most recent brand cameras)? Add the free [go2rtc](#rtsp-cameras). |
+| Its address | See [Find the camera's address](#find-the-cameras-address). |
+| A robot with PSRAM, if the camera asks for a password or you want to see it away from home | An ESP32-S3 **N16R8** or **N8R8**: see [Which board?](bom.md#which-board). |
+
+The robot has no camera mount: put the camera on a shelf or a wall nearby.
 
 ## Set it up
 
-1. Check the address in your phone's browser first: it must show the camera's image (a moving one for a stream).
+1. Open the camera's address in your phone's browser: it must show the image.
 2. On the robot's page, open **Settings → Hardware → Camera**.
-3. Paste the address in **Camera address**, and pick the **Image type**: **Video stream (MJPEG)** for a stream, **Snapshot (JPEG, every second)** for a still image the page reloads every second.
-4. If the camera asks for a login, type its **Camera user name** and **Camera password**. Leave **Show the image through the robot** ticked.
-5. Tap **Save** (type the Settings PIN if one is set).
-6. Go back to the main screen: the camera's image is behind the joystick.
+3. Paste the address in **Camera address** and pick the **Image type**: **Video stream (MJPEG)** or **Snapshot (JPEG, every second)**.
+4. If the camera asks for a login, type its user name and password.
+5. Tap **Save**, then go back to the main screen: the image is behind the joystick.
 
-The robot never shows the password again: to change the path or the image type later, leave the login fields empty and the robot keeps the saved login. For another camera (another IP address, name or port), type the login again: the robot never sends one camera's login to another. **Forget the camera login** removes it. To stop using the camera, tap **Remove the camera** in the same place; the robot forgets its login too.
+<details markdown="1">
+<summary>Change or remove the camera later</summary>
 
-## Through the robot or straight from the camera
+- **New path or image type:** leave the login fields empty, the robot keeps the saved login.
+- **Another camera** (another IP address, name or port): type its login again. The robot never sends one camera's login to another.
+- **Forget the camera login** removes the login, **Remove the camera** removes everything.
 
-On a robot with PSRAM (ESP32-S3 N16R8 or N8R8), **Show the image through the robot** is ticked by default: your phone loads the image from the robot, and the robot fetches it from the camera with the saved login and passes it on as it comes, without keeping it. That way:
-
-- **The login stays on the robot.** Your phone never sees it, and browsers that refuse images with a password in their address show it anyway.
-- **It works away from home.** Through [Remote access](remote-access.md), your phone reaches the robot, and the robot reaches the camera on your home network.
-- **Two phones at a time.** The robot relays the image to two phones at once; a third one shows "Too many phones are showing the camera".
-
-The robot connects to the camera only while a page shows the image, and closes the connection as soon as the page closes or switches to **Joystick only**. It relays `http://` addresses only: with an `https://` camera, or with the box unticked, or on a board without PSRAM, your phone loads the image straight from the camera, as before, and only at home.
+</details>
 
 ## On the main screen
 
-- **The joystick on the image.** The joystick turns see-through over the camera's image and works as usual: drag, the wand follows; let go, it stops. The speed slider, the Play session and Stow stay below.
-- **Joystick only.** The button in the image's corner switches to the joystick alone, and back with **Show camera**. Each phone remembers its choice. With the joystick alone, the page stops loading the image.
-- **On a computer.** In a wide window the image takes most of the screen, the joystick sits in its bottom right corner, and the positions, speed, Play session and **Stow** stay in a column on the right.
-- **Phone held sideways.** The image fills the screen, the joystick sits on the right and **Stow** at the bottom left. Turn the phone upright for the Play session and the speed slider. On a phone, the rotate button in the top right corner of the image does it for you: it switches to full screen sideways, and back upright. Where the browser can't turn the view (iPhone), it reminds you to turn the phone.
-- **Away from home.** Through [Remote access](remote-access.md), the image shows when the robot relays it ([through the robot](#through-the-robot-or-straight-from-the-camera)). When your phone loads it straight from the camera, it can't reach the camera from outside: tap **Joystick only**.
+- **Drag the joystick on the image**, as usual. **Joystick only** hides the image and **Show camera** brings it back; each phone remembers its choice.
+- **Phone held sideways:** the image fills the screen, with the joystick and **Stow** on it. The rotate button in the image's corner does it for you (on an iPhone, it reminds you to turn the phone).
+- **On a computer**, in a wide window, the image takes most of the screen and the controls sit in a column on the right.
+
+## Through the robot or straight from the camera
+
+On a board with PSRAM, **Show the image through the robot** is ticked by default: the robot fetches the image and passes it on to your phone. This way:
+
+- **The camera's login stays on the robot**: your phone never sees it.
+- **It works away from home**, through [Remote access](remote-access.md).
+- **Two phones at a time** can show the image.
+
+Your phone loads the image straight from the camera, at home only and without a login, when the board has no PSRAM, when the address starts with `https://` or when you untick the box.
+
+<details markdown="1">
+<summary>Privacy: who can see what</summary>
+
+- Nothing is recorded and there is no sound. The robot connects to the camera only while a page shows the image.
+- Anyone who can open the robot's page can see the image and read the camera's address, but never its login. The login is never in the log or the Diagnostic report either.
+- A [Settings PIN](features.md#safety) keeps guests from changing the camera.
+
+</details>
 
 ## Find the camera's address
 
@@ -54,11 +64,14 @@ Search the web for your camera's model with "MJPEG URL" or "snapshot URL", or lo
 | ESP32-CAM (CameraWebServer example) | `http://<camera-ip>:81/stream` | `http://<camera-ip>/capture` |
 | Through go2rtc | `http://<go2rtc-ip>:1984/api/stream.mjpeg?src=cat_cam_mjpeg` | `http://<go2rtc-ip>:1984/api/frame.jpeg?src=cat_cam_mjpeg` |
 
-Use the camera's IP address and give it a fixed address in your router (a *DHCP reservation*), so it doesn't change. An `https://` address works only if the camera has a certificate your phone trusts.
+Use the camera's IP address and give it a fixed address in your router (a *DHCP reservation*), so it doesn't change. An `https://` address works only if your phone trusts the camera's certificate.
 
 ## RTSP cameras
 
-Browsers can't play RTSP, and the robot doesn't relay it. Put [go2rtc](https://github.com/AlexxIT/go2rtc) in between: it is free, runs on a computer that stays on (a Home Assistant server as an app, a Raspberry Pi, a NAS with Docker), connects to the camera with its password, and gives your phones an MJPEG stream without one. On a robot without PSRAM, go2rtc is also the way to use a camera that asks for a login: most browsers refuse an image whose address holds a user name and password (`http://user:password@…`), Chrome and Edge for example.
+Browsers can't play RTSP. The free [go2rtc](https://github.com/AlexxIT/go2rtc) turns it into an MJPEG stream; it runs on a computer that stays on, such as a Home Assistant server, a Raspberry Pi or a NAS. The camera's password stays in go2rtc, so this also works on a robot without PSRAM.
+
+<details markdown="1">
+<summary>Set up go2rtc</summary>
 
 1. Install go2rtc: on Home Assistant OS, add the go2rtc app from [AlexxIT's apps repository](https://github.com/AlexxIT/hassio-addons); elsewhere, use its Docker image or its single binary (see its README).
 2. In its `go2rtc.yaml`, add your camera, and a second stream that converts it to MJPEG:
@@ -73,32 +86,31 @@ Browsers can't play RTSP, and the robot doesn't relay it. Put [go2rtc](https://g
 3. Open go2rtc's page, `http://<go2rtc-ip>:1984/`, and check that `cat_cam_mjpeg` plays.
 4. In the robot's Settings, use `http://<go2rtc-ip>:1984/api/stream.mjpeg?src=cat_cam_mjpeg` as a **Video stream (MJPEG)**.
 
-The camera's password then stays in go2rtc. go2rtc's page is open to your home network by default; see its README to protect it.
+go2rtc's page is open to your home network by default; see its README to protect it.
+
+</details>
 
 ## Where to put the camera
 
-- **Fixed, aimed at the play area**, wide enough to see the wand's whole reach and the cat around it.
-- **Out of the cat's reach**: on a high shelf or a wall, cable tucked away, so it isn't knocked over or chewed.
-- **Not facing a window**, or the cat shows as a dark shape against the light.
-- **Close to your Wi-Fi**: a stream needs a steady signal.
+- **Aimed at the play area**, wide enough to see the wand's whole reach.
+- **Out of the cat's reach**, cable tucked away.
+- **Not facing a window**, or the cat shows as a dark shape.
+- **Close to your Wi-Fi.**
 
 ## In Home Assistant
 
-Home Assistant shows the camera through its own integration (the camera's brand, MJPEG IP Camera or Generic camera), not through the robot: the robot doesn't send the camera's address to Home Assistant. The ready-made dashboards have a camera card to point at it: see [Add your camera](home-assistant.md#add-your-camera-optional).
+The robot doesn't send its camera to Home Assistant: add the camera there with its own integration, then point the ready-made dashboard's camera card at it. See [Add your camera](home-assistant.md#add-your-camera-optional).
 
 ## Troubleshooting
 
-| Problem | What to check |
+| Problem | What to do |
 |---------|---------------|
-| *The camera image doesn't load* | Open the address in the same phone's browser. If it doesn't show there either, the address, the camera's IP or its port is wrong, or the camera is off. If it shows there but not on the robot's page, see the next rows. |
-| *The camera refused the robot's login* | The user name or password saved for the camera is wrong: type them again in Settings → Hardware → Camera and Save. |
-| *The robot can't reach the camera* | The camera is off, or its address or port is wrong. The robot gives up after 3 seconds; the page tries again when you reload it. |
-| *The camera's answer isn't an image* | The address gives a web page, not the image: check its path (for example `/stream` or `/capture`) and the Image type. |
-| *Too many phones are showing the camera* | The robot relays the image to two phones at a time: close it on another phone (or tap **Joystick only** there). |
-| The address holds `user:password@` | Settings moves the user name and password to their own fields, and the robot keeps them. On a robot without PSRAM, a login can't be used: use [go2rtc](#rtsp-cameras), or a camera address that needs no password. |
-| RTSP address (`rtsp://…`) | Settings refuses it: browsers can't play RTSP. Go through [go2rtc](#rtsp-cameras). |
-| A still image that never moves | The address gives a snapshot: pick **Snapshot (JPEG, every second)** as the Image type. |
-| *Snapshot* blinks or shows an error now and then | The camera is slow to answer: use its MJPEG stream instead if it has one. |
-| The image shows on one phone and not on another | The camera serves only one stream at a time (many cheap ones do): close the page on the other phone, or go through go2rtc, which shares one stream with every phone. |
-| `https://` address | The robot doesn't relay https, and the phone may not trust the camera's certificate: use its `http://` address. |
-| Away from home | The image shows only when the robot relays it: a robot with PSRAM, an `http://` address and **Show the image through the robot** ticked. |
+| *The camera image doesn't load* | Open the address in the same phone's browser. No image there either: the address is wrong or the camera is off. Away from home: the image needs [the robot to relay it](#through-the-robot-or-straight-from-the-camera). |
+| *The camera refused the robot's login* | Type the user name and password again in Settings → Hardware → Camera. |
+| *The robot can't reach the camera* | Check that the camera is on and that its address and port are right. The page keeps trying by itself. |
+| *The camera's answer isn't an image* | The address gives a web page: check its path (for example `/stream` or `/capture`) and the image type. |
+| *Too many phones are showing the camera* | Tap **Joystick only** on another phone. |
+| The image shows on one phone but not on another | Without the relay, many cheap cameras serve one phone at a time: close the page on the other one, or use [go2rtc](#rtsp-cameras). |
+| The image never moves | The address gives a snapshot: pick **Snapshot (JPEG, every second)**. |
+| A snapshot shows an error now and then | The camera is slow to answer: use its MJPEG stream if it has one. |
+| Settings refuses the address or the login | `rtsp://` needs [go2rtc](#rtsp-cameras). A login needs a board with PSRAM and an `http://` address. |
