@@ -8,6 +8,7 @@ CatWandConnect est un projet gratuit, maintenu sur du temps libre. L'aide est pu
 |---|---|
 | Une question, un problème de montage, ou envie de montrer ton robot | Le [serveur Discord](https://discord.gg/Rbqge3v9dk) : poste dans `#support` (un post par problème) ou `📸・showroom`. Pas besoin de compte GitHub. |
 | Un bug, avec un compte GitHub | [Ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) et choisis le formulaire qui correspond. |
+| Un bug de l'intégration Home Assistant (installée depuis le Marketplace ou HACS) | [Ouvre une issue dans son dépôt](https://github.com/vistorx/ha-catwandconnect/issues/new/choose). |
 | Un bug, sans compte GitHub | Sur ton robot : Réglages → Robot → Aide → Signaler un problème → **Envoyer au support**. Le rapport de diagnostic anonymisé du robot devient une issue GitHub publique, créée pour toi. Ou poste-le dans `#support` sur [Discord](https://discord.gg/Rbqge3v9dk) : les bugs confirmés y sont transformés en issues GitHub pour toi. |
 | Une faille de sécurité | **Jamais en public.** Signale-la en privé : voir [SECURITY.md](SECURITY.md) (en anglais). |
 

@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Bug in the Home Assistant integration (Marketplace or HACS)
+    url: https://github.com/vistorx/ha-catwandconnect/issues/new/choose
+    about: The integration has its own repository. For the MQTT connection, use the bug report form here.
   - name: Question, build help or showing your robot
     url: https://discord.gg/Rbqge3v9dk
     about: Ask in #support on the CatWandConnect Discord server. No GitHub account needed; English or French welcome.
