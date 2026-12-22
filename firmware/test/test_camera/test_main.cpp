@@ -279,6 +279,45 @@ void test_a_camera_saved_before_the_relay_keeps_working_and_loses_its_inline_log
   TEST_ASSERT_EQUAL_STRING("secret", loaded.password.c_str());
 }
 
+void test_the_login_stays_with_its_camera() {
+  Camera saved = withLogin("http://cam.local/stream");
+  Camera next;
+  for (const char* same : {"http://cam.local/other", "HTTP://Cam.Local:80/stream", "http://cam.local?a=1"}) {
+    TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, updateTo(same), true, next));
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("secret", next.password.c_str(), same);
+  }
+  // Another host or port would receive this camera's login.
+  for (const char* other : {"http://192.168.1.66/stream", "http://cam.local:81/stream", "http://cam.local.evil/stream",
+                            "https://cam.local/stream"}) {
+    TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, updateTo(other), true, next));
+    TEST_ASSERT_FALSE_MESSAGE(next.hasCredentials(), other);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", next.password.c_str(), other);
+  }
+  // A new user name there doesn't bring the old password along.
+  Update u = updateTo("http://192.168.1.66/stream");
+  u.user = "viewer";
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, u, true, next));
+  TEST_ASSERT_EQUAL_STRING("", next.password.c_str());
+}
+
+void test_a_saved_login_that_cannot_be_used_does_not_block_changes() {
+  // From an older firmware: a login in the address, on a board without PSRAM
+  // or with an https:// camera.
+  Camera next;
+  Update u = updateTo("http://cam.local/stream");
+  u.mode = Mode::Snapshot;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(withLogin("http://cam.local/stream"), u, false, next));
+  TEST_ASSERT_FALSE(next.hasCredentials());
+  TEST_ASSERT_EQUAL(Mode::Snapshot, next.mode);
+  TEST_ASSERT_EQUAL(UpdateError::None,
+                    applyUpdate(withLogin("https://cam.local/stream"), updateTo("https://cam.local/stream"), true, next));
+  TEST_ASSERT_FALSE(next.hasCredentials());
+  Camera passwordOnly = at("http://cam.local/stream", Mode::Stream);
+  passwordOnly.password = "secret";
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(passwordOnly, updateTo("http://cam.local/stream"), true, next));
+  TEST_ASSERT_EQUAL_STRING("", next.password.c_str());
+}
+
 void test_update_error_names() {
   TEST_ASSERT_EQUAL_STRING("invalid_camera_address", updateErrorName(UpdateError::InvalidAddress));
   TEST_ASSERT_EQUAL_STRING("invalid_camera_user", updateErrorName(UpdateError::InvalidUser));
@@ -303,6 +342,8 @@ int main() {
   RUN_TEST(test_a_new_user_without_a_password_keeps_the_saved_password);
   RUN_TEST(test_forgetting_the_login_clears_user_and_password);
   RUN_TEST(test_removing_the_camera_forgets_its_login);
+  RUN_TEST(test_the_login_stays_with_its_camera);
+  RUN_TEST(test_a_saved_login_that_cannot_be_used_does_not_block_changes);
   RUN_TEST(test_a_login_in_the_address_moves_to_the_login_fields);
   RUN_TEST(test_a_password_needs_a_user_name);
   RUN_TEST(test_user_names_and_passwords_a_camera_cannot_take_are_refused);

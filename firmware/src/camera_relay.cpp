@@ -31,7 +31,8 @@ constexpr uint32_t kTaskStackBytes = 8192;
 constexpr size_t kMinInternalFree = 40 * 1024;
 // How long the web server's response waits for the camera's next bytes
 // before trying again later (its next poll is up to half a second away).
-constexpr TickType_t kFillWait = pdMS_TO_TICKS(20);
+// Short: the web server serves nobody else meanwhile.
+constexpr uint32_t kFillWaitMs = 5;
 
 camera::ViewerSlots slots(camera::kMaxViewers);
 
@@ -57,6 +58,14 @@ void sendError(AsyncWebServerRequest* request, camera::RelayError error) {
   char body[48];
   snprintf(body, sizeof body, "{\"error\":\"%s\"}", camera::relayErrorName(error));
   request->send(camera::relayErrorStatus(error), "application/json", body);
+}
+
+// One line per problem, not one per attempt: a page asks again every few
+// seconds, every second for snapshots, and the log only keeps the last lines.
+std::atomic<int> loggedStatus{0};  // of the last line below, 0 = the image was fine since
+
+void logProblem(int status, const char* what) {
+  if (loggedStatus.exchange(status) != status) logLine("[camera] relay: %s", what);
 }
 
 void fail(Session& session, camera::RelayError error) {
@@ -91,10 +100,11 @@ bool readHead(WiFiClient& client, Session& session, std::string& head) {
 // the response sends nothing; then it hands over to a chunked response
 // carrying the camera's Content-Type, or to the error.
 //
-// The chunked response takes one "in flight" credit on every call and only
-// gets it back from the phone's acks: a call made on a poll while the buffer
-// is empty would lose a credit for good and stall the image. So polls are
-// passed on only when there is something to send.
+// The chunked response takes one "in flight" credit on every call, even when
+// it finds nothing to send, and only gets one back from each of the phone's
+// acks. A call while the buffer is empty loses a credit for good, and after
+// two the image freezes. So a call is passed on only when there is something
+// to send, and the bytes of the acks held back go with the next one.
 class RelayResponse : public AsyncWebServerResponse {
  public:
   explicit RelayResponse(std::shared_ptr<Session> session) : session_(std::move(session)) {}
@@ -114,14 +124,28 @@ class RelayResponse : public AsyncWebServerResponse {
       start(request);
       return 0;
     }
-    if (len == 0 && session_->phase == kStreaming && !session_->finished &&
-        xStreamBufferIsEmpty(session_->buffer) == pdTRUE) {
+    // On an ack the camera's next bytes are often about to come; on a poll the
+    // camera is slow, don't wait.
+    if (session_->phase == kStreaming && !somethingToSend(len > 0 ? kFillWaitMs : 0)) {
+      owed_ += len;
       return 0;
     }
+    len += owed_;
+    owed_ = 0;
     return inner_->_ack(request, len, time);
   }
 
  private:
+  // Bytes, or the end of the image.
+  bool somethingToSend(uint32_t waitMs) const {
+    const uint32_t start = millis();
+    while (!session_->finished && xStreamBufferIsEmpty(session_->buffer) == pdTRUE) {
+      if (millis() - start >= waitMs) return false;
+      vTaskDelay(1);
+    }
+    return true;
+  }
+
   void start(AsyncWebServerRequest* request) {
     int phase = session_->phase;
     if (phase == kWaiting) return;
@@ -133,11 +157,9 @@ class RelayResponse : public AsyncWebServerResponse {
       std::shared_ptr<Session> keep = session_;
       inner_ = request->beginChunkedResponse(
           session_->contentType.c_str(), [keep](uint8_t* out, size_t maxLen, size_t) -> size_t {
+            const bool finished = keep->finished;  // read first: the last bytes come before it
             size_t n = xStreamBufferReceive(keep->buffer, out, maxLen, 0);
-            if (n > 0) return n;
-            if (keep->finished) return xStreamBufferReceive(keep->buffer, out, maxLen, 0);  // 0: the end
-            n = xStreamBufferReceive(keep->buffer, out, maxLen, kFillWait);
-            return n > 0 ? n : RESPONSE_TRY_AGAIN;
+            return n > 0 || finished ? n : RESPONSE_TRY_AGAIN;  // 0: the end
           });
       inner_->addHeader("Cache-Control", "no-store");
     }
@@ -146,6 +168,7 @@ class RelayResponse : public AsyncWebServerResponse {
 
   std::shared_ptr<Session> session_;
   AsyncWebServerResponse* inner_ = nullptr;
+  size_t owed_ = 0;  // acknowledged bytes not passed on yet
 };
 
 // Copies the camera's body into the buffer until the camera is done, the
@@ -199,7 +222,7 @@ void relay(const std::shared_ptr<Session>& session) {
   }
   WiFiClient client;
   if (!client.connect(target.host.c_str(), target.port, kConnectTimeoutMs)) {
-    logLine("[camera] relay: camera unreachable");
+    logProblem(-1, "camera unreachable");
     fail(*session, camera::RelayError::Unreachable);
     return;
   }
@@ -213,7 +236,7 @@ void relay(const std::shared_ptr<Session>& session) {
   if (!readHead(client, *session, text)) {
     client.stop();
     if (session->cancelled) return;
-    logLine("[camera] relay: no answer from the camera");
+    logProblem(-2, "no answer from the camera");
     fail(*session, camera::RelayError::Unreachable);
     return;
   }
@@ -221,7 +244,9 @@ void relay(const std::shared_ptr<Session>& session) {
                                                                     : camera::RelayError::BadResponse;
   if (error != camera::RelayError::None) {
     client.stop();
-    logLine("[camera] relay: camera answered %d (%s)", head.status, camera::relayErrorName(error));
+    char what[64];
+    snprintf(what, sizeof what, "camera answered %d (%s)", head.status, camera::relayErrorName(error));
+    logProblem(head.status, what);
     fail(*session, error);
     return;
   }
@@ -233,10 +258,12 @@ void relay(const std::shared_ptr<Session>& session) {
   }
   session->contentType = head.contentType;
   session->phase = kStreaming;
+  loggedStatus = 0;
   uint32_t start = millis();
   size_t total = pump(client, *session, head);
   client.stop();
   session->finished = true;
+  if (session->cam.mode == camera::Mode::Snapshot) return;
   logLine("[camera] relay closed after %u s, %u KB, %s", unsigned((millis() - start) / 1000), unsigned(total / 1024),
           session->cancelled ? "phone gone" : "camera done");
 }

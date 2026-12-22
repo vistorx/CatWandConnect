@@ -24,7 +24,7 @@ La caméra est facultative et c'est la tienne : toute caméra qui donne un flux 
 5. Appuie sur **Enregistrer** (tape le code PIN des réglages s'il y en a un).
 6. Reviens à l'écran principal : l'image de la caméra est derrière le joystick.
 
-Le robot n'affiche plus jamais le mot de passe : pour changer plus tard l'adresse ou le type d'image, laisse les champs de l'identifiant vides et le robot garde celui enregistré. **Oublier l'identifiant de la caméra** l'efface. Pour ne plus utiliser la caméra, appuie sur **Retirer la caméra** au même endroit ; le robot oublie aussi son identifiant.
+Le robot n'affiche plus jamais le mot de passe : pour changer plus tard le chemin ou le type d'image, laisse les champs de l'identifiant vides et le robot garde celui enregistré. Pour une autre caméra (autre adresse IP, autre nom ou autre port), retape l'identifiant : le robot n'envoie jamais celui d'une caméra à une autre. **Oublier l'identifiant de la caméra** l'efface. Pour ne plus utiliser la caméra, appuie sur **Retirer la caméra** au même endroit ; le robot oublie aussi son identifiant.
 
 ## Via le robot ou directement depuis la caméra
 

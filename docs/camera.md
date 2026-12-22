@@ -24,7 +24,7 @@ The camera is optional and yours: any camera that gives an MJPEG stream or a JPE
 5. Tap **Save** (type the Settings PIN if one is set).
 6. Go back to the main screen: the camera's image is behind the joystick.
 
-The robot never shows the password again: to change the address or the image type later, leave the login fields empty and the robot keeps the saved login. **Forget the camera login** removes it. To stop using the camera, tap **Remove the camera** in the same place; the robot forgets its login too.
+The robot never shows the password again: to change the path or the image type later, leave the login fields empty and the robot keeps the saved login. For another camera (another IP address, name or port), type the login again: the robot never sends one camera's login to another. **Forget the camera login** removes it. To stop using the camera, tap **Remove the camera** in the same place; the robot forgets its login too.
 
 ## Through the robot or straight from the camera
 

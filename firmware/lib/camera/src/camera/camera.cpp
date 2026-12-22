@@ -55,6 +55,24 @@ size_t authorityStart(const std::string& address) {
   return std::string::npos;
 }
 
+// "scheme://host:port" in lowercase, without the login: who receives a login
+// sent to `address`.
+std::string serverOf(const std::string& address) {
+  size_t start = authorityStart(address);
+  if (start == std::string::npos) return "";
+  std::string server = address.substr(0, address.find_first_of("/?#", start));
+  size_t at = server.rfind('@');
+  if (at != std::string::npos) server.erase(start, at + 1 - start);
+  for (char& c : server) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  const std::string port = start == 7 ? ":80" : ":443";
+  if (server.size() > port.size() && server.compare(server.size() - port.size(), port.size(), port) == 0) {
+    server.erase(server.size() - port.size());
+  }
+  return server;
+}
+
 bool printable(const std::string& text) {
   for (char c : text) {
     unsigned char u = static_cast<unsigned char>(c);
@@ -170,7 +188,11 @@ UpdateError applyUpdate(const Camera& saved, const Update& update, bool relaySup
     return UpdateError::None;
   }
   result.address = update.address;
-  if (!update.forgetCredentials) {
+  // The saved login stays with the camera it was typed for: another server
+  // must not receive it. One that can't be used (saved in the address by an
+  // older firmware) is dropped rather than refused.
+  if (!update.forgetCredentials && saved.hasCredentials() && relaySupported && relayable(result.address) &&
+      serverOf(result.address) == serverOf(saved.address)) {
     result.user = saved.user;
     result.password = saved.password;
   }
