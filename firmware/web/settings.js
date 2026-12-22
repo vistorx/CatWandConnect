@@ -63,7 +63,7 @@ const LIMITS = [
   { key: 'stow', unit: '°', step: 0.5, min: 0, max: 180 },
 ];
 
-// --- Wiring: GPIO, direction and pulse range (/api/hardware) -------------------
+// --- Wiring: GPIO, direction and pulse range, Stop button (/api/hardware) -------------------
 
 // Factory pulse ranges, as in defaultHardware() (lib/robot_core/.../hardware.cpp).
 const DEFAULT_PULSES = { horizontal: { min: 400, max: 2200 }, vertical: { min: 600, max: 2400 } };
@@ -97,7 +97,16 @@ function hardwareFields(hardware) {
           <button type="button" class="text-button" data-reset-pulse="${axis}">${I18n.t('settings.pulse.reset')}</button>
         </p>
       </details>
-    </fieldset>`).join('');
+    </fieldset>`).join('') + `
+    <fieldset>
+      <legend>${I18n.t('settings.stop_button')}</legend>
+      <p class="hint">${I18n.t('settings.stop_button.hint')}</p>
+      <div class="field">
+        <label for="stop-button-pin">${I18n.t('settings.stop_button.pin')}</label>
+        <select id="stop-button-pin"><option value="">${I18n.t('settings.stop_button.none')}</option>${options}</select>
+      </div>
+    </fieldset>`;
+  $('stop-button-pin').value = hardware.stopButtonPin ?? '';
   // A wrong value in a collapsed section must be visible to be fixed.
   $('hardware-axes').querySelectorAll('details input').forEach(input => {
     input.addEventListener('invalid', () => { input.closest('details').open = true; });
@@ -128,7 +137,9 @@ async function saveHardware(form) {
       maxPulse: Number($(`${axis}-maxPulse`).value),
     };
   }
-  const { ok, data: result } = await Api.call('PUT', '/api/hardware', { axes });
+  const stopButton = $('stop-button-pin').value;
+  const stopButtonPin = stopButton === '' ? null : Number(stopButton);
+  const { ok, data: result } = await Api.call('PUT', '/api/hardware', { axes, stopButtonPin });
   if (result.error === 'pin_required') return;
   if (!ok) {
     report(form, 'error', I18n.t(`error.${result.error}`, { axis: result.axis ? I18n.t(`axis.${result.axis}`) : '' }));

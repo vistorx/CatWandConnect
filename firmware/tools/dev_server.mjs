@@ -31,6 +31,9 @@
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
 //
+// Stop button: POST /dev-stop-button presses it, once its pin is set in
+// Settings -> Hardware -> Wiring (404 without one).
+//
 // The simulation is rough: it moves the axes at constant speed within the
 // limits and accepts settings with only basic checks. Safety behaviour is
 // specified and tested in the Robot core, not here.
@@ -326,6 +329,7 @@ function info() {
 let hardware = {
   chip: 'ESP32',
   allowedPins: [4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33],
+  stopButtonPin: null,
   axes: { horizontal: { pin: 18, inverted: false, minPulse: 400, maxPulse: 2200 },
     vertical: { pin: 19, inverted: false, minPulse: 600, maxPulse: 2400 } },
 };
@@ -339,6 +343,13 @@ function putHardware(body) {
     if (a.minPulse < 300 || a.maxPulse > 2700 || a.minPulse + 500 > a.maxPulse) return [400, { error: 'pulse_out_of_range', axis }];
   }
   if (next.axes.horizontal.pin === next.axes.vertical.pin) return [400, { error: 'pin_duplicate', axis: 'vertical' }];
+  if ('stopButtonPin' in body) next.stopButtonPin = body.stopButtonPin;  // left out: unchanged; null: none
+  if (next.stopButtonPin !== null) {
+    if (!next.allowedPins.includes(next.stopButtonPin)) return [400, { error: 'stop_button_pin_not_allowed' }];
+    if ([next.axes.horizontal.pin, next.axes.vertical.pin].includes(next.stopButtonPin)) {
+      return [400, { error: 'stop_button_pin_duplicate' }];
+    }
+  }
   const reset = ['horizontal', 'vertical'].some(axis => ['inverted', 'minPulse', 'maxPulse']
     .some(key => next.axes[axis][key] !== hardware.axes[axis][key]));
   if (reset) robot.settings.calibrated = false;
@@ -742,6 +753,14 @@ function stow(quiet = false) {
   robot.activity = 'stowing';
 }
 
+// Robot::pressStopButton: Stows from any activity, except during a Stow.
+function pressStopButton() {
+  if (hardware.stopButtonPin === null) return [404, { error: 'not_found' }];
+  commandSource = 'stop_button';
+  if (robot.activity !== 'stowing') stow();
+  return [202, {}];
+}
+
 const clampUnit = value => Math.max(-1, Math.min(1, Number(value) || 0));
 
 function putSettings(body) {
@@ -837,6 +856,7 @@ const API = {
   'GET /api/speed-tuning': () => [200, tuningView()],
   'POST /api/speed-tuning': speedTuning,
   'POST /api/stow': () => { stow(); return [202, {}]; },
+  'POST /dev-stop-button': pressStopButton,
   'POST /api/position': position,
   'GET /api/play': () => [200, playView()],
   'GET /api/journal': journalView,
