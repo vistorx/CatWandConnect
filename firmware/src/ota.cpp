@@ -23,10 +23,22 @@ uint16_t chipId(cwc::Chip chip) {
 
 // One upload at a time; the network task runs every handler, so no locking.
 struct Upload {
-  bool active = false;
-  const char* error = nullptr;  // set when the upload is refused or fails
+  const AsyncWebServerRequest* request = nullptr;  // the one it belongs to
+  bool active = false;                             // the firmware is being written
+  bool done = false;                               // written, verified and bootable
+  const char* error = nullptr;                     // set when the upload is refused or fails
 };
 Upload upload;
+
+// The connection is gone: what it was sending, if unfinished, is dropped.
+void forgetUpload(const AsyncWebServerRequest* request) {
+  if (upload.request != request) return;
+  if (upload.active) {
+    Update.abort();
+    logLine("[update] interrupted");
+  }
+  upload = Upload{};
+}
 
 std::string bearer(AsyncWebServerRequest* request) {
   if (!request->hasHeader("Authorization")) return "";
@@ -48,9 +60,13 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
       AsyncURIMatcher::exact("/api/update"), HTTP_POST,
       // Runs once the whole body has been received.
       [onDone](AsyncWebServerRequest* request) {
-        const char* error = upload.error;
-        upload = Upload{};
-        if (error == nullptr && !Update.hasError()) {
+        // Nothing of this request's was kept: it had no file, or another
+        // update was running.
+        const bool own = upload.request == request;
+        const bool done = own && upload.done;
+        const char* error = own ? upload.error : upload.request != nullptr ? "update_failed" : "not_firmware";
+        if (own) forgetUpload(request);
+        if (done) {
           request->send(200, "application/json", "{\"ok\":true,\"restart\":true}");
           onDone();
           return;
@@ -66,7 +82,10 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
       [&pin, chip, onStart](AsyncWebServerRequest* request, const String&, size_t index, uint8_t* data, size_t len,
                             bool final) {
         if (index == 0) {
-          upload = Upload{};
+          if (upload.request != nullptr && upload.request != request) return;
+          forgetUpload(request);
+          upload.request = request;
+          request->onDisconnect([request] { forgetUpload(request); });
           if (!pin.authorized(bearer(request), millis())) {
             upload.error = "pin_required";
           } else if (RemoteAccessService::viaRemoteAccess(request) && !remoteConfirmed(request)) {
@@ -85,7 +104,7 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
             onStart();
           }
         }
-        if (!upload.active || upload.error != nullptr) return;
+        if (upload.request != request || !upload.active) return;
 
         if (Update.write(data, len) != len) {
           upload.error = "update_failed";
@@ -95,7 +114,8 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
         }
         if (final) {
           // Verifies the image and only then marks the new slot bootable.
-          if (!Update.end(true)) upload.error = "update_failed";
+          upload.done = Update.end(true);
+          if (!upload.done) upload.error = "update_failed";
           upload.active = false;
           logLine("[update] %s (%u bytes)", upload.error ? "failed" : "done", unsigned(index + len));
         }

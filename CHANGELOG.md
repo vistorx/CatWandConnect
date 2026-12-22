@@ -10,6 +10,10 @@ Beta versions get new features first, to be tested on real robots; stable versio
 - **Remote access with your own WireGuard server.** You already run a WireGuard server, on your router or elsewhere? In Settings → Network → Remote access, pick WireGuard and paste a client configuration made for the robot: no account needed. The robot stays reachable at home, and the tunnel gives no access to your other devices. Needs a board with PSRAM. Not tested on a real server yet: tell us how it goes. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/#with-your-own-wireguard-server).
 - **Remote access with your own Headscale server.** You run Headscale instead of using a Tailscale account? In Settings → Network → Remote access, with Tailscale picked, open "Your own Headscale server", type its `https://` address and paste one of its pre-auth keys. The robot then never logs in to Tailscale's server. Not tested on a real Headscale server yet: tell us how it goes. See [Remote access](https://vistorx.github.io/CatWandConnect/remote-access/#with-tailscale-and-your-own-headscale-server).
 
+### Fixes
+
+- **Firmware updates.** An empty update request restarted the robot, without asking for the Settings PIN: it is now refused. And after an interrupted upload, the robot takes the next one without a restart first.
+
 ## 0.3.0-beta.3 - 2026-12-22
 
 **Watch your cat from anywhere.** On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird, and the robot's page gets a computer layout and the colour you like.
