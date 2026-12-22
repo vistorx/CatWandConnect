@@ -72,3 +72,4 @@ Used in [step 4](assembly.md).
 | Part | Why |
 |------|-----|
 | 2 × DS3218 servos, 180° version | Much sturdier and more torque than the MG996R, same standard size. Use the 8 A buck converter and a 45 W charger with them. See [Stronger servos: DS3218](wiring.md#stronger-servos-ds3218). |
+| 12 mm momentary push button, and two wires with a female Dupont connector | A [Stop button](wiring.md#stop-button) on the robot: one press Stows the wand, without a phone. Not an emergency stop: it doesn't cut the servos' power. The current printed parts have no hole for it. |

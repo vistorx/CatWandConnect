@@ -14,7 +14,7 @@ La version de l'API n'augmente que quand un changement casserait une intégratio
 
 | Version de l'API | Premier firmware | Ce qu'elle contient |
 |------------------|------------------|---------------------|
-| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page, dont `api` et `id` dans `GET /api/info`, `POST /api/position` et le service `_catwandconnect._tcp`. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. Ajoutés depuis, sans nouvelle version de l'API : `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages et `POST /api/update/available` (0.2.0-beta.4) ; `GET /api/journal`, `POST /api/time`, le message WebSocket `journal`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le message WebSocket `hello` et le topic d'événement de session de jeu (non publié, #239). |
+| 1 | 0.2.0-beta.2 | Tout ce qui est sur cette page, dont `api` et `id` dans `GET /api/info`, `POST /api/position` et le service `_catwandconnect._tcp`. Un robot dont `/api/info` n'a pas de champ `api` est plus ancien. Ajoutés depuis, sans nouvelle version de l'API : `channel` et `chipFamily` dans `/api/info`, `channel` dans les réglages et `POST /api/update/available` (0.2.0-beta.4) ; `GET /api/journal`, `POST /api/time`, le message WebSocket `journal`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le message WebSocket `hello` et le topic d'événement de session de jeu (non publié, #239) ; `stopButtonPin` dans `/api/hardware` et la source `stop_button` du journal (non publié, #238). |
 
 ## Découverte (mDNS)
 
@@ -155,7 +155,7 @@ Le robot garde ses 50 derniers événements de session de jeu en flash, même ap
 | `sessionsToday` | Les sessions de jeu lancées depuis minuit (selon le décalage de l'horloge), `null` tant que l'horloge n'est pas réglée. Compté à partir du journal, donc juste après un redémarrage dès que l'horloge est de nouveau réglée. |
 | `id` | Augmente de un à chaque événement, conservé au redémarrage. |
 | `what` | `started` (démarrée) ; `ended` (la durée de session est écoulée) ; `stopped` (arrêtée avant la fin, voir `reason`) ; `refused` (un démarrage qui n'a pas eu lieu, voir `reason`). Relancer pendant une session enregistre un nouveau `started`. |
-| `source` | D'où venait la commande : `device_interface` (l'interface du robot ou tout autre client de l'API), `home_assistant_mqtt`, `home_assistant_native`. `ended` garde la source du démarrage. Réservés pour plus tard : `paw_tap`, `schedule`. |
+| `source` | D'où venait la commande : `device_interface` (l'interface du robot ou tout autre client de l'API), `home_assistant_mqtt`, `home_assistant_native`, `stop_button` (le bouton d'arrêt du robot ; sa `reason` est `stow`). `ended` garde la source du démarrage. Réservés pour plus tard : `paw_tap`, `schedule`. |
 | `reason` | `null`, ou pour `refused` : `busy` (rangement, calibration ou réglage de vitesse en cours), `not_calibrated` ; pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. Réservés pour de futurs refus : `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`. |
 | `at` | Quand, en secondes depuis 1970 UTC, ou `null` si on ne le sait pas. |
 | `ago` | Les secondes écoulées depuis l'événement, ou `null` si on ne le sait pas (un événement sans heure d'avant un redémarrage). |
@@ -373,6 +373,7 @@ Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'id
 {
   "chip": "ESP32",
   "allowedPins": [4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33],
+  "stopButtonPin": null,
   "axes": {
     "horizontal": {"pin": 18, "inverted": false, "minPulse": 400, "maxPulse": 2200},
     "vertical":   {"pin": 19, "inverted": false, "minPulse": 600, "maxPulse": 2400}
@@ -380,12 +381,13 @@ Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'id
 }
 ```
 
-🔒 `PUT /api/hardware` avec n'importe quel sous-ensemble de `axes` le modifie.
+🔒 `PUT /api/hardware` avec n'importe quel sous-ensemble de `axes`, `stopButtonPin` ou les deux le modifie.
 
 - **Les broches autorisées** sont celles que la puce peut utiliser sans danger. Les broches de la flash, de la PSRAM, de l'USB, de la console série, de configuration au démarrage (strapping) et celles en entrée seule sont exclues, et les deux servos ne peuvent pas partager une broche.
+- **`stopButtonPin`** est le GPIO du [bouton d'arrêt](wiring.fr.md#bouton-darrêt) facultatif, relié à GND (le robot active la résistance de tirage interne de la broche), ou `null` s'il n'y en a pas, la valeur par défaut. Ce doit être une broche autorisée qui ne pilote aucun servo. Absent d'un `PUT`, il ne change pas. Le modifier n'efface jamais la calibration. Un appui range la baguette comme `POST /api/stow` ; pendant un rangement, il ne fait rien.
 - **Les impulsions** (`minPulse` à 0°, `maxPulse` à 180°) doivent être entre 300 et 2700 µs, avec au moins 500 µs d'écart.
 - **Valide :** `200` avec le nouveau câblage plus `"restart": true`, et le robot redémarre environ une seconde plus tard pour l'appliquer. `"calibrationReset": true` signifie que le changement de sens ou de plage d'impulsions a rendu les anciennes limites de course sans objet : la calibration est oubliée et les mouvements reviennent à 60°–120°.
-- **Invalide :** `400` avec `pin_not_allowed`, `pin_duplicate` ou `pulse_out_of_range`, plus `axis`.
+- **Invalide :** `400` avec `pin_not_allowed`, `pin_duplicate` ou `pulse_out_of_range`, plus `axis` ; ou `stop_button_pin_not_allowed` ou `stop_button_pin_duplicate` (la broche pilote un servo), sans `axis`.
 
 ### Réglages
 

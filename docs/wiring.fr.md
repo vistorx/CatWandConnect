@@ -158,6 +158,29 @@ Branche la carte de déclenchement sur le chargeur : la LED de la carte s'allume
 
 ![Toute la chaîne sur la table : le câble USB-C dans la carte de déclenchement, le convertisseur, les connecteurs à levier avec les deux prises des servos, et la carte ESP32 avec sa LED allumée.](../media/photos/wiring-step-15-power-test.jpg)
 
+<details markdown="1">
+<summary>Facultatif : un bouton d'arrêt sur le robot</summary>
+
+### Bouton d'arrêt
+
+Un petit bouton-poussoir qui range la baguette aussitôt, sans téléphone. Tu peux l'ajouter maintenant ou plus tard ; sans lui, le robot marche pareil.
+
+**C'est un confort, pas un arrêt d'urgence :** il demande au robot de se ranger et ne coupe pas l'alimentation des servos. Pour couper le courant, débranche le chargeur.
+
+**Les pièces imprimées actuelles n'ont pas de trou pour lui.** Perce-le toi-même (12 mm pour un bouton de 12 mm) ou laisse le bouton hors du corps.
+
+Il te faut un bouton-poussoir momentané de 12 mm (il remonte quand tu le relâches ; pas un modèle à verrouillage) et deux fils avec un connecteur Dupont femelle.
+
+1. Débranche le chargeur.
+2. Soude un fil sur chaque patte du bouton. S'il a plus de deux pattes, prends les deux marquées **NO** et **C** (normalement ouvert).
+3. Enfiche un fil sur une broche **GND** libre de la carte et l'autre sur un GPIO libre : **GPIO 27** sur un ESP32, **GPIO 6** sur un S3 ou un C3, par exemple. Le sens n'a pas d'importance ; pas besoin de résistance. Ne branche jamais le bouton sur le 5 V ou le 3,3 V.
+4. Une fois le logiciel installé, choisis cette broche dans **Réglages → Matériel → Câblage → Bouton d'arrêt** et enregistre. Le robot redémarre ; la calibration est gardée.
+5. Déplace la baguette avec le joystick, relâche, puis appuie sur le bouton : la baguette revient à sa position de repos.
+
+S'il ne se passe rien, vérifie la broche dans les Réglages et les deux fils. Un bouton maintenu pendant le démarrage du robot ne fait rien tant que tu ne l'as pas relâché une fois.
+
+</details>
+
 L'électronique est prête. Ensuite : [Installer le logiciel](install.fr.md), puis [Assembler le robot](assembly.fr.md).
 
 ## Détails, pour d'autres montages et pour plus tard

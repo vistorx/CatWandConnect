@@ -32,6 +32,10 @@ _Avoid_: Endstops, butées
 Moving the wand to its rest position and stopping everything else. Takes priority over any other command.
 _Avoid_: Park, home
 
+**Stop button**:
+An optional push button on the robot, wired between a GPIO and GND, that Stows the wand from any activity, without a phone. None by default; its pin is set in Settings → Hardware → Wiring. A convenience, not a safety device: it doesn't cut the servos' power.
+_Avoid_: Emergency stop, kill switch, Stow button (that is the Device interface's and Home Assistant's)
+
 **Minimum speed**:
 The slowest speed of an axis under Manual control, at the bottom of the speed slider: the slowest it still moves smoothly. Set per axis, below the maximum speed.
 _Avoid_: Crawl speed, low speed
@@ -61,7 +65,7 @@ How long a Play session lasts, in minutes (1–60). Remembered for the next sess
 _Avoid_: Timer, play time
 
 **Play session journal**:
-The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
+The robot's record of its last 50 Play session events (started, ended, stopped early, refused), each with when, its source (Device interface, Home Assistant over the MQTT connection or the Native integration, the Stop button) and, for a stop or a refusal, its reason. Kept in flash across restarts, with no personal data. Shown under Info → Journal, sent to Home Assistant as the Play session event entity, and counted by Sessions today (Play sessions started since local midnight).
 _Avoid_: History, log (the log is the firmware's text lines), activity log
 
 **Robot clock**:

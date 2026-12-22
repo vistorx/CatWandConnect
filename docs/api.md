@@ -14,7 +14,7 @@ The API version goes up only when a change would break an existing integration: 
 
 | API version | First firmware | What it has |
 |-------------|----------------|-------------|
-| 1 | 0.2.0-beta.2 | Everything on this page, including `api` and `id` in `GET /api/info`, `POST /api/position` and the `_catwandconnect._tcp` service. A robot whose `/api/info` has no `api` predates it. Added since, without a new API version: `channel` and `chipFamily` in `/api/info`, `channel` in the settings and `POST /api/update/available` (0.2.0-beta.4); `GET /api/journal`, `POST /api/time`, the `journal` WebSocket message, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the `hello` WebSocket message and the Play session event topic (Unreleased, #239). |
+| 1 | 0.2.0-beta.2 | Everything on this page, including `api` and `id` in `GET /api/info`, `POST /api/position` and the `_catwandconnect._tcp` service. A robot whose `/api/info` has no `api` predates it. Added since, without a new API version: `channel` and `chipFamily` in `/api/info`, `channel` in the settings and `POST /api/update/available` (0.2.0-beta.4); `GET /api/journal`, `POST /api/time`, the `journal` WebSocket message, `sessionsToday` in `state`, the `X-CatWandConnect-Client` header, the `hello` WebSocket message and the Play session event topic (Unreleased, #239); `stopButtonPin` in `/api/hardware` and the journal source `stop_button` (Unreleased, #238). |
 
 ## Discovery (mDNS)
 
@@ -155,7 +155,7 @@ The robot keeps its last 50 Play session events in flash, across restarts. No pe
 | `sessionsToday` | Play sessions started since local midnight (the clock's offset), `null` while the clock is unset. Counted from the journal, so it stays right across restarts once the clock is set again. |
 | `id` | One more for each event, kept across restarts. |
 | `what` | `started`; `ended` (the Session duration is over); `stopped` (ended early, see `reason`); `refused` (a start that did not happen, see `reason`). Starting while a session runs records another `started`. |
-| `source` | Where the command came from: `device_interface` (the Device interface or any other API client), `home_assistant_mqtt`, `home_assistant_native`. `ended` keeps the source of the start. Reserved for later: `paw_tap`, `schedule`. |
+| `source` | Where the command came from: `device_interface` (the Device interface or any other API client), `home_assistant_mqtt`, `home_assistant_native`, `stop_button` (the Stop button on the robot; its `reason` is `stow`). `ended` keeps the source of the start. Reserved for later: `paw_tap`, `schedule`. |
 | `reason` | `null`, or for `refused`: `busy` (stowing, calibrating or tuning a speed), `not_calibrated`; for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`. Reserved for later refusals: `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`. |
 | `at` | When, in seconds since 1970 UTC, or `null` when not known. |
 | `ago` | Seconds since the event, or `null` when not known (an undated event from before a restart). |
@@ -373,6 +373,7 @@ Anyone who can open the robot's page can read the address, never the login. The 
 {
   "chip": "ESP32",
   "allowedPins": [4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33],
+  "stopButtonPin": null,
   "axes": {
     "horizontal": {"pin": 18, "inverted": false, "minPulse": 400, "maxPulse": 2200},
     "vertical":   {"pin": 19, "inverted": false, "minPulse": 600, "maxPulse": 2400}
@@ -380,12 +381,13 @@ Anyone who can open the robot's page can read the address, never the login. The 
 }
 ```
 
-🔒 `PUT /api/hardware` with any subset of `axes` changes it.
+🔒 `PUT /api/hardware` with any subset of `axes`, `stopButtonPin` or both changes it.
 
 - **Allowed pins** are those the chip can safely use. Flash, PSRAM, USB, serial-console, strapping and input-only pins are excluded, and the two servos can't share a pin.
+- **`stopButtonPin`** is the GPIO of the optional [Stop button](wiring.md#stop-button), wired to GND (the robot turns on the pin's internal pull-up), or `null` for none, the default. It must be an allowed pin that drives no servo. Left out of a `PUT`, it stays as it is. Changing it never resets Calibration. A press Stows like `POST /api/stow`; during a Stow it does nothing.
 - **Pulses** (`minPulse` at 0°, `maxPulse` at 180°) must be between 300 and 2700 µs, at least 500 µs apart.
 - **Valid:** `200` with the new wiring plus `"restart": true`, and the robot restarts about a second later to apply it. `"calibrationReset": true` means the change in direction or pulse range made the old Travel limits meaningless: Calibration is forgotten and movement is back to 60°–120°.
-- **Invalid:** `400` with `pin_not_allowed`, `pin_duplicate` or `pulse_out_of_range`, plus `axis`.
+- **Invalid:** `400` with `pin_not_allowed`, `pin_duplicate` or `pulse_out_of_range`, plus `axis`; or `stop_button_pin_not_allowed` or `stop_button_pin_duplicate` (the pin drives a servo), without `axis`.
 
 ### Settings
 

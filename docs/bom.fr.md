@@ -72,3 +72,4 @@ Utilisée à l'[étape 4](assembly.fr.md).
 | Pièce | Pourquoi |
 |-------|----------|
 | 2 servos DS3218, version 180° | Bien plus solides et avec beaucoup plus de couple que le MG996R, même taille standard. Prends avec eux le convertisseur 8 A et un chargeur de 45 W. Voir [Servos plus robustes : DS3218](wiring.fr.md#servos-plus-robustes--ds3218). |
+| Bouton-poussoir momentané de 12 mm, et deux fils avec un connecteur Dupont femelle | Un [bouton d'arrêt](wiring.fr.md#bouton-darrêt) sur le robot : un appui range la baguette, sans téléphone. Pas un arrêt d'urgence : il ne coupe pas l'alimentation des servos. Les pièces imprimées actuelles n'ont pas de trou pour lui. |

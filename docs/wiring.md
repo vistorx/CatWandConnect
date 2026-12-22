@@ -158,6 +158,29 @@ Plug the trigger board into the charger: the board's LED lights up. If not, unpl
 
 ![The whole chain on the table: the USB-C cable into the trigger board, the buck converter, the lever connectors with the two servo sockets, and the ESP32 board with its LED lit.](../media/photos/wiring-step-15-power-test.jpg)
 
+<details markdown="1">
+<summary>Optional: a Stop button on the robot</summary>
+
+### Stop button
+
+A small push button that Stows the wand at once, without a phone. You can add it now or any time later; the robot works the same without it.
+
+**It is a convenience, not an emergency stop:** it asks the robot to Stow and doesn't cut the servos' power. To cut the power, unplug the charger.
+
+**The current printed parts have no hole for it.** Drill one yourself (12 mm for a 12 mm button) or leave the button outside the body.
+
+You need one 12 mm momentary push button (it springs back when you let go; not a latching one) and two wires with a female Dupont connector.
+
+1. Unplug the charger.
+2. Solder one wire to each leg of the button. On a button with more than two legs, use the two marked **NO** and **C** (normally open).
+3. Push one wire onto a free **GND** pin of the board and the other onto a free GPIO: **GPIO 27** on an ESP32, **GPIO 6** on an S3 or C3, for example. Either way round; no resistor needed. Never connect the button to 5 V or 3.3 V.
+4. Once the software is installed, choose that pin in **Settings → Hardware → Wiring → Stop button** and save. The robot restarts; Calibration is kept.
+5. Move the wand with the joystick, let go, then press the button: the wand goes back to its Stow position.
+
+If nothing happens, check the pin in Settings and the two wires. A button that is held down while the robot starts does nothing until you let go of it once.
+
+</details>
+
 The electronics are ready. Next: [Install the software](install.md), then [Assemble the robot](assembly.md).
 
 ## Details, for other builds and for later

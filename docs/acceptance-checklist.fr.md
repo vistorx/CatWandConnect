@@ -156,6 +156,22 @@ Utilise le bloc Session de jeu sous le curseur de vitesse de l'écran principal.
 - [ ] Une plage d'impulsions de moins de 500 µs affiche une erreur et n'enregistre rien.
 - [ ] Le câblage survit à une coupure d'alimentation.
 
+### Bouton d'arrêt
+
+Avec un bouton-poussoir momentané entre une broche autorisée libre et GND.
+
+- [ ] Après une mise à jour par le Wi-Fi depuis la version précédente, Réglages → Matériel → Câblage affiche les mêmes broches, sens et plages d'impulsions des servos qu'avant, et Bouton d'arrêt → Broche du bouton est sur Aucune. La calibration est gardée.
+- [ ] Choisir la broche d'un servo pour le bouton d'arrêt affiche une erreur et n'enregistre rien.
+- [ ] Choisir la broche du bouton et enregistrer redémarre le robot ; le journal série affiche `[stop button] on GPIO …`, et la calibration est gardée.
+- [ ] Un appui range la baguette aussitôt, dès l'appui et non au relâchement : à l'arrêt hors de la position de repos, joystick tenu, pendant une session de jeu, une calibration, un réglage de vitesse et un réglage d'accélération.
+- [ ] Appuyer de nouveau pendant ce rangement, ou pendant le rangement lent qui suit la mise sous tension, ne change rien : même vitesse, même arrivée.
+- [ ] Maintenir le bouton 10 s range une seule fois. Une fois la baguette au repos, le joystick marche alors que le bouton est encore maintenu.
+- [ ] Mise sous tension avec le bouton maintenu : le robot démarre et se range comme d'habitude, et le bouton ne fait rien tant qu'il n'est pas relâché, puis il marche.
+- [ ] Une session de jeu de 10 minutes avec le bouton câblé, ses fils le long de ceux des servos, ne s'arrête jamais toute seule.
+- [ ] Une session de jeu arrêtée par le bouton affiche « Arrêtée (Rangement) · Bouton d'arrêt » dans Infos → Journal, et déclenche l'événement de session de jeu dans Home Assistant avec `source` `stop_button` et `reason` `stow`, en MQTT et avec l'intégration native.
+- [ ] Sur chaque puce testée, le bouton marche sur la broche conseillée par le guide de câblage (GPIO 27 sur un ESP32, GPIO 6 sur un S3 ou un C3).
+- [ ] Remettre la broche sur Aucune et enregistrer : le bouton ne fait plus rien.
+
 ## Identité, Infos, langue et écran d'accueil
 
 - [ ] Dans les Réglages, l'aperçu de l'adresse suit le nom pendant la saisie (« Salon d'été » → `salon-d-ete.local`).

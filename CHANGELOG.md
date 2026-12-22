@@ -6,6 +6,8 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+- **A Stop button on the robot (optional).** Add a small push button to the robot and choose its pin in Settings → Hardware → Wiring: one press Stows the wand at once, whatever the robot is doing, without a phone. The journal and Home Assistant show when a Play session was stopped that way. It is there for convenience, not as an emergency stop: it doesn't cut the servos' power. The printed parts have no hole for it yet. Without a button, nothing changes. See [Stop button](https://vistorx.github.io/CatWandConnect/wiring/#stop-button).
+
 ## 0.3.0-beta.3 - 2026-12-22
 
 **Watch your cat from anywhere.** On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird, and the robot's page gets a computer layout and the colour you like.

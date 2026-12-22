@@ -154,6 +154,22 @@ Use the Play session block under the speed slider on the main screen.
 - [ ] A pulse range under 500 µs wide shows an error and saves nothing.
 - [ ] The wiring survives a power cycle.
 
+### Stop button
+
+With a momentary push button between a free allowed pin and GND.
+
+- [ ] After an update over the air from the previous version, Settings → Hardware → Wiring shows the same servo pins, directions and pulse ranges as before, and Stop button → Button pin is None. Calibration is kept.
+- [ ] Choosing a servo's pin for the Stop button shows an error and saves nothing.
+- [ ] Choosing the button's pin and saving restarts the robot; the serial log shows `[stop button] on GPIO …`, and Calibration is kept.
+- [ ] A press Stows the wand at once, on press rather than on release: from rest away from Stow, with the joystick held, during a Play session, a Calibration, a Speed tuning and an Acceleration tuning.
+- [ ] Pressing again during that Stow, or during the slow Stow after power-up, changes nothing: same speed, same end.
+- [ ] Holding the button for 10 s Stows once. Once the wand rests, the joystick works while the button is still held.
+- [ ] Powering up with the button held: the robot starts and Stows as usual, and the button does nothing until it is released, then works.
+- [ ] A 10-minute Play session with the button wired, wires routed next to the servos' ones, is never stopped by itself.
+- [ ] A Play session stopped by the button shows "Stopped (Stow) · Stop button" in Info → Journal, and fires the Play session event in Home Assistant with `source` `stop_button` and `reason` `stow`, over MQTT and with the Native integration.
+- [ ] On each chip tested, the button works on the pin the wiring guide suggests (GPIO 27 on an ESP32, GPIO 6 on an S3 or C3).
+- [ ] Setting the pin back to None and saving: the button does nothing.
+
 ## Identity, Info, language and home screen
 
 - [ ] In Settings, the address preview follows the name as you type ("Salon d'été" → `salon-d-ete.local`).
