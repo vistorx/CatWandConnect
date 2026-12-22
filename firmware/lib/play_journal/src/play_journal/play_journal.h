@@ -22,6 +22,7 @@ enum class Source : uint8_t {
   HomeAssistantNative = 2,
   PawTap = 3,    // reserved for Play on request (#240)
   Schedule = 4,  // reserved for the schedule (#176)
+  StopButton = 5,
 };
 
 enum class Reason : uint8_t {

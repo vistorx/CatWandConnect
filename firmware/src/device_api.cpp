@@ -530,6 +530,8 @@ void DeviceApi::writeHardware(JsonObject out, const cwc::HardwareConfig& hardwar
   JsonArray pins = out["allowedPins"].to<JsonArray>();
   cwc::PinList list = cwc::allowedPins(chip_);
   for (size_t i = 0; i < list.count; ++i) pins.add(list.pins[i]);
+  if (hardware.stopButtonPin == cwc::kNoPin) out["stopButtonPin"] = nullptr;
+  else out["stopButtonPin"] = hardware.stopButtonPin;
   JsonObject axes = out["axes"].to<JsonObject>();
   for (cwc::Axis axis : cwc::kAxes) {
     const cwc::ServoHardware& servo = hardware.axis(axis);
@@ -572,7 +574,14 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
       if (o["minPulse"].is<uint16_t>()) servo.minPulseUs = o["minPulse"];
       if (o["maxPulse"].is<uint16_t>()) servo.maxPulseUs = o["maxPulse"];
     }
+    // Left out: unchanged; null: no Stop button.
+    JsonVariantConst stopButton = body.as<JsonObjectConst>()["stopButtonPin"];
+    bool stopButtonOk = stopButton.isNull() || (stopButton.is<uint8_t>() && stopButton != cwc::kNoPin);
+    if (!stopButton.isUnbound() && stopButtonOk) {
+      next.stopButtonPin = stopButton.isNull() ? cwc::kNoPin : stopButton.as<uint8_t>();
+    }
     check = cwc::validateHardware(next, chip_);
+    if (check.ok() && !stopButtonOk) check = {cwc::HardwareError::StopButtonPinNotAllowed};
     if (check.ok()) {
       bool recalibrate = cwc::invalidatesCalibration(hardware_, next);
       cwc::saveHardware(storage_, next, chip_);
@@ -587,7 +596,7 @@ void DeviceApi::putHardware(AsyncWebServerRequest* request, JsonVariant& body) {
 
   if (!check.ok()) {
     doc["error"] = cwc::hardwareErrorName(check.error);
-    doc["axis"] = axisName(check.axis);
+    if (check.hasAxis()) doc["axis"] = axisName(check.axis);
     sendJson(request, 400, doc);
     return;
   }

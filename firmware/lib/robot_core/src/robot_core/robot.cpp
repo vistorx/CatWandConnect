@@ -202,6 +202,12 @@ void Robot::stow() {
   stowNow();
 }
 
+bool Robot::pressStopButton() {
+  if (activity_ == Activity::Stowing) return false;
+  stow();
+  return true;
+}
+
 void Robot::stowNow() {
   manualStop();
   endCalibration();

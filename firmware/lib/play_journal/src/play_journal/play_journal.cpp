@@ -97,6 +97,7 @@ const char* sourceName(Source source) {
     case Source::HomeAssistantNative: return "home_assistant_native";
     case Source::PawTap: return "paw_tap";
     case Source::Schedule: return "schedule";
+    case Source::StopButton: return "stop_button";
   }
   return "unknown";
 }

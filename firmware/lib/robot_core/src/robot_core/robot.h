@@ -73,6 +73,11 @@ class Robot {
   // servos are released.
   void stow();
 
+  // The Stop button was pressed (StopButton): Stows from any activity. False,
+  // nothing changed, during a Stow, which goes on at its own speed (the
+  // power-up one crawls).
+  bool pressStopButton();
+
   // --- Calibration ---------------------------------------------------------
   // While calibrating, the axes may go anywhere in the servo range, slowly,
   // since the Travel limits are what is being set. Nothing is saved until

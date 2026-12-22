@@ -157,6 +157,21 @@ void test_events_are_kept_across_a_restart() {
   TEST_ASSERT_TRUE(next.newest(0).thisBoot);
 }
 
+// Stored as numbers: this one is in the owners' journals from now on.
+void test_a_stop_by_the_stop_button_is_kept_with_its_source() {
+  TEST_ASSERT_EQUAL(5, static_cast<int>(Source::StopButton));
+  TEST_ASSERT_EQUAL_STRING("stop_button", sourceName(Source::StopButton));
+  Rig rig;
+  rig.journal.record(What::Stopped, Source::StopButton, Reason::Stow);
+
+  Journal next{rig.storage, rig.clock};
+  next.begin();
+  JsonDocument doc = parse(next.json());
+  TEST_ASSERT_EQUAL_STRING("stopped", doc["events"][0]["what"]);
+  TEST_ASSERT_EQUAL_STRING("stop_button", doc["events"][0]["source"]);
+  TEST_ASSERT_EQUAL_STRING("stow", doc["events"][0]["reason"]);
+}
+
 void test_an_undated_event_from_before_a_restart_has_no_age_and_stays_undated() {
   Rig rig;
   rig.journal.record(What::Started, Source::DeviceInterface);
@@ -330,6 +345,7 @@ int main() {
   RUN_TEST(test_an_event_after_the_clock_is_set_has_its_time);
   RUN_TEST(test_setting_the_clock_dates_the_events_of_this_boot);
   RUN_TEST(test_events_are_kept_across_a_restart);
+  RUN_TEST(test_a_stop_by_the_stop_button_is_kept_with_its_source);
   RUN_TEST(test_an_undated_event_from_before_a_restart_has_no_age_and_stays_undated);
   RUN_TEST(test_a_missing_or_foreign_record_starts_an_empty_journal);
   RUN_TEST(test_sessions_today_is_unknown_without_a_clock);
