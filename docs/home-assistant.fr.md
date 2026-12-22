@@ -1,10 +1,6 @@
 # Configurer Home Assistant
 
-Ce guide facultatif ajoute le robot à Home Assistant, avec un tableau de bord tout prêt.
-
-CatWandConnect fonctionne sans Home Assistant. Si tu l'utilises, le robot peut y apparaître comme un appareil avec un interrupteur de session de jeu, sa durée et l'heure à laquelle elle se termine, un bouton Ranger, sa programmation, son activité, son curseur de vitesse, et la position et la vitesse maximale de chaque axe, prêt pour tes tableaux de bord et tes automatisations.
-
-Il y a deux façons de le connecter. Choisis-en une, configure-la, puis copie le [tableau de bord tout prêt](#tableaux-de-bord-tout-prêts) qui va avec.
+Ce guide facultatif ajoute le robot à Home Assistant, pour tes tableaux de bord et tes automatisations : lance une session de jeu, range la baguette, suis son activité, sa programmation et ses mises à jour. Choisis une des deux connexions, configure-la en 5 à 10 minutes, puis copie le [tableau de bord tout prêt](#tableaux-de-bord-tout-prêts) qui va avec.
 
 ## Ce qu'il te faut
 
@@ -21,30 +17,41 @@ Photos et vidéo bientôt.
 
 ## Choisir ta connexion
 
+**Tu hésites ? Prends l'intégration native.**
+
 | | Intégration native | Connexion MQTT |
 |---|---|---|
-| **Comment ça marche** | Home Assistant trouve le robot sur ton réseau et lui parle directement. | Le robot et Home Assistant s'échangent des messages par un *broker* MQTT qui tourne à côté de Home Assistant. |
-| **Il te faut** | Home Assistant 2026.10 ou plus récent, un compte GitHub gratuit, le firmware 0.2.0-beta.2 ou plus récent sur le robot. | Un broker MQTT (l'application Mosquitto broker). Marche avec tout Home Assistant récent et toutes les versions du firmware. |
-| **Installation** | 5 minutes environ : installer depuis le Marketplace, cliquer sur **Ajouter** (et saisir le code PIN des réglages s'il y en a un). | Une dizaine de minutes : installer le broker, créer un utilisateur, ajouter l'intégration MQTT, saisir le broker dans le robot. |
-| **Noms des entités** | Dans la langue de Home Assistant (français ou anglais). | En anglais. |
-| **Idéal pour** | La plupart des propriétaires, surtout si tu n'utilises pas MQTT. | Ceux qui utilisent déjà MQTT (Zigbee2MQTT, Tasmota…), ou qui ne veulent pas connecter de compte GitHub. |
+| **Prends-la si** | Tu n'utilises pas MQTT | Tu utilises déjà MQTT (Zigbee2MQTT, Tasmota…), ou tu ne veux pas connecter de compte GitHub |
+| **Il te faut** | Home Assistant 2026.10 ou plus récent, un compte GitHub gratuit | Un broker MQTT (l'application Mosquitto broker) |
+| **Noms des entités** | Dans la langue de Home Assistant | En anglais |
+| **Mises à jour du robot** | Installées depuis Home Assistant | Annoncées dans Home Assistant, installées depuis la page du robot |
+| **Carte joystick** | Oui | Non |
 
-Les deux donnent les mêmes entités, suivent les mêmes règles de sécurité et restent sur ton réseau local, sans cloud. La connexion MQTT ne va pas disparaître : si elle marche déjà chez toi, garde-la.
+Les deux donnent les mêmes entités, suivent les mêmes règles de sécurité et restent sur ton réseau local. La connexion MQTT ne va pas disparaître : si elle marche déjà chez toi, garde-la.
 
 > [!WARNING]
-> N'utilise qu'une seule connexion par robot. Avec les deux, Home Assistant affiche le robot deux fois, comme deux appareils, et le second jeu d'entités reçoit des identifiants qui finissent par `_2` (`button.catwandconnect_stow_2`), que les tableaux de bord tout prêts et les automatisations ci-dessous n'utilisent pas. Pour changer, retire d'abord l'ancienne : pour la connexion MQTT, décoche **Activé** dans Réglages → Réseau → Home Assistant sur le robot, puis supprime l'appareil dans Home Assistant ; pour l'intégration native, supprime son entrée dans **Paramètres → Appareils et services → CatWandConnect**.
+> N'utilise qu'une seule connexion par robot, sinon Home Assistant l'affiche deux fois, avec un second jeu d'entités qui finissent par `_2`.
+
+<details markdown="1">
+<summary>Passer d'une connexion à l'autre</summary>
+
+Retire d'abord l'ancienne :
+
+- **Connexion MQTT :** décoche **Activé** dans Réglages → Réseau → Home Assistant sur le robot, puis supprime l'appareil dans Home Assistant.
+- **Intégration native :** supprime son entrée dans **Paramètres → Appareils et services → CatWandConnect**.
+
+</details>
 
 ## Intégration native
 
-L'intégration native s'installe depuis le Marketplace de Home Assistant (HACS avant Home Assistant 2026.11), comme dépôt personnalisé : [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). Elle ne demande ni broker ni utilisateur en plus.
+[`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect) s'installe depuis le Marketplace de Home Assistant (HACS, avant Home Assistant 2026.11).
 
 ### Avant de commencer
 
-- **Home Assistant 2026.10 ou plus récent** : **Paramètres → À propos** affiche la version.
-- **Un compte GitHub** (gratuit) : Home Assistant te demande d'en connecter un la première fois que tu ajoutes un dépôt personnalisé. Il ne lit que des informations publiques.
-- **Avec Home Assistant 2026.10 seulement** : [HACS installé](https://hacs.xyz/docs/use/) (guide en anglais). À partir de 2026.11, le Marketplace est intégré, il n'y a rien à installer.
-- Le robot **installé et sur ton Wi-Fi** ([Installer le logiciel](install.fr.md)), sur le même réseau que Home Assistant, avec le **firmware 0.2.0-beta.2 ou plus récent** : sa page Infos (Réglages → Robot → Infos) affiche la version. Pour le mettre à jour, voir [Mettre à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources).
-- Un compte **administrateur** dans Home Assistant.
+- Un compte **administrateur** dans Home Assistant, et **Home Assistant 2026.10 ou plus récent** (**Paramètres → À propos** affiche la version).
+- Un **compte GitHub** gratuit : Home Assistant le demande la première fois que tu ajoutes un dépôt personnalisé, et ne lit que des informations publiques.
+- **Avec Home Assistant 2026.10 seulement** : [HACS installé](https://hacs.xyz/docs/use/) (guide en anglais).
+- Le robot sur le même réseau, avec le **firmware 0.2.0-beta.2 ou plus récent** (affiché dans ses Réglages → Infos ; [mets-le à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources) si besoin).
 
 ### 1. Installer l'intégration
 
@@ -94,45 +101,66 @@ Le robot n'est ajouté qu'une fois, même s'il est découvert de nouveau ; quand
 
 ### 3. Vérifier ses entités
 
-Va dans **Paramètres → Appareils et services → CatWandConnect**, puis sur l'appareil du robot. Sa page liste ces entités, nommées dans la langue de Home Assistant :
+Va dans **Paramètres → Appareils et services → CatWandConnect**, puis sur l'appareil du robot. Les entités principales :
 
-| Entité | Type | Rôle |
-|--------|------|------|
-| Ranger | Bouton | Range la baguette et relâche les servos. Passe avant toute autre commande. |
-| Position horizontale, Position verticale | Nombre (degrés) | Indique où se trouve chaque axe. Changer la valeur déplace l'axe à cet endroit, à la vitesse du pilotage manuel, dans les limites de course. |
-| Vitesse | Nombre (10–100 %) | Le curseur de vitesse de l'écran principal du robot : la vitesse de la baguette en pilotage manuel, carte joystick comprise. Le bouger dans Home Assistant le bouge sur toutes les pages ouvertes du robot, et inversement. Demande un firmware plus récent que 0.2.1 (MQTT) ou une intégration plus récente que 0.2.0. |
-| Vitesse maximale horizontale, Vitesse maximale verticale | Nombre (10–360 °/s) | Le même réglage que dans les Réglages du robot. Une vitesse maximale inférieure ou égale à la vitesse minimale ramène la minimale au dixième de la nouvelle maximale. |
-| Activité | Capteur | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` ou `playing` (affichés *Au repos*, *Pilotage manuel*… à l'écran). |
-| Session de jeu | Interrupteur | Allumé, il lance une session de jeu pour la durée de session ; éteint, il l'arrête et range la baguette. Il est allumé tant qu'une session tourne, qu'elle ait été lancée depuis Home Assistant ou depuis l'interface du robot, et s'éteint tout seul à la fin de la session. Refusé, avec un message qui dit pourquoi, tant que le robot n'est pas calibré, et pendant un rangement, une calibration ou un réglage de vitesse. |
-| Durée de session | Nombre (1–60 min) | La durée de la prochaine session de jeu, la même valeur que sur l'écran principal du robot. |
-| Fin de la session de jeu | Capteur (horodatage) | Le moment où la session de jeu en cours se termine, affiché « dans 7 minutes » : Home Assistant fait le décompte tout seul. Suit chaque session, lancée depuis Home Assistant ou depuis l'interface du robot. *Inconnu* quand aucune session ne tourne. Demande une intégration plus récente que la 0.2.0. |
-| Session de jeu | Événement | Se déclenche à chaque événement de session de jeu : `started` (démarrée), `ended` (la durée de session est écoulée), `stopped` (arrêtée avant la fin) ou `refused` (refusée), avec les attributs `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, ou `stop_button` pour le [bouton d'arrêt](wiring.fr.md#bouton-darrêt) du robot, avec la raison `stow`) et `reason` (pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning` ; pour `refused` : `busy`, `not_calibrated` et, pour un créneau, `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off` ; sa `source` est alors `schedule`). Infos → Journal, sur le robot, affiche les 50 derniers. Intégration 0.3.0 ou plus récente, avec un firmware qui a le journal ; avec un firmware plus ancien, elle n'est pas créée. |
-| Sessions aujourd'hui | Capteur | Combien de sessions de jeu ont démarré depuis minuit. Inconnu tant que le robot n'a pas l'heure : l'intégration lui donne celle de Home Assistant en se connectant. |
-| Programmation | Interrupteur | L'interrupteur de la [programmation](features.fr.md#jouer) du robot : éteint, il met tous les créneaux en pause sans les supprimer (vacances, chat chez le vétérinaire). Les créneaux eux-mêmes se règlent sur la page du robot, dans Réglages → Programmation. |
-| Sessions automatiques | Interrupteur | Éteint, il refuse toute session que le robot lancerait tout seul. Les sessions lancées à la main, depuis Home Assistant ou par tes automatisations passent toujours. |
-| Prochaine session de jeu | Capteur (horodatage) | Quand le prochain créneau commence, affiché « dans 3 heures ». *Inconnu* quand rien ne démarrera ou que le robot n'a pas l'heure : l'intégration lui donne celle de Home Assistant à chaque connexion, donc après une coupure de courant la programmation repart toute seule. Ce capteur et les deux interrupteurs demandent un firmware plus récent que la 0.3.0-beta.3 et une intégration plus récente que la 0.2.0 ; avec un firmware plus ancien, ils ne sont pas créés. |
-| Firmware | Mise à jour | La version installée et, quand une plus récente sort sur le Canal de mise à jour du robot, la dernière version avec ses nouveautés. Home Assistant affiche alors sa notification de mise à jour habituelle ; **Installer** télécharge le bon fichier et met le robot à jour (intégration 0.2.0 ou plus récente). Refusé pendant une session de jeu ou une calibration. |
+| Entité | Rôle |
+|--------|------|
+| Session de jeu | Interrupteur. Allumé, il lance une session de jeu ; éteint, il l'arrête et range la baguette. Si le robot refuse, un message dit pourquoi. |
+| Durée de session | La durée de la prochaine session de jeu, 1–60 min. |
+| Ranger | Bouton. Range la baguette, quoi que fasse le robot. |
+| Vitesse | Le curseur de vitesse de l'écran principal du robot. |
+| Programmation | Interrupteur. Éteint, il met tous les créneaux en pause, pour les vacances. Les créneaux se règlent sur la page du robot. |
+| Prochaine session de jeu | Quand le prochain créneau commence. |
+| Firmware | Te prévient quand une nouvelle version sort, et **Installer** met le robot à jour (pas pendant une session de jeu ou une calibration). |
 
-Les entités se mettent à jour en moins d'une seconde quand quelqu'un utilise le joystick ou l'écran du robot. Quand le robot est éteint ou perd le Wi-Fi, elles apparaissent comme indisponibles, et reviennent toutes seules à son retour. La page de l'appareil montre aussi le modèle, la puce et la version du firmware du robot, et un lien **Visiter** vers son interface.
+Les commandes venant de Home Assistant suivent les mêmes limites que le téléphone. Quand le robot est éteint, ses entités sont indisponibles et reviennent toutes seules.
 
-**Quand tu changes le code PIN du robot**, Home Assistant te demande le nouveau : le robot apparaît en haut de **Paramètres → Appareils et services** avec **Reconfigurer**. Clique dessus et saisis le nouveau code PIN.
+**Quand tu changes le code PIN du robot**, clique sur **Reconfigurer** en haut de **Paramètres → Appareils et services** et saisis le nouveau.
 
-Les commandes venant de Home Assistant suivent les mêmes règles de sécurité que le téléphone : limites de course, limites de vitesse et priorités. Rien depuis Home Assistant ne peut pousser la baguette au-delà de ses limites, et le rangement ne peut pas être interrompu.
+<details markdown="1">
+<summary>Les autres entités, et les valeurs pour tes automatisations</summary>
+
+| Entité | Rôle |
+|--------|------|
+| Position horizontale, Position verticale | Où se trouve chaque axe, en degrés. Changer la valeur y déplace l'axe, dans les limites de course. |
+| Vitesse maximale horizontale, Vitesse maximale verticale | Les réglages du robot, 10–360 °/s. Une valeur inférieure ou égale à la vitesse minimale ramène la minimale à son dixième. |
+| Activité | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` ou `playing`. |
+| Fin de la session de jeu | Quand la session de jeu en cours se termine, affiché « dans 7 minutes ». *Inconnu* quand aucune ne tourne. |
+| Sessions aujourd'hui | Les sessions de jeu lancées depuis minuit. |
+| Sessions automatiques | Interrupteur. Éteint, il refuse toute session que le robot lancerait tout seul. Celles lancées à la main, depuis Home Assistant ou par tes automatisations passent toujours. |
+| Session de jeu (événement) | Se déclenche à chaque `started` (démarrée), `ended` (terminée), `stopped` (arrêtée) ou `refused` (refusée), avec une `source` et une `reason` (raison). |
+
+Les attributs de l'événement :
+
+- **`source`** : `device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, ou `stop_button` pour le [bouton d'arrêt](wiring.fr.md#bouton-darrêt).
+- **`reason`** pour `stopped` : `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`.
+- **`reason`** pour `refused` : `busy`, `not_calibrated` et, pour un créneau, `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`.
+
+Sessions aujourd'hui et Prochaine session de jeu demandent que le robot ait l'heure : l'intégration la lui donne en se connectant.
+
+</details>
+
+<details markdown="1">
+<summary>Il manque une entité ? Les versions nécessaires</summary>
+
+Une entité que tes versions n'ont pas n'est pas créée ; elle apparaît toute seule après la mise à jour.
+
+| Entité | Firmware du robot | Intégration native |
+|--------|-------------------|--------------------|
+| Firmware | 0.2.0-beta.4 ou plus récent | 0.2.0 ou plus récente |
+| Vitesse, Fin de la session de jeu | N'importe lequel avec l'intégration native ; 0.3.0-beta.1 ou plus récent en MQTT | Plus récente que la 0.2.0 |
+| Événement Session de jeu, Sessions aujourd'hui | 0.3.0-beta.1 ou plus récent | Plus récente que la 0.2.0 |
+| Programmation, Sessions automatiques, Prochaine session de jeu | Plus récent que la 0.3.0-beta.3 | Plus récente que la 0.2.0 |
+
+</details>
 
 <!-- screenshot: Intégration native, step 3 -->
 
 ## Connexion MQTT
 
-Le robot parle à Home Assistant par **MQTT**, un petit service de messages qui tourne à côté de Home Assistant (le *broker*). Le robot y envoie son état et y reçoit ses commandes ; Home Assistant lit et écrit les mêmes messages. Compte une dizaine de minutes :
+Le robot et Home Assistant s'échangent des messages par un petit service qui tourne à côté de Home Assistant, le *broker* MQTT. Compte une dizaine de minutes.
 
-1. [Vérifier les prérequis](#1-vérifier-les-prérequis)
-2. [Installer le broker MQTT](#2-installer-le-broker-mqtt)
-3. [Créer un utilisateur pour le robot](#3-créer-un-utilisateur-pour-le-robot)
-4. [Ajouter l'intégration MQTT](#4-ajouter-lintégration-mqtt)
-5. [Connecter le robot](#5-connecter-le-robot)
-6. [Le retrouver dans Home Assistant](#6-le-retrouver-dans-home-assistant)
-
-Tu utilises déjà MQTT (Zigbee2MQTT, Tasmota…) ? Ton broker et ton intégration sont prêts : crée un utilisateur (étape 3) et passe à l'[étape 5](#5-connecter-le-robot).
+Tu utilises déjà MQTT (Zigbee2MQTT, Tasmota…) ? [Crée un utilisateur](#3-créer-un-utilisateur-pour-le-robot), puis passe à l'[étape 5](#5-connecter-le-robot).
 
 ### 1. Vérifier les prérequis
 
@@ -199,22 +227,24 @@ Le robot se reconnecte tout seul après une coupure de courant ou un redémarrag
 
 ### 6. Le retrouver dans Home Assistant
 
-Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les mêmes entités qu'avec l'intégration native ([listées plus haut](#3-vérifier-ses-entités)), mais nommées en anglais : Stow, Speed, Horizontal position, Vertical position, Horizontal maximum speed, Vertical maximum speed, Activity, Play session (interrupteur et événement), Session duration, Sessions today, Schedule, Automatic sessions, Next Play session, Firmware et Play session end. Les différences :
+Va dans **Paramètres → Appareils et services → MQTT**, puis **Appareils**. Le robot apparaît sous son nom, avec les [mêmes entités](#3-vérifier-ses-entités), nommées en anglais (Play session, Stow, Speed, Schedule…).
 
-- Horizontal position et Vertical position vont de 0 à 180° ; le robot garde l'axe dans ses limites de course.
-- Une session de jeu refusée par le robot (pas calibré, occupé) remet l'interrupteur sur éteint sans message ; l'événement Play session se déclenche avec `refused` et la raison, et Infos → Journal, sur le robot, l'affiche.
-- **Sessions today** reste inconnu après un redémarrage du robot tant que personne n'a ouvert sa page : en MQTT, le robot ne reçoit l'heure que du navigateur du téléphone. **Next Play session** aussi, et la programmation attend pendant ce temps : après une coupure de courant, ouvre une fois la page du robot.
-- Session duration est mémorisée dès que le robot est au repos.
-- Play session end (`sensor.catwandconnect_play_session_end`) est calculé par Home Assistant : le robot n'a pas d'horloge, il envoie donc le temps restant quand une session commence ou se termine, et Home Assistant l'ajoute à sa propre heure. Demande un firmware plus récent que la 0.2.1.
-- **Firmware** (`update.catwandconnect_firmware`) affiche la version installée et, dès que la page du robot en a trouvé une plus récente pour son Canal de mise à jour, la dernière version avec un lien vers ses nouveautés : Home Assistant affiche alors sa notification de mise à jour habituelle. Il n'y a pas de bouton **Installer** : le robot ne peut rien télécharger lui-même. Mets à jour depuis la page du robot (le bouton **Mettre à jour** de son écran principal, voir [Mettre à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources)) ou avec l'intégration native. La dernière version est connue après que quelqu'un a ouvert la page du robot, et oubliée quand le robot redémarre.
+**Après une coupure de courant, ouvre une fois la page du robot** : en MQTT, il ne reçoit l'heure que de ton téléphone. En attendant, la programmation est en pause, et Sessions today et Next Play session sont inconnus.
 
-Quand le robot est éteint ou perd le Wi-Fi, ses entités apparaissent comme indisponibles.
+<details markdown="1">
+<summary>Ce qui change par rapport à l'intégration native</summary>
+
+- **Les positions** vont de 0 à 180° ; le robot s'arrête à ses limites de course.
+- **Une session de jeu refusée** remet l'interrupteur sur éteint, sans message. L'événement Play session et Infos → Journal, sur le robot, donnent la raison.
+- **Firmware** n'a pas de bouton **Installer** : mets à jour depuis la page du robot. L'entité apprend qu'une nouvelle version existe quand quelqu'un ouvre cette page, et l'oublie quand le robot redémarre.
+
+</details>
 
 <!-- screenshot: Connexion MQTT, step 6 -->
 
 ## Ajouter ta caméra (facultatif)
 
-Si tu as une caméra IP tournée vers le coin de jeu, Home Assistant peut l'afficher à côté des commandes du robot, comme le fait la page du robot elle-même (voir [Caméra](camera.fr.md)). Home Assistant joint la caméra lui-même : le robot n'envoie pas l'adresse de sa caméra à Home Assistant, et rien ne passe par le robot.
+Home Assistant peut afficher ta caméra IP à côté des commandes du robot. Il joint la caméra lui-même : le robot ne partage pas ses [réglages de caméra](camera.fr.md).
 
 1. Ajoute la caméra à Home Assistant, si elle n'y est pas encore : **Paramètres → Appareils et services → Ajouter une intégration**, puis soit la marque de ta caméra (Reolink, TP-Link Tapo, ONVIF...), soit **MJPEG IP Camera** pour une adresse MJPEG, soit **Generic camera** (*Caméra générique*) pour une adresse d'image fixe ou un flux RTSP.
 2. Note son identifiant d'entité sur la page de l'appareil de l'intégration, par exemple `camera.salon`.
@@ -222,22 +252,31 @@ Si tu as une caméra IP tournée vers le coin de jeu, Home Assistant peut l'affi
 
 ## Tableaux de bord tout prêts
 
-Un panneau de contrôle pour le robot : l'image en direct de ta caméra, un grand bouton de session de jeu (appuie pour lancer, appuie encore pour arrêter) et sa durée, Ranger, l'activité et, pendant une session, l'heure à laquelle elle se termine, la prochaine session de jeu avec les interrupteurs Programmation et Sessions automatiques, le curseur de vitesse, la position et la vitesse maximale de chaque axe, et un bouton **Page du robot** qui ouvre la page du robot lui-même. Un appui long sur n'importe laquelle de ses cartes ouvre aussi la page du robot. Il y en a un pour chaque connexion. Celui de l'intégration native ajoute la carte joystick fournie par l'intégration ; celui de la connexion MQTT n'utilise que des cartes intégrées à Home Assistant.
+Un panneau avec tout : session de jeu, Ranger, programmation, vitesse, positions et ta caméra. Un bouton **Page du robot**, ou un appui long sur la plupart des cartes, ouvre la page du robot lui-même.
 
 1. Va dans **Paramètres → Tableaux de bord → Ajouter un tableau de bord → Nouveau tableau de bord à partir de zéro**, nomme-le, par exemple « Canne à chat », et ouvre-le.
 2. Clique sur le crayon (**Modifier le tableau de bord**), puis sur les trois points → **Éditeur de configuration brute**.
-3. Remplace tout par le YAML de ta connexion ci-dessous.
-4. Remplace chaque `http://catwandconnect.local/` par l'adresse de ton robot (rechercher et remplacer dans l'éditeur), puis **Enregistre**. L'adresse est sur la page du robot, dans **Réglages → Réseau → Wi-Fi** : par exemple `http://catwandconnect-3f9a.local/` avec le nom par défaut. Les robots installés avant la version 0.2.1 gardent `http://catwandconnect.local/` : rien à remplacer. C'est cette adresse qu'ouvrent le bouton **Page du robot** et les appuis longs ; la page de l'appareil dans Home Assistant a aussi un lien **Visiter** vers elle.
-5. La carte **Caméra** affiche `camera.cat_play_area`, un exemple : remplace-le par l'identifiant d'entité de ta caméra ([Ajouter ta caméra](#ajouter-ta-caméra-facultatif)), ou supprime la carte (ses cinq lignes, à partir de `- type: picture-entity`) si tu n'as pas de caméra.
-6. Avec un firmware jusqu'à la 0.3.0-beta.3 sur le robot, supprime aussi les cartes *Prochaine session de jeu*, *Programmation* et *Sessions automatiques* : ce firmware n'a pas de programmation.
+3. Remplace tout par le YAML de ta connexion, ci-dessous.
+4. Remplace chaque `http://catwandconnect.local/` par l'adresse de ton robot, affichée sur sa page dans **Réglages → Réseau → Wi-Fi**.
+5. Remplace `camera.cat_play_area` par [ta caméra](#ajouter-ta-caméra-facultatif), ou supprime cette carte (ses cinq lignes, à partir de `- type: picture-entity`).
+6. Clique sur **Enregistrer**.
 
-Sur un téléphone, les sections s'empilent : la session de jeu d'abord, puis les positions et les vitesses. Pour ajouter les cartes à un tableau de bord existant, copie seulement les trois sections `- type: grid` dans une de ses vues en sections.
+<details markdown="1">
+<summary>Firmware plus ancien, robot renommé, tableau de bord existant</summary>
 
-**Robot renommé ?** Les identifiants ci-dessous sont ceux d'un robot qui a le nom par défaut. Les identifiants des entités suivent le nom du robot : pour un robot nommé « CatWandConnect salon », remplace chaque `catwandconnect_` par `catwandconnect_salon_` (rechercher et remplacer dans l'éditeur). Les identifiants exacts sont sur la page de l'appareil, dans **Paramètres → Appareils et services**, puis **CatWandConnect** ou **MQTT**.
+- **Firmware du robot jusqu'à la 0.3.0-beta.3 :** supprime les cartes *Prochaine session de jeu*, *Programmation* et *Sessions automatiques*. Ce firmware n'a pas de programmation.
+- **Robot renommé :** les identifiants des entités suivent son nom. Pour « CatWandConnect salon », remplace chaque `catwandconnect_` par `catwandconnect_salon_`. Les identifiants exacts sont sur la page de l'appareil.
+- **Tableau de bord existant :** copie seulement les trois sections `- type: grid` dans une de ses vues en sections.
+- **Robot ajouté avec l'intégration 0.1.0, avec Home Assistant dans une autre langue que l'anglais :** ses identifiants sont dans cette langue, et les cartes affichent « Entité non disponible ». Supprime le robot dans **Paramètres → Appareils et services → CatWandConnect** et ajoute-le de nouveau.
+
+</details>
 
 ### Tableau de bord pour l'intégration native
 
 ![Le tableau de bord de l'intégration native : session de jeu, durée et Ranger, la carte joystick, positions et vitesses maximales (avant l'ajout du curseur de vitesse)](../media/screenshots/ha-dashboard-native.png)
+
+<details markdown="1">
+<summary>Voir le YAML à copier (intégration native)</summary>
 
 <!-- ha-dashboard-native -->
 ```yaml
@@ -395,13 +434,16 @@ views:
               url_path: http://catwandconnect.local/
 ```
 
-Le joystick marche comme celui de la page du robot : maintiens et fais glisser, la baguette suit ; lâche, elle s'arrête. Il est fourni par l'intégration (0.1.1 ou plus récente) : rien à ajouter dans *Ressources*. S'il affiche « Custom element doesn't exist », recharge la page (tire vers le bas dans l'appli) après la mise à jour. Les curseurs de position vont d'une limite de course à l'autre.
+</details>
 
-**Tu as ajouté le robot avec l'intégration 0.1.0, avec Home Assistant dans une autre langue que l'anglais ?** Ses identifiants sont dans cette langue (`switch.catwandconnect_session_de_jeu`) et les cartes affichent « Entité non disponible ». Supprime le robot dans **Paramètres → Appareils et services → CatWandConnect** et ajoute-le de nouveau (à partir de la 0.1.1, les identifiants sont toujours en anglais), ou remplace les identifiants du YAML par les tiens, visibles sur la page de l'appareil.
+La carte joystick est fournie par l'intégration (0.1.1 ou plus récente). Si elle affiche « Custom element doesn't exist », recharge la page (tire vers le bas dans l'appli).
 
 ### Tableau de bord pour la connexion MQTT
 
 ![Le tableau de bord de la connexion MQTT : session de jeu, durée et Ranger, positions et vitesses maximales (avant l'ajout du curseur de vitesse)](../media/screenshots/ha-dashboard-mqtt.png)
+
+<details markdown="1">
+<summary>Voir le YAML à copier (connexion MQTT)</summary>
 
 <!-- ha-dashboard -->
 ```yaml
@@ -557,7 +599,7 @@ views:
               url_path: http://catwandconnect.local/
 ```
 
-Les curseurs de position vont de 0 à 180° ; le robot s'arrête à ses limites de course. Un badge **Firmware** apparaît à côté d'Activity quand une nouvelle version est disponible ; touche-le pour voir les nouveautés. La carte joystick n'existe qu'avec l'intégration native ; avec la connexion MQTT, déplace la baguette avec les curseurs ou depuis la page du robot.
+</details>
 
 ## Automatisations
 
@@ -614,7 +656,7 @@ actions:
         La baguette a refusé de jouer ({{ trigger.to_state.attributes.reason }}).
 ```
 
-Les identifiants des entités suivent le nom du robot : `button.catwandconnect_stow` par défaut, `button.catwandconnect_salon_stow` pour un robot nommé « CatWandConnect salon ». Ils restent en anglais, et sont les mêmes avec les deux connexions ; des identifiants qui finissent par `_2` veulent dire que le robot est connecté deux fois (voir [Choisir ta connexion](#choisir-ta-connexion)). Les automatisations sur l'activité utilisent ses états `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` et `playing`, quelle que soit la langue dans laquelle Home Assistant les affiche. L'état d'une entité événement est l'heure de son dernier événement : déclenche sur tout changement et teste `event_type`, pour que deux refus de suite comptent tous les deux.
+Avec un robot renommé, adapte les identifiants : `button.catwandconnect_salon_stow` pour « CatWandConnect salon ». Dans tes propres automatisations sur l'événement Session de jeu, déclenche sur tout changement et teste `event_type`, comme ci-dessus : son état n'est que l'heure du dernier événement.
 
 ## Dépannage
 
@@ -622,7 +664,7 @@ Les identifiants des entités suivent le nom du robot : `button.catwandconnect_s
 
 | Problème | À vérifier |
 |----------|------------|
-| Le robot n'est pas sous *Découverts* | Ajoute-le à la main : **Ajouter une intégration → CatWandConnect**, avec son adresse IP (sur sa page Infos) ou son nom en `.local`. La découverte passe par le mDNS, qui ne traverse pas les réseaux : si Home Assistant et le robot sont sur des VLAN ou des sous-réseaux différents (un réseau IoT, un Wi-Fi invité), ajoute-le par son IP et donne au robot une adresse fixe dans ta box (une *réservation DHCP*), ou active un relais mDNS dans ton routeur. Sur Home Assistant Container, la découverte demande le réseau en mode hôte ; dans une machine virtuelle, une carte réseau en mode pont (pas en NAT). Un robot déjà ajouté n'y apparaît plus. Pour savoir si Home Assistant entend le robot, active **Activer la journalisation de débogage** sur la page de l'intégration CatWandConnect et redémarre-la : chaque annonce ajoute une ligne *Robot … announced at …* dans le journal. |
+| Le robot n'est pas sous *Découverts* | Ajoute-le à la main : **Ajouter une intégration → CatWandConnect**, avec son adresse IP (sur sa page Infos). Si Home Assistant et le robot sont sur des réseaux différents (un Wi-Fi invité ou pour objets connectés), réserve aussi cette adresse dans ta box. Pour découvrir le robot, Home Assistant Container a besoin du réseau en mode hôte, et une machine virtuelle d'une carte réseau en mode pont. Un robot déjà ajouté n'y apparaît plus. |
 | *CatWandConnect* n'est pas dans **Ajouter une intégration** | L'intégration n'est pas installée, ou Home Assistant attend un redémarrage ([étape 1](#1-installer-lintégration)) : ouvre **Paramètres → Marketplace** (HACS avant Home Assistant 2026.11) et vérifie qu'elle apparaît comme installée. Recharge ensuite la page du navigateur. |
 | *Le firmware de ce robot est trop ancien pour l'intégration* | Le robot a un firmware plus ancien que 0.2.0-beta.2. [Mets-le à jour](install.fr.md#mettre-à-jour-compiler-depuis-les-sources), puis ajoute-le à nouveau. |
 | Impossible de joindre le robot | Le robot est allumé, sur le même réseau que Home Assistant, et son interface s'ouvre dans un navigateur à l'adresse que tu as saisie. |
@@ -642,7 +684,7 @@ Pour un rapport de bug, ajoute les diagnostics de l'intégration : sur la page d
 | Entités indisponibles | Le robot est éteint ou hors Wi-Fi. Elles reviennent dans la minute qui suit sa reconnexion. |
 | L'interrupteur de session de jeu revient sur éteint | Le robot n'est pas encore calibré, ou il est en train de se ranger, de se calibrer ou de régler une vitesse. Calibre-le depuis son écran principal. |
 
-Les topics MQTT du robot sont documentés dans l'[API du robot](api.fr.md#home-assistant-mqtt). La page de l'appareil dans Home Assistant a un lien **Visiter** vers l'interface du robot (la découverte MQTT n'autorise qu'un lien par appareil, il ne peut donc pas pointer directement vers la page Aide).
+Les topics MQTT du robot sont documentés dans l'[API du robot](api.fr.md#home-assistant-mqtt).
 
 ### Toujours bloqué ?
 

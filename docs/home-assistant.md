@@ -1,10 +1,6 @@
 # Set up Home Assistant
 
-This optional guide adds the robot to Home Assistant, with a ready-made dashboard.
-
-CatWandConnect works without Home Assistant. If you have it, the robot can appear in it as a device with a Play session switch, its duration and when it ends, a Stow button, its Schedule, its activity, its speed slider, and each axis's position and maximum speed, ready for dashboards and automations.
-
-There are two ways to connect it. Pick one, set it up, then copy the [ready-made dashboard](#ready-made-dashboards) that goes with it.
+This optional guide adds the robot to Home Assistant, for your dashboards and automations: start a Play session, Stow, follow its activity, its Schedule and its updates. Pick one of two connections, set it up in 5 to 10 minutes, then copy the [ready-made dashboard](#ready-made-dashboards) that goes with it.
 
 ## What you need
 
@@ -21,30 +17,41 @@ Photos and video coming soon.
 
 ## Choose your connection
 
+**Not sure? Take the Native integration.**
+
 | | Native integration | MQTT connection |
 |---|---|---|
-| **How it works** | Home Assistant finds the robot on your network and talks to it directly. | The robot and Home Assistant exchange messages through an MQTT *broker* running next to Home Assistant. |
-| **You need** | Home Assistant 2026.10 or later, a free GitHub account, robot firmware 0.2.0-beta.2 or later. | An MQTT broker (the Mosquitto broker app). Works with any recent Home Assistant and any firmware version. |
-| **Setup** | About 5 minutes: install from the Marketplace, click **Add** (and type the Settings PIN if one is set). | About 10 minutes: install the broker, create a user, add the MQTT integration, type the broker into the robot. |
-| **Entity names** | In Home Assistant's language (English or French). | In English. |
-| **Best for** | Most owners, especially if you don't run MQTT. | Owners who already run MQTT (Zigbee2MQTT, Tasmota...), or who don't want to connect a GitHub account. |
+| **Pick it if** | You don't run MQTT | You already run MQTT (Zigbee2MQTT, Tasmota...), or don't want to connect a GitHub account |
+| **You need** | Home Assistant 2026.10 or later, a free GitHub account | An MQTT broker (the Mosquitto broker app) |
+| **Entity names** | In Home Assistant's language | In English |
+| **Robot updates** | Installed from Home Assistant | Announced in Home Assistant, installed from the robot's page |
+| **Joystick card** | Yes | No |
 
-Both give the same entities, follow the same safety rules and stay on your local network, with no cloud. The MQTT connection is not going away: if it already works for you, keep it.
+Both give the same entities, follow the same safety rules and stay on your local network. The MQTT connection is not going away: if it already works for you, keep it.
 
 > [!WARNING]
-> Use only one connection per robot. With both, Home Assistant shows the robot twice, as two devices, and the second set of entities gets ids ending in `_2` (`button.catwandconnect_stow_2`), which the ready-made dashboards and the automations below don't use. To switch, remove the old one first: for the MQTT connection, untick **Enabled** in the robot's Settings → Network → Home Assistant, then delete the device in Home Assistant; for the Native integration, delete its entry under **Settings → Devices & services → CatWandConnect**.
+> Use only one connection per robot, or Home Assistant shows it twice, with a second set of entities ending in `_2`.
+
+<details markdown="1">
+<summary>Switch from one connection to the other</summary>
+
+Remove the old one first:
+
+- **MQTT connection:** untick **Enabled** in the robot's Settings → Network → Home Assistant, then delete the device in Home Assistant.
+- **Native integration:** delete its entry under **Settings → Devices & services → CatWandConnect**.
+
+</details>
 
 ## Native integration
 
-The Native integration is installed from Home Assistant's own Marketplace (HACS, before Home Assistant 2026.11), as a custom repository: [`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect). It needs no broker and no extra user.
+[`vistorx/ha-catwandconnect`](https://github.com/vistorx/ha-catwandconnect) is installed from Home Assistant's own Marketplace (HACS, before Home Assistant 2026.11).
 
 ### Before you start
 
-- **Home Assistant 2026.10 or later**: **Settings → About** shows the version.
-- **A GitHub account** (free): Home Assistant asks you to connect one the first time you add a custom repository. It only reads public information.
-- **On Home Assistant 2026.10 only**: [HACS installed](https://hacs.xyz/docs/use/). From 2026.11 the Marketplace is built in, with nothing to install.
-- The robot **installed and on your Wi-Fi** ([Install the software](install.md)), on the same network as Home Assistant, with **firmware 0.2.0-beta.2 or later**: its Info page (Settings → Robot → Info) shows the version. To update it, see [Updating](install.md#updating-building-from-source).
-- An **administrator** account in Home Assistant.
+- An **administrator** account in Home Assistant, and **Home Assistant 2026.10 or later** (**Settings → About** shows the version).
+- A free **GitHub account**: Home Assistant asks for it the first time you add a custom repository, and only reads public information.
+- **On Home Assistant 2026.10 only**: [HACS installed](https://hacs.xyz/docs/use/).
+- The robot on the same network, with **firmware 0.2.0-beta.2 or later** (shown in its Settings → Info; [update it](install.md#updating-building-from-source) if needed).
 
 ### 1. Install the integration
 
@@ -94,45 +101,66 @@ The robot is added only once, even if it is discovered again; when it gets a new
 
 ### 3. Check its entities
 
-Go to **Settings → Devices & services → CatWandConnect**, then the robot's device. Its page lists these entities, named in Home Assistant's language:
+Go to **Settings → Devices & services → CatWandConnect**, then the robot's device. The main entities:
 
-| Entity | Type | What it does |
-|--------|------|--------------|
-| Stow | Button | Puts the wand away and releases the servos. Beats every other command. |
-| Horizontal position, Vertical position | Number (degrees) | Shows where each axis is. Setting a value moves the axis there at the Manual control speed, within the Travel limits. |
-| Speed | Number (10–100 %) | The speed slider of the robot's main screen: how fast the wand moves under Manual control, with the joystick card too. Moving it in Home Assistant moves it on every open page of the robot, and the other way round. Needs a firmware newer than 0.2.1 (MQTT) or an integration newer than 0.2.0. |
-| Horizontal maximum speed, Vertical maximum speed | Number (10–360 °/s) | The same setting as in the robot's Settings. A maximum at or below the minimum speed resets the minimum to a tenth of the new maximum. |
-| Activity | Sensor | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` or `playing` (shown as *Idle*, *Manual control*... on screen). |
-| Play session | Switch | On starts a Play session for the Session duration; off stops it and Stows. It shows on while a session runs, whether it was started from Home Assistant or from the robot's interface, and turns off by itself when the session ends. Refused, with a message saying why, until the robot is calibrated, and while it is stowing, calibrating or tuning a speed. |
-| Session duration | Number (1–60 min) | How long the next Play session lasts, the same value as on the robot's main screen. |
-| Play session end | Sensor (timestamp) | When the running Play session ends, shown as *in 7 minutes*: Home Assistant counts down by itself. Follows every session, started from Home Assistant or from the robot's interface. *Unknown* when no session runs. Needs an integration newer than 0.2.0. |
-| Play session | Event | Fires on each Play session event: `started`, `ended` (the Session duration is over), `stopped` (ended early) or `refused`, with the attributes `source` (`device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, or `stop_button` for the [Stop button](wiring.md#stop-button) on the robot, with the reason `stow`) and `reason` (for `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`; for `refused`: `busy`, `not_calibrated`, and for a Time slot `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`; its `source` is then `schedule`). The robot's Info → Journal shows the last 50. Integration 0.3.0 or later, with a firmware that has the journal; with an older firmware it isn't created. |
-| Sessions today | Sensor | How many Play sessions started since midnight. Unknown until the robot knows the time: the integration gives it Home Assistant's time when it connects. |
-| Schedule | Switch | The switch of the robot's [Schedule](features.md#play): off pauses every Time slot without deleting them (holidays, the cat at the vet). The slots themselves are set on the robot's page, in Settings → Schedule. |
-| Automatic sessions | Switch | Off refuses every session the robot would start by itself. Sessions started by hand, from Home Assistant or by your automations always go through. |
-| Next Play session | Sensor (timestamp) | When the next Time slot starts, shown as *in 3 hours*. *Unknown* when nothing will start or the robot doesn't know the time: the integration gives it Home Assistant's each time it connects, so after a power cut the Schedule goes on by itself. This sensor and the two switches need a firmware newer than 0.3.0-beta.3 and an integration newer than 0.2.0; with an older firmware they aren't created. |
-| Firmware | Update | The installed version and, when a newer one is out on the robot's Update channel, the latest version with what's new. Home Assistant then shows its usual update notification; **Install** downloads the right file and updates the robot (integration 0.2.0 or later). Refused during a Play session or a Calibration. |
+| Entity | What it does |
+|--------|--------------|
+| Play session | Switch. On starts a Play session, off stops it and Stows. If the robot refuses, a message says why. |
+| Session duration | How long the next Play session lasts, 1–60 min. |
+| Stow | Button. Puts the wand away, whatever the robot is doing. |
+| Speed | The speed slider of the robot's main screen. |
+| Schedule | Switch. Off pauses every Time slot, for the holidays. The slots are set on the robot's page. |
+| Next Play session | When the next Time slot starts. |
+| Firmware | Tells you when a new version is out, and **Install** updates the robot (not during a Play session or a Calibration). |
 
-Entities update within a second when someone uses the joystick or the robot's screen. When the robot is switched off or loses Wi-Fi, they show as unavailable, and come back by themselves when it returns. The device page also shows the robot's model, chip and firmware version, and a **Visit** link to its interface.
+Commands from Home Assistant follow the same limits as the phone. When the robot is off, its entities show as unavailable and come back by themselves.
 
-**When you change the robot's PIN**, Home Assistant asks for the new one: the robot shows at the top of **Settings → Devices & services** with **Reconfigure**. Click it and type the new PIN.
+**When you change the robot's PIN**, click **Reconfigure** at the top of **Settings → Devices & services** and type the new one.
 
-Commands from Home Assistant go through the same safety rules as the phone: Travel limits, speed limits and priorities. Nothing from Home Assistant can push the wand beyond its limits, and Stow can't be interrupted.
+<details markdown="1">
+<summary>The other entities, and the values for your automations</summary>
+
+| Entity | What it does |
+|--------|--------------|
+| Horizontal position, Vertical position | Where each axis is, in degrees. Setting a value moves the axis there, within the Travel limits. |
+| Horizontal maximum speed, Vertical maximum speed | The robot's own settings, 10–360 °/s. A value at or below the minimum speed resets the minimum to a tenth of it. |
+| Activity | `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` or `playing`. |
+| Play session end | When the running Play session ends, shown as *in 7 minutes*. *Unknown* when none runs. |
+| Sessions today | Play sessions started since midnight. |
+| Automatic sessions | Switch. Off refuses every session the robot would start by itself. Those started by hand, from Home Assistant or by your automations always go through. |
+| Play session (event) | Fires on each `started`, `ended`, `stopped` or `refused`, with a `source` and a `reason`. |
+
+The event's attributes:
+
+- **`source`**: `device_interface`, `home_assistant_mqtt`, `home_assistant_native`, `schedule`, or `stop_button` for the [Stop button](wiring.md#stop-button).
+- **`reason`** when `stopped`: `stop`, `stow`, `manual_control`, `calibration`, `speed_tuning`.
+- **`reason`** when `refused`: `busy`, `not_calibrated`, and for a Time slot `rest_time`, `daily_limit`, `quiet_hours`, `automatic_off`.
+
+Sessions today and Next Play session need the robot to know the time: the integration gives it when it connects.
+
+</details>
+
+<details markdown="1">
+<summary>An entity is missing? Versions needed</summary>
+
+An entity your versions don't have isn't created; it appears by itself after the update.
+
+| Entity | Robot firmware | Native integration |
+|--------|----------------|--------------------|
+| Firmware | 0.2.0-beta.4 or later | 0.2.0 or later |
+| Speed, Play session end | Any with the Native integration; 0.3.0-beta.1 or later over MQTT | Newer than 0.2.0 |
+| Play session event, Sessions today | 0.3.0-beta.1 or later | Newer than 0.2.0 |
+| Schedule, Automatic sessions, Next Play session | Newer than 0.3.0-beta.3 | Newer than 0.2.0 |
+
+</details>
 
 <!-- screenshot: Native integration, step 3 -->
 
 ## MQTT connection
 
-The robot talks to Home Assistant through **MQTT**, a small messaging service that runs next to Home Assistant (the *broker*). The robot sends its state to the broker and receives commands from it; Home Assistant reads and writes the same messages. Setting it up takes about 10 minutes:
+The robot and Home Assistant exchange messages through a small service that runs next to Home Assistant, the MQTT *broker*. About 10 minutes.
 
-1. [Check the prerequisites](#1-check-the-prerequisites)
-2. [Install the MQTT broker](#2-install-the-mqtt-broker)
-3. [Create a user for the robot](#3-create-a-user-for-the-robot)
-4. [Add the MQTT integration](#4-add-the-mqtt-integration)
-5. [Connect the robot](#5-connect-the-robot)
-6. [Find it in Home Assistant](#6-find-it-in-home-assistant)
-
-Already use MQTT (Zigbee2MQTT, Tasmota...)? Your broker and integration are ready: create a user (step 3) and go to [step 5](#5-connect-the-robot).
+Already use MQTT (Zigbee2MQTT, Tasmota...)? [Create a user](#3-create-a-user-for-the-robot), then go to [step 5](#5-connect-the-robot).
 
 ### 1. Check the prerequisites
 
@@ -199,22 +227,24 @@ The robot reconnects by itself after a power cut or a Home Assistant restart.
 
 ### 6. Find it in Home Assistant
 
-Go to **Settings → Devices & services → MQTT**, then **Devices**. The robot appears under its name, with the same entities as with the Native integration ([listed above](#3-check-its-entities)), named in English. The differences:
+Go to **Settings → Devices & services → MQTT**, then **Devices**. The robot appears under its name, with the [same entities](#3-check-its-entities), named in English.
 
-- Horizontal position and Vertical position go from 0 to 180°; the robot keeps the axis within its Travel limits.
-- A Play session the robot refuses (not calibrated, busy) flips the switch back off with no message; the Play session event fires `refused` with the reason, and the robot's Info → Journal shows it.
-- **Sessions today** stays unknown after the robot restarts until someone opens its page: over MQTT, the robot gets the time only from the phone's browser. **Next Play session** too, and the Schedule waits meanwhile: after a power cut, open the robot's page once.
-- Session duration is remembered once the robot is idle.
-- Play session end (`sensor.catwandconnect_play_session_end`) is worked out by Home Assistant: the robot has no clock, so it sends the time left when a session starts or ends, and Home Assistant adds it to its own time. Needs a firmware newer than 0.2.1.
-- **Firmware** (`update.catwandconnect_firmware`) shows the installed version and, once the robot's page has found a newer one for its Update channel, the latest version with a link to its release notes, so Home Assistant shows its usual update notification. It has no **Install** button: the robot can't download anything itself. Update from the robot's page (the **Update** button on its main screen, see [Updating](install.md#updating-building-from-source)) or with the Native integration. The latest version is known after someone opens the robot's page, and is forgotten when the robot restarts.
+**After a power cut, open the robot's page once**: over MQTT, the robot only gets the time from your phone. Until then the Schedule waits, and Sessions today and Next Play session are unknown.
 
-When the robot is switched off or loses Wi-Fi, its entities show as unavailable.
+<details markdown="1">
+<summary>What differs from the Native integration</summary>
+
+- **Positions** go from 0 to 180°; the robot stops at its Travel limits.
+- **A refused Play session** flips the switch back off with no message. The Play session event and the robot's Info → Journal give the reason.
+- **Firmware** has no **Install** button: update from the robot's page. It learns of a new version when someone opens that page, and forgets it when the robot restarts.
+
+</details>
 
 <!-- screenshot: MQTT connection, step 6 -->
 
 ## Add your camera (optional)
 
-If you have an IP camera aimed at the play area, Home Assistant can show it next to the robot's controls, like the robot's own page does (see [Camera](camera.md)). Home Assistant reaches the camera itself: the robot doesn't send its camera address to Home Assistant, and nothing goes through the robot.
+Home Assistant can show your IP camera next to the robot's controls. It reaches the camera itself: the robot doesn't share its [camera settings](camera.md).
 
 1. Add the camera to Home Assistant, if it isn't there yet: **Settings → Devices & services → Add integration**, then either your camera's brand (Reolink, TP-Link Tapo, ONVIF...), **MJPEG IP Camera** for an MJPEG address, or **Generic camera** for a still image address or an RTSP stream.
 2. Note its entity id on the integration's device page, for example `camera.living_room`.
@@ -222,22 +252,31 @@ If you have an IP camera aimed at the play area, Home Assistant can show it next
 
 ## Ready-made dashboards
 
-A control panel for the robot: a live view of your camera, a big Play session button (tap to start, tap again to stop) and its duration, Stow, the Activity and, during a session, when it ends, the Next Play session with the Schedule and Automatic sessions switches, the speed slider, each axis's position and maximum speed, and a **Robot page** button that opens the robot's own page. A long press on any of its cards opens the robot's page too. There is one for each connection. The Native integration's adds the joystick card that comes with the integration; the MQTT connection's uses only built-in cards.
+One panel with everything: Play session, Stow, the Schedule, the speed, the positions and your camera. A **Robot page** button, or a long press on most cards, opens the robot's own page.
 
 1. Go to **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it, for example "Cat wand", and open it.
 2. Click the pencil (**Edit dashboard**), then the three dots → **Raw configuration editor**.
-3. Replace everything with the YAML for your connection below.
-4. Replace every `http://catwandconnect.local/` with your robot's address (find and replace in the editor), then **Save**. The address is on the robot's page, in **Settings → Network → Wi-Fi**: for example `http://catwandconnect-3f9a.local/` with the default name. Robots set up before version 0.2.1 keep `http://catwandconnect.local/`: nothing to replace. This address is what the **Robot page** button and the long presses open; the device page in Home Assistant also has a **Visit** link to it.
-5. The **Camera** card shows `camera.cat_play_area`, an example: replace it with your camera's entity id ([Add your camera](#add-your-camera-optional)), or delete the card (its five lines, from `- type: picture-entity`) if you have no camera.
-6. With a robot firmware up to 0.3.0-beta.3, also delete the *Next Play session*, *Schedule* and *Automatic sessions* cards: that firmware has no Schedule.
+3. Replace everything with the YAML for your connection, below.
+4. Replace every `http://catwandconnect.local/` with your robot's address, shown on its page in **Settings → Network → Wi-Fi**.
+5. Replace `camera.cat_play_area` with [your camera](#add-your-camera-optional), or delete that card (its five lines, from `- type: picture-entity`).
+6. Click **Save**.
 
-On a phone, the sections stack: Play session first, then the positions and speeds. To add the cards to an existing dashboard instead, copy only the three `- type: grid` sections into one of its sections views.
+<details markdown="1">
+<summary>Older firmware, renamed robot, existing dashboard</summary>
 
-**Renamed robot?** The ids below are those of a robot with the default name. Entity ids follow the robot's name: for a robot named "CatWandConnect salon", replace every `catwandconnect_` with `catwandconnect_salon_` (find and replace in the editor). The exact ids are on the device page under **Settings → Devices & services**, then **CatWandConnect** or **MQTT**.
+- **Robot firmware up to 0.3.0-beta.3:** delete the *Next Play session*, *Schedule* and *Automatic sessions* cards. That firmware has no Schedule.
+- **Renamed robot:** entity ids follow its name. For "CatWandConnect salon", replace every `catwandconnect_` with `catwandconnect_salon_`. The exact ids are on the device page.
+- **Existing dashboard:** copy only the three `- type: grid` sections into one of its sections views.
+- **Robot added with integration 0.1.0, in another language than English:** its ids are in that language, and the cards show "Entity not available". Remove the robot from **Settings → Devices & services → CatWandConnect** and add it again.
+
+</details>
 
 ### Native integration dashboard
 
 ![The Native integration dashboard: Play session, Session duration and Stow, the joystick card, positions and maximum speeds (before the Speed slider was added)](../media/screenshots/ha-dashboard-native.png)
+
+<details markdown="1">
+<summary>Show the YAML to copy (Native integration)</summary>
 
 <!-- ha-dashboard-native -->
 ```yaml
@@ -395,13 +434,16 @@ views:
               url_path: http://catwandconnect.local/
 ```
 
-The joystick works like the one on the robot's page: hold and drag, the wand follows; let go, it stops. It comes with the integration (0.1.1 or later): nothing to add under *Resources*. If it shows "Custom element doesn't exist", reload the page (pull down in the app) after updating. The position sliders go from one Travel limit to the other.
+</details>
 
-**Added the robot with integration 0.1.0, in another language than English?** Its ids are in that language (`switch.catwandconnect_session_de_jeu`) and the cards show "Entity not available". Either remove the robot from **Settings → Devices & services → CatWandConnect** and add it again (0.1.1 and later always use the English ids), or replace the ids in the YAML with yours from the device page.
+The joystick card comes with the integration (0.1.1 or later). If it shows "Custom element doesn't exist", reload the page (pull down in the app).
 
 ### MQTT connection dashboard
 
 ![The MQTT connection dashboard: Play session, Session duration and Stow, positions and maximum speeds (before the Speed slider was added)](../media/screenshots/ha-dashboard-mqtt.png)
+
+<details markdown="1">
+<summary>Show the YAML to copy (MQTT connection)</summary>
 
 <!-- ha-dashboard -->
 ```yaml
@@ -557,7 +599,7 @@ views:
               url_path: http://catwandconnect.local/
 ```
 
-The position sliders go from 0 to 180°; the robot stops at its Travel limits. A **Firmware** badge appears next to Activity when a new version is available; tap it for the release notes. The joystick card comes with the Native integration only; with the MQTT connection, move the wand with the sliders or from the robot's page.
+</details>
 
 ## Automations
 
@@ -614,7 +656,7 @@ actions:
         The cat wand refused to play ({{ trigger.to_state.attributes.reason }}).
 ```
 
-Entity ids follow the robot's name: `button.catwandconnect_stow` by default, `button.catwandconnect_salon_stow` for a robot named "CatWandConnect salon". They are the same with both connections; ids ending in `_2` mean the robot is connected twice (see [Choose your connection](#choose-your-connection)). Automations on the Activity use its states `idle`, `manual`, `stowing`, `calibrating`, `tuning_speed` and `playing`, whatever language Home Assistant shows them in. An event entity's state is the time of its last event: trigger on any change and test `event_type`, so two refusals in a row both count.
+On a renamed robot, adapt the entity ids: `button.catwandconnect_salon_stow` for "CatWandConnect salon". In your own automations on the Play session event, trigger on any change and test `event_type`, as above: its state is only the time of the last event.
 
 ## Troubleshooting
 
@@ -622,7 +664,7 @@ Entity ids follow the robot's name: `button.catwandconnect_stow` by default, `bu
 
 | Problem | What to check |
 |---------|---------------|
-| The robot isn't under *Discovered* | Add it by hand: **Add integration → CatWandConnect**, with its IP address (on its Info page) or `.local` name. Discovery uses mDNS, which doesn't cross networks: if Home Assistant and the robot are on different VLANs or subnets (an IoT network, a guest Wi-Fi), add it by IP and give the robot a fixed address in your router (a *DHCP reservation*), or turn on an mDNS reflector in the router. On Home Assistant Container, discovery needs host networking; in a virtual machine, a bridged network adapter (not NAT). A robot you have already added never shows there again. To see whether Home Assistant hears the robot, turn on **Enable debug logging** on the CatWandConnect integration page and restart it: each announcement adds a line *Robot … announced at …* to the log. |
+| The robot isn't under *Discovered* | Add it by hand: **Add integration → CatWandConnect**, with its IP address (on its Info page). If Home Assistant and the robot are on different networks (an IoT or guest Wi-Fi), also reserve that address in your router. Home Assistant Container needs host networking to discover the robot, and a virtual machine a bridged network adapter. A robot already added never shows there again. |
 | *CatWandConnect* isn't in **Add integration** | The integration isn't installed, or Home Assistant waits for a restart ([step 1](#1-install-the-integration)): open **Settings → Marketplace** (HACS before Home Assistant 2026.11) and check it shows as installed. Then refresh the browser page. |
 | *This robot's firmware is too old for the integration* | The robot runs a firmware older than 0.2.0-beta.2. [Update it](install.md#updating-building-from-source), then add it again. |
 | Can't reach the robot | The robot is on, on the same network as Home Assistant, and its interface opens in a browser at the address you typed. |
@@ -642,7 +684,7 @@ For a bug report, add the integration's diagnostics: on the robot's device page,
 | Entities unavailable | The robot is off or off Wi-Fi. They come back within a minute of it reconnecting. |
 | Play session switch flips back off | The robot is not calibrated yet, or it is stowing, calibrating or tuning a speed. Calibrate it from its main screen. |
 
-The robot's MQTT topics are documented in the [Device API](api.md#home-assistant-mqtt). Home Assistant's device page has a **Visit** link to the robot's interface (MQTT discovery only allows one link per device, so it can't point to the Help page directly).
+The robot's MQTT topics are documented in the [Device API](api.md#home-assistant-mqtt).
 
 ### Still stuck?
 
