@@ -29,7 +29,7 @@ Le robot peut chercher sur ton réseau les caméras qui parlent **ONVIF**, un st
 <details markdown="1">
 <summary>Ce que tu peux choisir, et pourquoi certains flux sont grisés</summary>
 
-- **Les flux vidéo** demandent une carte avec PSRAM. Avec une autre carte, seul un instantané qui ne demande pas d'identifiant convient.
+- **Les flux RTSP** demandent un ESP32-S3 avec PSRAM. Sans PSRAM, seul un instantané qui ne demande pas d'identifiant convient.
 - **Les flux H.265 sont inutilisables.** Dans l'application de la caméra, choisis H.264 pour ce flux, ou prends le flux secondaire.
 - **Ta caméra n'est pas dans la liste ?** Tape son adresse IP (dans son application ou ta box) et touche **Interroger cette adresse**. Ajoute le port si tu le connais, comme `192.168.1.50:8000`.
 - **L'identifiant** n'est envoyé qu'à la caméra que tu as choisie, et n'est enregistré que quand tu touches **Enregistrer**.
@@ -99,7 +99,7 @@ Utilise l'adresse IP de la caméra et donne-lui une adresse fixe dans ta box (un
 > [!WARNING]
 > Le RTSP est **expérimental** : il n'a été essayé qu'avec des serveurs de test, jamais avec une vraie caméra. La tienne marchera peut-être, ou pas. Dans les deux cas, [dis-le-nous](#dis-nous-si-ça-marche) : c'est comme ça qu'on l'améliore.
 
-Sur une [carte avec PSRAM](bom.fr.md#quelle-carte-), le robot ouvre le flux RTSP de la caméra et transmet sa vidéo telle quelle à ton téléphone, sans la convertir. C'est donc la caméra qui décide de ce qui marche :
+Sur un [ESP32-S3 avec PSRAM](bom.fr.md#quelle-carte-), le robot ouvre le flux RTSP de la caméra et transmet sa vidéo telle quelle à ton téléphone, sans la convertir. C'est donc la caméra qui décide de ce qui marche :
 
 - **Du H.264, pas du H.265.** La plupart des navigateurs ne savent pas afficher le H.265 (aussi appelé HEVC, ou encodage « smart » ou « + »). Choisis H.264 dans l'appli de la caméra.
 - **Le deuxième flux est souvent le meilleur choix.** Les caméras ont en général un flux principal (grand) et un deuxième, appelé secondaire, sub ou basse qualité. Il démarre plus vite, supporte un Wi-Fi plus faible, et il est souvent en H.264 quand le principal ne l'est pas.
@@ -165,7 +165,7 @@ Si ça marche, dis-nous aussi la marque et le modèle. En attendant, configure l
 | **Rechercher des caméras** ne trouve rien | Vérifie que la caméra est sur le même réseau Wi-Fi (pas un réseau invité) et que l'ONVIF est activé dans son application, puis tape son adresse IP et touche **Interroger cette adresse**. Toujours rien : configure-la [à la main](#à-la-main). |
 | La caméra refuse l'identifiant pendant la recherche | Utilise son compte ONVIF si son application en a un. Beaucoup de caméras bloquent les connexions quelques minutes après plusieurs erreurs. |
 | *L'image de la caméra ne se charge pas* | Ouvre l'adresse dans le navigateur du même téléphone. Pas d'image non plus : l'adresse est fausse ou la caméra est éteinte. Loin de chez toi : il faut que [le robot relaie l'image](#via-le-robot-ou-directement-depuis-la-caméra). |
-| *La caméra refuse l'identifiant du robot* | Saisis de nouveau le nom d'utilisateur et le mot de passe dans Réglages → Matériel → Caméra. |
+| *La caméra refuse l'identifiant du robot* | Saisis de nouveau le nom d'utilisateur et le mot de passe dans Réglages → Matériel → Caméra. Pour ne pas bloquer ton compte sur la caméra, le robot ne retente pas un identifiant refusé avant 30 minutes, ou avant que tu l'enregistres de nouveau. |
 | *Le robot n'arrive pas à joindre la caméra* | Vérifie que la caméra est allumée et que son adresse et son port sont justes. La page continue d'essayer toute seule. |
 | *La réponse de la caméra n'est pas une image* | L'adresse donne une page web, ou son chemin est faux : vérifie-le (par exemple `/stream` ou `/capture`) et le type d'image. |
 | *Cette caméra envoie du H.265* | Choisis H.264 dans l'appli de la caméra, ou utilise l'adresse de son deuxième flux. Voir [Caméras RTSP](#caméras-rtsp). |
@@ -177,4 +177,4 @@ Si ça marche, dis-nous aussi la marque et le modèle. En attendant, configure l
 | L'image s'affiche sur un téléphone mais pas sur un autre | Sans le relais, beaucoup de caméras bon marché ne servent qu'un téléphone à la fois : ferme la page sur l'autre, ou passe par [go2rtc](#autre-solution--go2rtc). |
 | L'image ne bouge jamais | L'adresse donne un instantané : choisis **Instantané (JPEG, chaque seconde)**. |
 | Un instantané affiche parfois une erreur | La caméra met du temps à répondre : utilise son flux MJPEG si elle en a un. |
-| Les réglages refusent l'adresse ou l'identifiant | Une adresse `rtsp://` demande une carte avec PSRAM ; sans elle, vois [go2rtc](#autre-solution--go2rtc). Un identifiant aussi, avec une adresse `http://` ou `rtsp://`. |
+| Les réglages refusent l'adresse ou l'identifiant | Une adresse `rtsp://` demande un ESP32-S3 avec PSRAM ; sinon, vois [go2rtc](#autre-solution--go2rtc). Un identifiant demande une carte avec PSRAM, avec une adresse `http://` ou `rtsp://`. |

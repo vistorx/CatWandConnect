@@ -222,6 +222,24 @@ size_t Dechunker::feed(const char* in, size_t n, char* out) {
   return produced;
 }
 
+bool mayWantLogin(const ResponseHead& head) {
+  return head.status == 403 || (head.status == 200 && startsWithNoCase(head.contentType, 0, "text/html"));
+}
+
+void RefusedLogin::refused(const std::string& address, const std::string& user, const std::string& password, uint32_t nowMs) {
+  address_ = address;
+  user_ = user;
+  password_ = password;
+  at_ = nowMs;
+}
+
+bool RefusedLogin::holds(const std::string& address, const std::string& user, const std::string& password, uint32_t nowMs) {
+  if (user_.empty() || address_ != address || user_ != user || password_ != password) return false;
+  if (nowMs - at_ < kHoldMs) return true;
+  forget();
+  return false;
+}
+
 bool ViewerSlots::acquire() {
   int used = used_.load();
   while (used < max_) {

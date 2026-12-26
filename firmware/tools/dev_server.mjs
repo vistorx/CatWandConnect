@@ -117,7 +117,7 @@ const cameraRelayed = () => RELAY_AVAILABLE && canRelay(camera.address)
   && (camera.relay || !!camera.user || isRtsp(camera.address));
 // As GET /api/camera: never the login, only whether one is saved.
 const cameraView = () => ({ address: camera.address, mode: camera.mode, relay: camera.relay,
-  credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
+  credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, rtspAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
 // The address's host and port as lib/camera reads them, null when it has none.
 function cameraHost(address) {
   const authority = (/^(?:https?|rtsp):\/\/([^/?#]*)/i.exec(address) || ['', ''])[1].replace(/^.*@/, '');

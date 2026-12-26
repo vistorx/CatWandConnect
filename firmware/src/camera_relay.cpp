@@ -48,6 +48,9 @@ constexpr uint32_t kFillWaitMs = 5;
 
 camera::ViewerSlots slots(camera::kMaxViewers);
 
+std::mutex refusedMutex;
+camera::RefusedLogin refusedLogin;
+
 // What the relay task found out about the camera's answer. The web server's
 // task reads it; only the relay task writes it, before setting `phase`.
 enum Phase : int { kWaiting, kStreaming, kFailed };
@@ -142,8 +145,8 @@ class RelayResponse : public AsyncWebServerResponse {
       return 0;
     }
     // On an ack the camera's next bytes are often about to come; on a poll the
-    // camera is slow, don't wait.
-    if (session_->phase == kStreaming && !somethingToSend(len > 0 ? kFillWaitMs : 0)) {
+    // camera is slow, don't wait. Nor for RTSP: wake() calls when they are there.
+    if (session_->phase == kStreaming && !somethingToSend(len > 0 && !session_->pcb ? kFillWaitMs : 0)) {
       owed_ += len;
       return 0;
     }
@@ -188,13 +191,13 @@ class RelayResponse : public AsyncWebServerResponse {
   size_t owed_ = 0;  // acknowledged bytes not passed on yet
 };
 
-#if SOC_SPIRAM_SUPPORTED
+#if CWC_CAMERA_RTSP
 
 // Has the web server's task look at the buffer now. By itself it only does on
 // the phone's acks and every half second: between two small H.264 pictures
 // there is nothing left to acknowledge, and the image would come in jerks.
-// This raises the connection's own half-second event early, the way lwIP
-// does: on its thread, and only while the connection is still there.
+// This raises the connection's own half-second event early, holding lwIP's
+// lock as lwIP does, and only while the connection is still there.
 struct WakeCall {
   tcpip_api_call_data base;  // first: lwIP hands this back
   tcp_pcb* pcb;
@@ -334,7 +337,8 @@ bool ask(WiFiClient& client, Session& session, const camera::Target& target, cam
     // Some cameras refuse, or show a login page, without asking properly:
     // they get a Basic login once.
     const bool again = head.status == 401 ? auth.challenged(head.authenticate)
-                                          : auth.scheme() == camera::Authenticator::Scheme::None && auth.challenged({});
+                                          : camera::mayWantLogin(head) &&
+                                                auth.scheme() == camera::Authenticator::Scheme::None && auth.challenged({});
     if (again && i + 1 < kMaxRequests) continue;
     char what[80];
     snprintf(what, sizeof what, "camera answered %d (%s), login: %s", head.status, camera::relayErrorName(error),
@@ -370,7 +374,7 @@ void relay(const std::shared_ptr<Session>& session, const camera::Target& target
 
 // --- RTSP ---------------------------------------------------------------------
 
-#if SOC_SPIRAM_SUPPORTED  // the ESP32-C3 can't have PSRAM: no relay there
+#if CWC_CAMERA_RTSP
 
 // What was already logged, for every image: the page tries again and again.
 std::mutex stageMutex;
@@ -440,16 +444,33 @@ void relayRtsp(Session& session, const camera::Target& target) {
 
 #endif
 
+// Its own function: vTaskDelete() never returns, so nothing in the task's own
+// body is ever freed.
+void showImage(const std::shared_ptr<Session>& session) {
+  const camera::Camera& cam = session->cam;
+  camera::Target target;
+  if (!camera::parseTarget(cam.address, target)) {
+    fail(*session, camera::RelayError::NotRelayed);
+  } else if (!target.rtsp) {
+    relay(session, target);
+  } else {
+#if CWC_CAMERA_RTSP
+    relayRtsp(*session, target);
+#else
+    fail(*session, camera::RelayError::NotRelayed);
+#endif
+  }
+  if (session->phase == kFailed && session->error == camera::RelayError::Auth && cam.hasCredentials()) {
+    std::lock_guard<std::mutex> guard(refusedMutex);
+    refusedLogin.refused(cam.address, cam.user, cam.password, millis());
+  }
+}
+
 void relayTask(void* arg) {
   auto* holder = static_cast<std::shared_ptr<Session>*>(arg);
   std::shared_ptr<Session> session = std::move(*holder);
   delete holder;
-  camera::Target target;
-  if (!camera::parseTarget(session->cam.address, target)) fail(*session, camera::RelayError::NotRelayed);
-  else if (!target.rtsp) relay(session, target);
-#if SOC_SPIRAM_SUPPORTED
-  else relayRtsp(*session, target);
-#endif
+  showImage(session);
   slots.release();
   session.reset();
   vTaskDelete(nullptr);
@@ -458,6 +479,13 @@ void relayTask(void* arg) {
 }  // namespace
 
 bool CameraRelay::supported() { return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0; }
+
+bool CameraRelay::rtspSupported() { return CWC_CAMERA_RTSP && supported(); }
+
+void CameraRelay::cameraSaved() {
+  std::lock_guard<std::mutex> guard(refusedMutex);
+  refusedLogin.forget();
+}
 
 void CameraRelay::begin(AsyncWebServer& server, std::function<camera::Camera()> camera) {
   camera_ = std::move(camera);
@@ -469,6 +497,13 @@ void CameraRelay::handle(AsyncWebServerRequest* request) {
   if (!camera::relayed(cam, supported())) {
     sendError(request, camera::RelayError::NotRelayed);
     return;
+  }
+  {
+    std::lock_guard<std::mutex> guard(refusedMutex);
+    if (refusedLogin.holds(cam.address, cam.user, cam.password, millis())) {
+      sendError(request, camera::RelayError::Auth);
+      return;
+    }
   }
   if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < kMinInternalFree || !slots.acquire()) {
     sendError(request, camera::RelayError::Busy);

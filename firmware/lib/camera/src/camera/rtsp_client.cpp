@@ -194,9 +194,12 @@ void RtspClient::message(const RtspMessage& m) {
     sendAgain(pending_);
     return;
   }
+  // OPTIONS is open on most cameras: its answer says nothing about the login,
+  // unless the camera had just asked for it.
+  const bool judged = step != Step::Options || askedLogin_;
   askedLogin_ = false;
   if (m.status == 403) return problem(RelayError::Auth, std::string(stepName(step)) + " 403, refused");
-  if (m.status < 300) auth_.accepted();
+  if (m.status < 300 && judged) auth_.accepted();
   if (!m.session.empty() && sendable(m.session)) {
     session_ = m.session;
     sessionTimeout_ = m.sessionTimeout;

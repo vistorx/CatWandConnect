@@ -350,7 +350,7 @@ ReadError readCamera(const camera::Target& service, const Login& login, const To
 Authorizer httpAuthorizer(std::function<uint32_t()> random) {
   return [random](const std::string& challenge, const std::string& method, const std::string& path, const Login& login) {
     camera::Authenticator auth(login.user, login.password);
-    if (!auth.challenged({challenge})) return std::string();
+    if (!auth.challenged({challenge}) || auth.scheme() != camera::Authenticator::Scheme::Digest) return std::string();
     char cnonce[17];
     snprintf(cnonce, sizeof cnonce, "%08x%08x", unsigned(random()), unsigned(random()));
     // The whole header line: only its value is wanted here.

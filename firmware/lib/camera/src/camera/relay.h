@@ -62,6 +62,28 @@ int relayErrorStatus(RelayError error);        // its HTTP status
 // or multipart type), camera_auth (401/403) or camera_bad_response.
 RelayError classify(const ResponseHead& head);
 
+// Whether an answer other than a 401 may still be a camera asking for the
+// login its own way: a plain 403, or a web page instead of the image. Not a
+// 404 or a busy camera: those must not get a login in clear.
+bool mayWantLogin(const ResponseHead& head);
+
+// The login the camera refused. Pages try again by themselves, and cameras
+// lock an account after a few wrong logins: it isn't sent again until the
+// owner saves the camera, or for kHoldMs (it may have been changed on the
+// camera). Not thread safe.
+class RefusedLogin {
+ public:
+  static constexpr uint32_t kHoldMs = 30 * 60 * 1000;
+
+  void refused(const std::string& address, const std::string& user, const std::string& password, uint32_t nowMs);
+  bool holds(const std::string& address, const std::string& user, const std::string& password, uint32_t nowMs);
+  void forget() { *this = RefusedLogin(); }
+
+ private:
+  std::string address_, user_, password_;  // no user: nothing refused
+  uint32_t at_ = 0;
+};
+
 // Removes the chunked transfer framing from a camera's answer, so the relay
 // passes on the bytes the camera meant (its own response is chunked again).
 class Dechunker {

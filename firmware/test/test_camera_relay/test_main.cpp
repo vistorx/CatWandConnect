@@ -173,6 +173,39 @@ void test_viewers_are_capped() {
   TEST_ASSERT_EQUAL(0, slots.inUse());
 }
 
+void test_only_a_camera_that_may_want_it_gets_an_unasked_login() {
+  ResponseHead head;
+  head.status = 403;
+  TEST_ASSERT_TRUE(mayWantLogin(head));
+  head.status = 200;
+  head.contentType = "Text/HTML; charset=utf-8";
+  TEST_ASSERT_TRUE(mayWantLogin(head));
+  head.contentType = "image/jpeg";
+  TEST_ASSERT_FALSE(mayWantLogin(head));
+  head.contentType = "text/html";
+  for (int status : {0, 302, 404, 500, 503}) {
+    head.status = status;
+    TEST_ASSERT_FALSE(mayWantLogin(head));
+  }
+}
+
+void test_a_refused_login_is_held_back() {
+  RefusedLogin login;
+  TEST_ASSERT_FALSE(login.holds("http://c/", "", "", 0));
+  const uint32_t at = 0xFFFFFF00u;  // across the clock's wrap
+  login.refused("http://c/", "cat", "wrong", at);
+  TEST_ASSERT_TRUE(login.holds("http://c/", "cat", "wrong", at + 5000));
+  // Another password, user or address is another try.
+  TEST_ASSERT_FALSE(login.holds("http://c/", "cat", "right", at + 5000));
+  TEST_ASSERT_FALSE(login.holds("http://c/", "dog", "wrong", at + 5000));
+  TEST_ASSERT_FALSE(login.holds("http://d/", "cat", "wrong", at + 5000));
+  TEST_ASSERT_TRUE(login.holds("http://c/", "cat", "wrong", at + RefusedLogin::kHoldMs - 1));
+  TEST_ASSERT_FALSE(login.holds("http://c/", "cat", "wrong", at + RefusedLogin::kHoldMs));
+  login.refused("http://c/", "cat", "wrong", at);
+  login.forget();  // the owner saved the camera
+  TEST_ASSERT_FALSE(login.holds("http://c/", "cat", "wrong", at + 1));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_relay_reaches_the_cameras_host_port_and_path);
@@ -187,5 +220,7 @@ int main() {
   RUN_TEST(test_a_chunked_answer_split_anywhere_decodes_the_same);
   RUN_TEST(test_a_garbled_chunk_size_stops_the_relay);
   RUN_TEST(test_viewers_are_capped);
+  RUN_TEST(test_only_a_camera_that_may_want_it_gets_an_unasked_login);
+  RUN_TEST(test_a_refused_login_is_held_back);
   return UNITY_END();
 }

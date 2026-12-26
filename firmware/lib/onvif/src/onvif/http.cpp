@@ -37,10 +37,10 @@ std::string getText(const camera::Target& target) {
 bool ResponseReader::feed(const char* data, size_t size) {
   if (done_ || failed_) return true;
   if (headDone_) return feedBody(data, size);
-  const size_t before = head_.size();
+  size_t from = head_.size() > 3 ? head_.size() - 3 : 0;  // where the blank line can start
   head_.append(data, size);
   while (!headDone_) {
-    size_t end = head_.find("\r\n\r\n", before > 3 && head_.size() > before ? before - 3 : 0);
+    size_t end = head_.find("\r\n\r\n", from);
     if (end == std::string::npos) {
       if (head_.size() > kMaxHead) failed_ = true;
       return failed_;
@@ -53,11 +53,9 @@ bool ResponseReader::feed(const char* data, size_t size) {
     }
     if (response_.status >= 100 && response_.status < 200) {  // 100 Continue: the answer follows
       response_ = HttpResponse{};
-      head_ = rest;
-      if (head_.empty()) return false;
-      std::string again;
-      again.swap(head_);
-      return feed(again.data(), again.size());
+      head_ = std::move(rest);
+      from = 0;
+      continue;
     }
     headDone_ = true;
     if (headOnly_ || left_ == 0) {

@@ -235,7 +235,6 @@ void Authenticator::accepted() {
 Authenticator Authenticator::fork() {
   Authenticator copy = *this;
   copy.sent_ = false;
-  copy.proven_ = challenge_.scheme != Scheme::None;
   copy.renewals_ = 0;
   ++count_;
   return copy;

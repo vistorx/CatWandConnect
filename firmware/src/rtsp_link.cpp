@@ -246,8 +246,13 @@ camera::RelayError showRtsp(const camera::Target& target, const std::string& use
     host.log(StageLog::Problem, "memory", "not enough memory for one more image");
     return RelayError::Busy;
   };
+  auto refused = [&host] {
+    host.log(StageLog::Problem, "login", "the camera hangs up on the login: taken as refused");
+    return RelayError::Auth;
+  };
   if (!memory.reader || !memory.picture) return noMemory();
   camera::Authenticator auth(user, password);
+  bool reconnected = false;
   const uint32_t hash = hashOf(target);
   bool udp = udpCamera == hash;
   for (int i = 0; i < kMaxConnections && !host.cancelled(); ++i) {
@@ -292,10 +297,16 @@ camera::RelayError showRtsp(const camera::Target& target, const std::string& use
     if (host.cancelled()) return RelayError::None;
     switch (client.end()) {
       case RtspClient::End::UseUdp: udp = true; break;
-      case RtspClient::End::Reconnect: break;
+      case RtspClient::End::Reconnect:
+        // Once only: a camera that hangs up on the login again refuses it, and
+        // may lock the account after a few more.
+        if (reconnected) return refused();
+        reconnected = true;
+        break;
       default:
         if (udp && udpCamera == hash) udpCamera = 0;  // perhaps TCP again, next time
-        return client.error() == RelayError::None ? RelayError::Unreachable : client.error();
+        if (client.error() != RelayError::None && client.error() != RelayError::Unreachable) return client.error();
+        return reconnected && !auth.proven() ? refused() : RelayError::Unreachable;
     }
     auth = auth.fork();
   }

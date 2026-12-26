@@ -394,7 +394,7 @@ La clé n'est jamais renvoyée, ni écrite dans le journal, ni mise dans le rapp
 L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'image derrière le joystick ([Caméra](camera.fr.md)), avec l'identifiant facultatif de la caméra. Sur une carte avec PSRAM, le robot relaie l'image (le relais de la caméra, plus bas) ; sinon le navigateur la charge directement depuis la caméra. `GET /api/camera` (sans PIN : l'écran principal en a besoin) renvoie :
 
 ```json
-{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "relayed": true}
+{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "rtspAvailable": true, "relayed": true}
 ```
 
 | Champ | Signification |
@@ -403,7 +403,8 @@ L'adresse de la caméra : une caméra IP dont l'interface du robot affiche l'ima
 | `mode` | `stream` : un flux MJPEG, affiché tel quel, ou une caméra RTSP (toujours `stream`). `snapshot` : une image JPEG, rechargée environ chaque seconde. |
 | `relay` | Le choix du propriétaire : afficher l'image via le robot (activé par défaut). |
 | `credentials` | Si un identifiant de caméra (nom d'utilisateur et mot de passe) est enregistré. L'identifiant lui-même n'est jamais renvoyé. |
-| `relayAvailable` | Si cette carte peut relayer : elle a de la PSRAM. Sans elle, pas de relais, d'identifiant ni de `rtsp://`. |
+| `relayAvailable` | Si cette carte peut relayer : elle a de la PSRAM. Sans elle, ni relais ni identifiant. |
+| `rtspAvailable` | Si elle peut relayer les caméras `rtsp://` : un ESP32-S3 avec PSRAM. |
 | `relayed` | Si la page charge l'image depuis `GET /api/camera/stream` : la carte peut relayer, l'adresse est en `http://` ou `rtsp://`, et le relais est activé (un identifiant ou `rtsp://` l'active toujours). Sinon elle charge `address` elle-même. |
 
 Toute personne qui peut ouvrir la page du robot peut lire l'adresse, jamais l'identifiant. L'adresse est une donnée personnelle : le rapport de diagnostic masqué l'affiche comme `<camera>`, son hôte comme `<camera-host>` et le nom d'utilisateur comme `<camera-user>` ; le mot de passe n'est jamais dans le rapport. Le robot ne les écrit jamais dans son log et ne les envoie pas à Home Assistant.
@@ -421,7 +422,7 @@ Pour une caméra `rtsp://`, le robot ouvre son flux RTSP (RTP sur TCP, ou sur UD
 
 La réponse peut mettre jusqu'à 20 s environ à commencer, le temps que le robot attende une image clé. Expérimental : testé seulement avec des serveurs de test.
 
-- **Erreurs :** `404 camera_not_relayed` (pas de caméra, ou `relayed` vaut `false`), `503 camera_busy` (deux images déjà relayées, ou le robot manque de mémoire), `502 camera_auth` (la caméra a répondu 401 ou 403 : mauvais identifiant), `502 camera_unreachable` (pas de connexion, ou pas de réponse en 3 s), `502 camera_bad_response` (un autre statut, ou pas une image). Pour `rtsp://` aussi `502 camera_h265` (la caméra envoie du H.265), `502 camera_codec` (une autre vidéo que le robot ne sait pas transmettre, ou aucune), `502 camera_silent` (la caméra a accepté, puis aucune image utilisable n'est arrivée) et `502 camera_too_large` (ses images dépassent 512 Ko).
+- **Erreurs :** `404 camera_not_relayed` (pas de caméra, ou `relayed` vaut `false`), `503 camera_busy` (deux images déjà relayées, ou le robot manque de mémoire), `502 camera_auth` (la caméra a refusé l'identifiant ; le robot ne le renvoie ensuite qu'après un `PUT /api/camera`, ou 30 minutes plus tard), `502 camera_unreachable` (pas de connexion, ou pas de réponse en 3 s), `502 camera_bad_response` (un autre statut, ou pas une image). Pour `rtsp://` aussi `502 camera_h265` (la caméra envoie du H.265), `502 camera_codec` (une autre vidéo que le robot ne sait pas transmettre, ou aucune), `502 camera_silent` (la caméra a accepté, puis aucune image utilisable n'est arrivée) et `502 camera_too_large` (ses images dépassent 512 Ko).
 
 #### Recherche de caméras
 

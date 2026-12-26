@@ -29,7 +29,7 @@ The robot can look for the cameras that speak **ONVIF**, a standard of IP camera
 <details markdown="1">
 <summary>What you can choose, and why some streams are greyed out</summary>
 
-- **Video streams** need a board with PSRAM. On another board, only a snapshot that asks for no login can be used.
+- **RTSP streams** need an ESP32-S3 with PSRAM. On a board without PSRAM, only a snapshot that asks for no login can be used.
 - **H.265 streams can't be used.** In the camera's app, choose H.264 for this stream, or use the secondary stream.
 - **Your camera isn't in the list?** Type its IP address (see its app or your router) and tap **Ask this address**. Add the port if you know it, like `192.168.1.50:8000`.
 - **The login** goes only to the camera you picked, and is saved only when you tap **Save**.
@@ -99,7 +99,7 @@ Use the camera's IP address and give it a fixed address in your router (a *DHCP 
 > [!WARNING]
 > RTSP is **experimental**: it has only been tried with test servers, never with a real camera. Yours may work or not. Either way, [tell us](#tell-us-how-it-goes): that is how it gets better.
 
-On a [board with PSRAM](bom.md#which-board), the robot opens the camera's RTSP stream and passes its video on to your phone as it is, without converting it. So the camera decides what works:
+On an [ESP32-S3 with PSRAM](bom.md#which-board), the robot opens the camera's RTSP stream and passes its video on to your phone as it is, without converting it. So the camera decides what works:
 
 - **H.264, not H.265.** Most browsers can't show H.265 (also called HEVC, or "smart" or "+" encoding). Choose H.264 in the camera's app.
 - **The second stream is often the better one.** Cameras usually have a main stream (large) and a second one, called sub, secondary or low quality. It starts faster, copes with weaker Wi-Fi, and is often H.264 when the main one isn't.
@@ -165,7 +165,7 @@ If it works, tell us the brand and model too. Meanwhile, set the camera up [by h
 | **Search for cameras** finds nothing | Check that the camera is on the same Wi-Fi network (not a guest network) and that ONVIF is on in its app, then type its IP address and tap **Ask this address**. Still nothing: set it up [by hand](#by-hand). |
 | The camera refuses the login during the search | Use its ONVIF account if its app has one. Many cameras block logins for a few minutes after several wrong ones. |
 | *The camera image doesn't load* | Open the address in the same phone's browser. No image there either: the address is wrong or the camera is off. Away from home: the image needs [the robot to relay it](#through-the-robot-or-straight-from-the-camera). |
-| *The camera refused the robot's login* | Type the user name and password again in Settings → Hardware → Camera. |
+| *The camera refused the robot's login* | Type the user name and password again in Settings → Hardware → Camera. So as not to lock your account on the camera, the robot tries a refused login again only after 30 minutes, or once you save it again. |
 | *The robot can't reach the camera* | Check that the camera is on and that its address and port are right. The page keeps trying by itself. |
 | *The camera's answer isn't an image* | The address gives a web page, or its path is wrong: check it (for example `/stream` or `/capture`) and the image type. |
 | *This camera sends H.265* | Choose H.264 in the camera's app, or use the address of its second stream. See [RTSP cameras](#rtsp-cameras). |
@@ -177,4 +177,4 @@ If it works, tell us the brand and model too. Meanwhile, set the camera up [by h
 | The image shows on one phone but not on another | Without the relay, many cheap cameras serve one phone at a time: close the page on the other one, or use [go2rtc](#another-way-go2rtc). |
 | The image never moves | The address gives a snapshot: pick **Snapshot (JPEG, every second)**. |
 | A snapshot shows an error now and then | The camera is slow to answer: use its MJPEG stream if it has one. |
-| Settings refuses the address or the login | An `rtsp://` address needs a board with PSRAM; without one, see [go2rtc](#another-way-go2rtc). So does a login, which also needs an `http://` or `rtsp://` address. |
+| Settings refuses the address or the login | An `rtsp://` address needs an ESP32-S3 with PSRAM; without one, see [go2rtc](#another-way-go2rtc). A login needs a board with PSRAM, and an `http://` or `rtsp://` address. |

@@ -39,6 +39,10 @@ class Authenticator {
   // the camera last asked for instead of a refused request.
   Authenticator fork();
 
+  // The camera has taken this login. Until then, a second refusal is final:
+  // cameras lock an account after a few wrong logins.
+  bool proven() const { return proven_; }
+
   Scheme scheme() const { return challenge_.scheme; }
   const char* schemeName() const;  // for the log: "none", "Basic", "Digest"
 

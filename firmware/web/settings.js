@@ -152,7 +152,7 @@ async function saveHardware(form) {
 // --- Camera: an IP camera's image on the main screen (/api/camera) ------------
 
 // The robot never sends the camera's login back, only whether one is saved.
-let cameraState = { address: '', mode: 'stream', relay: true, credentials: false, relayAvailable: false };
+let cameraState = { address: '', mode: 'stream', relay: true, credentials: false, relayAvailable: false, rtspAvailable: false };
 
 // "user:password@" typed in the address goes to the login fields: the robot
 // keeps it apart and never shows it.
@@ -197,7 +197,8 @@ function renderCameraRelay() {
   $('camera-user').disabled = !canRelay;
   $('camera-password').disabled = !canRelay;
   let hint = 'camera.relay.hint';
-  if (!cameraState.relayAvailable) hint = rtsp ? 'error.camera_rtsp_unsupported' : 'camera.relay.unsupported';
+  if (rtsp && !cameraState.rtspAvailable) hint = 'error.camera_rtsp_unsupported';
+  else if (!cameraState.relayAvailable) hint = 'camera.relay.unsupported';
   else if (rtsp) hint = 'camera.relay.rtsp';
   else if (https) hint = 'camera.relay.https';
   $('camera-relay-hint').textContent = I18n.t(hint);
@@ -252,7 +253,7 @@ async function cameraSection() {
   $('camera-forget').addEventListener('click', () => saveCamera({
     address: $('camera-address').value.trim(), mode: $('camera-mode').value, credentials: false,
   }));
-  CameraSearch.init({ relayAvailable: () => cameraState.relayAvailable, fill: fillCamera });
+  CameraSearch.init({ relayAvailable: () => cameraState.relayAvailable, rtspAvailable: () => cameraState.rtspAvailable, fill: fillCamera });
   $('camera-remove').addEventListener('click', () => saveCamera({ address: '', mode: $('camera-mode').value }));
 }
 

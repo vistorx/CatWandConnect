@@ -207,6 +207,36 @@ void test_a_camera_that_hangs_up_after_asking_for_the_login() {
   TEST_ASSERT_EQUAL(RtspClient::End::Reconnect, s.client->end());
 }
 
+// Cameras lock an account after a few wrong logins.
+void test_a_wrong_login_is_sent_once_to_a_camera_that_hangs_up_each_time() {
+  Session s("rtsp://10.0.0.5/live", "cat", "wrong");
+  auto refuse = [](Session& on) {
+    on.answer = [&on](const std::string& method) -> std::string {
+      if (method == "OPTIONS") return on.usual(method);
+      return "401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"x\", nonce=\"n\"\r\n\r\n";
+    };
+  };
+  // The first connection ends right after the camera asked.
+  s.client->start(s.now);
+  s.answer = [&](const std::string& method) -> std::string {
+    if (method == "OPTIONS") return s.usual(method);
+    if (contains(s.request, "Authorization")) return "";
+    return "401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"x\", nonce=\"n\"\r\n\r\n";
+  };
+  s.talk();
+  s.client->disconnected();
+  TEST_ASSERT_EQUAL(RtspClient::End::Reconnect, s.client->end());
+  // On the next one, an open OPTIONS proves nothing about the login.
+  Session next("rtsp://10.0.0.5/live", "cat", "wrong");
+  next.auth = s.auth.fork();
+  refuse(next);
+  next.start();
+  TEST_ASSERT_EQUAL_STRING("OPTIONS DESCRIBE ", next.conversation().c_str());
+  TEST_ASSERT_EQUAL(RtspClient::End::Error, next.client->end());
+  TEST_ASSERT_EQUAL(RelayError::Auth, next.client->error());
+  TEST_ASSERT_FALSE(next.auth.proven());
+}
+
 void test_udp_when_the_camera_refuses_tcp() {
   Session s;
   s.answer = [&](const std::string& method) {
@@ -527,6 +557,7 @@ int main() {
   RUN_TEST(test_a_login_is_sent_only_when_asked_and_never_logged);
   RUN_TEST(test_a_refused_login_ends_at_once);
   RUN_TEST(test_a_camera_that_hangs_up_after_asking_for_the_login);
+  RUN_TEST(test_a_wrong_login_is_sent_once_to_a_camera_that_hangs_up_each_time);
   RUN_TEST(test_udp_when_the_camera_refuses_tcp);
   RUN_TEST(test_udp_when_nothing_comes_over_tcp);
   RUN_TEST(test_pictures_over_udp_with_reports);

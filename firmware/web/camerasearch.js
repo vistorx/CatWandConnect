@@ -8,7 +8,7 @@
 const CameraSearch = (() => {
   const POLL_MS = 600;
   const $ = id => document.getElementById(`camera-search-${id}`);
-  let robot = { relayAvailable: () => false, fill: () => {} };
+  let robot = { relayAvailable: () => false, rtspAvailable: () => false, fill: () => {} };
   let camera = null;  // the one picked in the list
 
   function status(kind, text) {
@@ -113,7 +113,7 @@ const CameraSearch = (() => {
     if (stream.codec === 'h265') return 'camera.search.h265';
     if (!stream.playable) return 'camera.search.codec';
     if (!stream.address) return stream.loginInside ? 'camera.search.login_inside' : 'camera.search.no_address';
-    return robot.relayAvailable() ? '' : 'camera.search.needs_psram';
+    return robot.rtspAvailable() ? '' : 'camera.search.needs_psram';
   }
 
   // The one snapshot worth offering: the recommended stream's, else the
@@ -158,7 +158,8 @@ const CameraSearch = (() => {
     show({ list: true, login: true, other: true, report: true });
   }
 
-  // `relayAvailable()`: whether this board has PSRAM; `fill(camera)` puts the
+  // `relayAvailable()`: whether this board has PSRAM; `rtspAvailable()`:
+  // whether it relays rtsp:// too; `fill(camera)` puts the
   // choice in the address fields.
   function init(options) {
     robot = options;

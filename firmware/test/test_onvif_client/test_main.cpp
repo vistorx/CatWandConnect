@@ -68,6 +68,11 @@ void test_http_interim_answer_is_skipped() {
   Read r = read("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
   TEST_ASSERT_EQUAL(200, r.response.status);
   TEST_ASSERT_EQUAL_STRING("ok", r.body.c_str());
+  // However many: read one after the other, not one inside the other.
+  std::string many;
+  for (int i = 0; i < 100000; ++i) many += "HTTP/1. 100\r\n\r\n";
+  r = read(many + "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+  TEST_ASSERT_EQUAL(200, r.response.status);
 }
 
 void test_http_picks_the_digest_challenge() {
@@ -421,8 +426,8 @@ void test_the_robots_http_login() {
   const std::string cnonce = between(qop, "cnonce=\"", "\"");
   TEST_ASSERT_EQUAL(16, cnonce.size());
   TEST_ASSERT_TRUE(qop.find(camera::md5Hex(ha1 + ":n:00000001:" + cnonce + ":auth:" + ha2)) != std::string::npos);
-  // Basic when there is nothing better; nothing for a scheme it can't do.
-  TEST_ASSERT_EQUAL(0, authorize("Basic realm=\"r\"", "POST", "/", login).find("Basic "));
+  // Never the password in clear; nothing for a scheme it can't do.
+  TEST_ASSERT_EQUAL_STRING("", authorize("Basic realm=\"r\"", "POST", "/", login).c_str());
   TEST_ASSERT_EQUAL_STRING("", authorize("Digest realm=\"r\", nonce=\"n\", algorithm=SHA-256", "POST", "/", login).c_str());
 }
 

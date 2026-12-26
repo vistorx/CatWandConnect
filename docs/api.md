@@ -394,7 +394,7 @@ The key is never returned, logged or put in the Diagnostic report. The redacted 
 The Camera address: an IP camera whose image the Device interface shows behind the joystick ([Camera](camera.md)), with the camera's optional login. On a board with PSRAM the robot relays the image (the Camera relay, below); otherwise the browser loads it straight from the camera. `GET /api/camera` (no PIN: the main screen needs it) returns:
 
 ```json
-{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "relayed": true}
+{"address": "http://192.168.1.50:8080/video", "mode": "stream", "relay": true, "credentials": true, "relayAvailable": true, "rtspAvailable": true, "relayed": true}
 ```
 
 | Field | Meaning |
@@ -403,7 +403,8 @@ The Camera address: an IP camera whose image the Device interface shows behind t
 | `mode` | `stream`: an MJPEG stream, shown as is, or an RTSP camera (always `stream`). `snapshot`: a JPEG image, fetched again about every second. |
 | `relay` | The owner's choice: show the image through the robot (on by default). |
 | `credentials` | Whether a camera login (user name and password) is saved. The login itself is never returned. |
-| `relayAvailable` | Whether this board can relay: it has PSRAM. Without it, no relay, no login and no `rtsp://`. |
+| `relayAvailable` | Whether this board can relay: it has PSRAM. Without it, no relay and no login. |
+| `rtspAvailable` | Whether it can relay `rtsp://` cameras: an ESP32-S3 with PSRAM. |
 | `relayed` | Whether the page loads the image from `GET /api/camera/stream`: the board can relay, the address is `http://` or `rtsp://`, and the relay is on (a login or `rtsp://` always turns it on). Otherwise it loads `address` itself. |
 
 Anyone who can open the robot's page can read the address, never the login. The address is personal data: the redacted Diagnostic report shows it as `<camera>`, its host as `<camera-host>` and the user name as `<camera-user>`; the password is never in the report. The robot never logs them, and doesn't send them to Home Assistant.
@@ -421,7 +422,7 @@ For an `rtsp://` camera, the robot opens its RTSP stream (RTP over TCP, or over 
 
 The answer can take up to about 20 s to start, while the robot waits for a key picture. Experimental: only tested with test servers.
 
-- **Errors:** `404 camera_not_relayed` (no camera, or `relayed` is `false`), `503 camera_busy` (two images already relayed, or the robot is short of memory), `502 camera_auth` (the camera answered 401 or 403: wrong login), `502 camera_unreachable` (no connection, or no answer within 3 s), `502 camera_bad_response` (another status, or not an image). For `rtsp://` also `502 camera_h265` (the camera sends H.265), `502 camera_codec` (another video the robot can't pass on, or none), `502 camera_silent` (the camera accepted, then no usable picture came) and `502 camera_too_large` (its pictures are over 512 KB).
+- **Errors:** `404 camera_not_relayed` (no camera, or `relayed` is `false`), `503 camera_busy` (two images already relayed, or the robot is short of memory), `502 camera_auth` (the camera refused the login; the robot then sends it again only after `PUT /api/camera`, or 30 minutes later), `502 camera_unreachable` (no connection, or no answer within 3 s), `502 camera_bad_response` (another status, or not an image). For `rtsp://` also `502 camera_h265` (the camera sends H.265), `502 camera_codec` (another video the robot can't pass on, or none), `502 camera_silent` (the camera accepted, then no usable picture came) and `502 camera_too_large` (its pictures are over 512 KB).
 
 #### Camera search
 
