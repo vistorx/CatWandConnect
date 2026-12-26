@@ -437,7 +437,7 @@ Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible un
 - [ ] Une adresse d'instantané avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, sans clignoter en blanc.
 - [ ] Débranche la caméra : la page dit « L'image de la caméra ne se charge pas. » avec un lien « Pourquoi ? » vers le guide ; le joystick fonctionne toujours. Rebranche-la : l'image revient toute seule.
 - [ ] Une adresse avec `utilisateur:motdepasse@` tapée ou collée : le nom d'utilisateur et le mot de passe vont dans leurs propres champs (sur une carte avec PSRAM, Enregistrer les garde sur le robot ; sur un ESP32 classique, Enregistrer dit qu'un identifiant demande une carte avec PSRAM).
-- [ ] Une adresse `rtsp://`, ou avec un espace : Enregistrer dit d'utiliser http:// ou https:// (go2rtc pour le RTSP), et rien ne change.
+- [ ] Une adresse avec un espace, ou en `rtsps://` : Enregistrer dit d'utiliser http://, https:// ou rtsp://, et rien ne change. Sur un ESP32 classique, une adresse `rtsp://` : Enregistrer dit qu'elle demande une carte avec PSRAM.
 - [ ] Redémarre le robot : la caméra est toujours réglée. Retire la caméra : l'écran principal revient au joystick seul, sans bouton de bascule.
 - [ ] Page Infos : le rapport de diagnostic complet affiche « Camera: stream, <l'adresse>, … » ; le rapport masqué affiche « Camera: stream, <camera>, … » et nulle part l'adresse, l'hôte ou le mot de passe de la caméra.
 - [ ] Home Assistant : les entités du robot (MQTT et intégration native) sont inchangées, sans entité caméra ; la carte Caméra du tableau de bord tout prêt, pointée sur l'entité Home Assistant de la caméra elle-même, l'affiche en direct.
@@ -451,13 +451,30 @@ Sur une ESP32-S3 avec PSRAM (N16R8 / N8R8), avec une caméra en `http://` qui de
 - [ ] Écran principal à la maison : l'image en direct de la caméra s'affiche derrière le joystick, chargée depuis le robot (l'adresse de l'image est `/api/camera/stream`, pas celle de la caméra).
 - [ ] Téléphone en données mobiles, Wi-Fi coupé, Tailscale activé, page ouverte à l'adresse à distance du robot : l'image de la caméra s'affiche comme à la maison, et le joystick bouge la baguette.
 - [ ] Instantané : l'adresse `/capture` avec le type d'image « Instantané (JPEG, chaque seconde) » : l'image se rafraîchit environ chaque seconde, à la maison et avec l'accès à distance.
-- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth)`. Le bon mot de passe ramène l'image.
+- [ ] Mauvais mot de passe (tapes-en un autre et enregistre) : l'écran principal dit « La caméra refuse l'identifiant du robot : vérifie le nom d'utilisateur et le mot de passe… » ; le log série affiche `[camera] relay: camera answered 401 (camera_auth), login: Basic` (ou `Digest`, selon ce que la caméra demande). Le bon mot de passe ramène l'image.
 - [ ] Caméra débranchée : en 3 secondes environ, l'écran principal dit « Le robot n'arrive pas à joindre la caméra… » ; le joystick fonctionne toujours.
 - [ ] Deux téléphones affichent l'image en même temps ; un troisième dit « Trop de téléphones affichent la caméra… ». Appuie sur « Joystick seul » sur l'un des deux, recharge le troisième : il affiche l'image.
 - [ ] Ferme la page (ou appuie sur « Joystick seul ») : en une ou deux secondes, le log série affiche `[camera] relay closed after … phone gone`, et la caméra n'indique plus de spectateur.
 - [ ] Après 10 minutes de flux vers deux téléphones : la mémoire libre de la page Infos reste au-dessus de 40 Ko (note la valeur, et celle sans caméra affichée), le joystick reste fluide, et le robot n'a pas redémarré (temps de fonctionnement).
 - [ ] Page Infos : le rapport de diagnostic complet affiche « Camera: stream, <l'adresse>, through the robot, login saved (<le nom d'utilisateur>) » et jamais le mot de passe ; le rapport masqué affiche `<camera>` et `<camera-user>` à la place, et nulle part l'adresse, l'hôte, le nom d'utilisateur ou le mot de passe.
 - [ ] Décoche « Afficher l'image via le robot » (sans identifiant enregistré), Enregistrer : le téléphone charge l'image directement depuis la caméra à la maison ; avec l'accès à distance, elle ne se charge pas.
-- [ ] Une adresse `https://` : la case du relais est grisée et l'indication dit que le robot ne relaie que le http:// ; taper un nom d'utilisateur et enregistrer dit qu'un identifiant ne marche qu'en http://.
+- [ ] Une adresse `https://` : la case du relais est grisée et l'indication dit que le robot ne relaie que le http:// et le rtsp:// ; taper un nom d'utilisateur et enregistrer dit qu'un identifiant ne marche qu'en http:// ou rtsp://.
 - [ ] Mise à jour depuis 0.3.0-beta.2 avec une caméra enregistrée : la caméra est toujours réglée après la mise à jour ; une adresse enregistrée avec `utilisateur:motdepasse@` s'affiche maintenant sans, avec l'identifiant enregistré.
 - [ ] Sur un ESP32 classique (sans PSRAM) : l'indication dit que le relais et un identifiant demandent une carte avec PSRAM, la case et les champs de l'identifiant sont grisés, et le téléphone charge l'image directement depuis la caméra comme avant.
+
+## Caméras RTSP (expérimental)
+
+Sur une ESP32-S3 avec PSRAM. Sans caméra RTSP, `python3 firmware/tools/rtsp_camera.py` en imite une sur un ordinateur du même réseau (il lui faut ffmpeg ; `--help` donne ses options) ; note laquelle des deux a servi, et la marque et le modèle d'une vraie. Garde le moniteur série ouvert.
+
+- [ ] Réglages → Matériel → Caméra : une adresse `rtsp://` grise le type d'image et la case du relais, et l'indication dit que le RTSP est expérimental. Enregistrer : « Enregistré. »
+- [ ] L'écran principal affiche la vidéo en quelques secondes, avec moins d'une seconde de retard environ, à la verticale, à l'horizontale et sur un ordinateur ; le joystick reste fluide par-dessus. Le log série a une ligne pour la connexion, OPTIONS, DESCRIBE, SETUP, PLAY et la première image, sans l'adresse ni l'identifiant.
+- [ ] Pareil sur un iPhone (iOS 17.1 ou plus) et sur Chrome Android ; un iPhone en économie d'énergie peut demander de toucher la page.
+- [ ] Avec un identifiant (`--user cat --password whiskers`) : la vidéo s'affiche avec le bon ; avec un mauvais, la page dit que la caméra le refuse.
+- [ ] En UDP (`--transport udp`) : la vidéo s'affiche, et le log dit `SETUP over UDP 200`. Avec `--mute-tcp` : elle s'affiche environ 3 secondes plus tard.
+- [ ] Avec des paquets perdus (`--transport udp --loss 0.5`) : l'image se fige et saute, mais n'est jamais abîmée et revient toujours.
+- [ ] Un flux H.265 (`--codec h265`) : la page dit de choisir H.264. Un flux JPEG (`--codec jpeg`) : l'image s'affiche.
+- [ ] Arrête la caméra un moment, puis relance-la : la page le dit et la vidéo revient toute seule. « Joystick seul », ou la page fermée : le log affiche `RTSP: closed after … phone gone`, et la caméra n'a plus de spectateur.
+- [ ] Téléphone en données mobiles, avec l'accès à distance : la vidéo s'affiche ; sur une connexion lente, elle saute, mais ne prend pas de plus en plus de retard.
+- [ ] Deux téléphones pendant 10 minutes : la mémoire libre de la page Infos reste au-dessus de 40 Ko (note-la), le joystick reste fluide, le robot n'a pas redémarré. Un troisième téléphone apprend qu'il y en a trop.
+- [ ] Le rapport de diagnostic a les lignes `[camera] RTSP:`, peu nombreuses même après des minutes d'essais ratés, et nulle part le mot de passe de la caméra ; le rapport masqué n'a ni son adresse ni son nom d'utilisateur.
+- [ ] Une caméra MJPEG et une JPEG avec un identifiant Digest, si tu en as une : l'image s'affiche.

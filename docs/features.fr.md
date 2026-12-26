@@ -10,7 +10,7 @@ Tout ce que fait le robot, regroupé par usage. Les détails sont dans chaque gu
 - **Programmation.** Des sessions de jeu démarrent toutes seules, avec 8 créneaux au plus, chacun avec ses jours et sa durée. Règle-les dans Réglages → Programmation ; l'écran principal indique quand la prochaine commence.
 - **Règles des sessions automatiques.** Elles laissent un temps de repos après chaque session (30 minutes), s'arrêtent à une limite du jour (8 sessions) et peuvent respecter des heures calmes. Tu peux changer ou désactiver chaque règle. Les sessions que tu lances toi-même ne sont jamais limitées.
 - **Journal des sessions de jeu.** Infos → Journal liste les 50 derniers événements (démarrée, terminée, arrêtée ou refusée, par quoi et pourquoi) et le nombre de sessions du jour.
-- **Caméra (facultatif).** L'image de ta propre caméra IP s'affiche derrière le joystick. Voir [Caméra](camera.fr.md).
+- **Caméra (facultatif).** L'image de ta propre caméra IP s'affiche derrière le joystick : MJPEG, JPEG, ou RTSP en H.264 (expérimental). Voir [Caméra](camera.fr.md).
 
 <details markdown="1">
 <summary>Comment se comportent la programmation et l'horloge</summary>

@@ -13,3 +13,18 @@ We decided the **robot relays the camera image** (the Camera relay). The page lo
 - The camera's login is personal data like the MQTT password: never returned by `GET /api/camera` (only `credentials: true/false`), never logged, never in the Diagnostic report; the user name is redacted in the redacted report.
 - Every relayed byte goes through the robot's Wi-Fi twice, and through Remote access's tunnel when away: a snapshot camera, or a small MJPEG resolution, suits it best.
 - Tailscale's subnet route is not used; the Remote access provider interface keeps its `routes` flag for later.
+
+## Amendment: RTSP cameras, repackaged but never converted
+
+Most brand cameras only speak RTSP, which no browser plays. Until now their owners needed go2rtc on a computer that stays on. The robot can't convert video, but it doesn't have to: browsers play H.264 when it comes as fragmented MP4 through Media Source Extensions (on iPhones, ManagedMediaSource, iOS 17.1 and later), on a plain `http://` page too. So the relay is a **transparent bridge**: it takes the camera's H.264 out of its RTP packets and puts the same bytes in MP4 fragments, one per picture. RTSP cameras that send JPEG come out as an MJPEG stream.
+
+- **Always through the robot**, on boards with PSRAM only: there is no direct mode to fall back on. The ESP32-C3 build leaves the code out.
+- **No H.265.** Chrome on a plain `http://` page and most others don't play it, and the robot can't convert it. The page says to choose H.264 or the camera's second stream. go2rtc stays the answer for H.265 cameras and boards without PSRAM.
+- **TCP first, then UDP**, when the camera refuses TCP or sends nothing over it. Only packets from the camera's address are taken over UDP. No RTSP over TLS and no RTSP over HTTP.
+- **Whole pictures or nothing.** After a lost packet, or when the phone falls behind, the image skips to the camera's next key picture. Memory is fixed: per phone, 512 KB for one picture, 768 KB towards the phone and 72 KB from the camera, plus 100 KB over UDP, all in PSRAM. A larger picture is left out.
+- **One continuous MP4 timeline**, made from the RTP timestamps: browsers drop everything up to the next key picture when one doesn't start where the last one ended, and real cameras are irregular.
+- **The login waits to be asked for.** Over HTTP and RTSP alike, the first request carries none; the robot then answers with Digest (MD5) if the camera offers it, else Basic. Before, HTTP cameras always got a Basic login, readable on the network even when they could do better. A camera that refuses without saying how gets Basic, as before.
+- **Pure logic, tested on the host.** Everything but the sockets is in `lib/camera`, tested against RFC examples, synthetic habits of common cameras and hostile input. The sockets are plain BSD ones, so `tools/rtsp_bridge.cpp` runs the same code on a computer.
+- **Experimental.** The project has no RTSP camera: it was only tried against test servers. So each stage leaves one line in the log (what the camera answered, transport, codec, size, losses), written by the robot and never quoting the camera, whose answers can repeat its address or the login. Owners are asked to send their Diagnostic report with the camera's brand and model.
+- The web server only looks at the relay's buffer on the phone's acknowledgements and every half second. Between small H.264 pictures nothing is left to acknowledge, so the relay raises that half-second event early, on lwIP's own thread.
+- It adds about 60 KB of flash on the chips that can have PSRAM.

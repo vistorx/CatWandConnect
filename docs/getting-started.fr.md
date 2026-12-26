@@ -119,6 +119,8 @@ pio run -e esp32 -t upload -t monitor   # flashe une carte en USB et affiche ses
 
 Pour travailler sur l'interface du robot sans robot, lance `node tools/dev_server.mjs` (Node 18+, rien à installer) et ouvre <http://localhost:8080/>. Il sert `firmware/web/` avec un robot simulé sommaire derrière la même API.
 
+Sans caméra sous la main, `CAMERA=stream`, `snapshot` ou `rtsp` en affiche une fausse (les options sont en haut de `tools/dev_server.mjs`). Pour travailler sur le client RTSP, `tools/rtsp_camera.py` imite une caméra RTSP et `tools/rtsp_bridge.cpp` fait tourner le client du firmware sur ton ordinateur.
+
 Les environnements sont `esp32`, `esp32s3`, `esp32c3` et `native`. La CI (`.github/workflows/ci.yml`) lance les tests et les trois compilations à chaque push et pull request.
 
 Organisation du code :
