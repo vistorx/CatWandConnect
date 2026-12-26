@@ -10,6 +10,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 - **RTSP cameras, without another computer (experimental).** Most brand cameras only give an `rtsp://` address. On a board with PSRAM, paste it in Settings → Hardware → Camera: the robot passes the camera's H.264 video on to your phone, at home and through Remote access. It has only been tried with test servers, not with real cameras yet: whether yours works or not, please send us the Diagnostic report with its brand and model. H.265 cameras still need go2rtc. See [RTSP cameras](https://vistorx.github.io/CatWandConnect/camera/#rtsp-cameras).
 - **Cameras with a Digest login.** Many cameras refuse the simple login the robot used so far: it now answers the safer Digest login too, for MJPEG and JPEG cameras as well.
+- **Search for your camera (experimental).** Settings → Hardware → Camera has a **Search for cameras** button: the robot lists the ONVIF cameras of your home network, shows their streams and fills in the address for you. It was only tested with simulated cameras, no real one yet: if it doesn't find or read yours, type the address by hand as before, and send us the Diagnostic report with your camera's brand and model. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#let-the-robot-search).
 
 ## 0.3.0-beta.3 - 2026-12-22
 

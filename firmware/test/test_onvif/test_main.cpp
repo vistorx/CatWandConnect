@@ -144,6 +144,7 @@ void test_a_uri_never_keeps_a_login() {
   TEST_ASSERT_EQUAL_STRING("http://192.168.1.50/snap", uri("http://192.168.1.50/snap?user=a&password=b", "http").c_str());
   TEST_ASSERT_EQUAL_STRING("login", uri("rtsp://192.168.1.50/user=admin_password=tl_channel=1.sdp?real_stream", "rtsp").c_str());
   TEST_ASSERT_EQUAL_STRING("login", uri("rtsp://admin:12/34@192.168.1.50/live", "rtsp").c_str());
+  TEST_ASSERT_EQUAL_STRING("login", uri("rtsp://admin:12?34@192.168.1.50/live", "rtsp").c_str());
 }
 
 void test_a_uri_the_settings_would_refuse_is_dropped() {

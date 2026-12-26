@@ -10,7 +10,7 @@ Everything the robot does, grouped by what you use it for. Each guide has the de
 - **Schedule.** Play sessions start by themselves at up to 8 Time slots, each with its days and its duration. Set them in Settings → Schedule; the main screen shows when the next one starts.
 - **Rules for automatic sessions.** They leave a Rest time after any session (30 minutes), stop at a Daily limit (8 sessions) and can respect Quiet hours. You can change or turn off each rule. Sessions you start yourself are never limited.
 - **Play session journal.** Info → Journal lists the last 50 events (started, ended, stopped or refused, by what and why) and how many sessions started today.
-- **Camera (optional).** Your own IP camera's image shows behind the joystick: MJPEG, JPEG, or RTSP in H.264 (experimental). See [Camera](camera.md).
+- **Camera (optional).** Your own IP camera's image shows behind the joystick: MJPEG, JPEG, or RTSP in H.264. The robot can also search for the ONVIF cameras of your home network. RTSP and the search are experimental. See [Camera](camera.md).
 
 <details markdown="1">
 <summary>How the Schedule and the clock behave</summary>

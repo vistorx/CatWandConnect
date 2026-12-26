@@ -442,6 +442,21 @@ Avec une caméra IP sur le même Wi-Fi qui sert un flux MJPEG, et si possible un
 - [ ] Page Infos : le rapport de diagnostic complet affiche « Camera: stream, <l'adresse>, … » ; le rapport masqué affiche « Camera: stream, <camera>, … » et nulle part l'adresse, l'hôte ou le mot de passe de la caméra.
 - [ ] Home Assistant : les entités du robot (MQTT et intégration native) sont inchangées, sans entité caméra ; la carte Caméra du tableau de bord tout prêt, pointée sur l'entité Home Assistant de la caméra elle-même, l'affiche en direct.
 
+## Recherche de caméras
+
+**Expérimental :** testé jusqu'ici seulement avec des caméras simulées. Il faut une caméra ONVIF sur le même Wi-Fi ; note sa marque et son modèle, et joins le rapport de diagnostic au résultat, bon ou mauvais. Garde le moniteur série ouvert.
+
+- [ ] Réglages → Matériel → Caméra → « Rechercher des caméras », avec un code PIN : il est demandé. Après environ 4 secondes, la caméra est dans la liste avec son nom et son adresse. Le log série affiche `[onvif] search: … probes sent, … answers, … cameras`, sans nom ni adresse.
+- [ ] Pendant la recherche, le joystick d'un autre téléphone bouge toujours la baguette sans à-coups.
+- [ ] Touche la caméra, saisis son identifiant, « Voir ses flux » : les flux s'affichent avec codec, taille et images par seconde, comme dans l'application de la caméra. Un petit flux H.264 est « Recommandé » ; les flux H.265 ne se choisissent pas et disent quoi changer.
+- [ ] Touche le flux recommandé : l'adresse, le nom d'utilisateur et le mot de passe sont remplis plus bas. Enregistrer : « Enregistré. », et l'image s'affiche sur l'écran principal.
+- [ ] Un mauvais mot de passe : « La caméra refuse cet identifiant… », une seule fois dans le log (`NotAuthorized` ou `http 401`), et « Taper l'adresse de l'image à la main » mène au champ de l'adresse.
+- [ ] Éteins la caméra et cherche : « Aucune caméra n'a répondu… ». Rallumée, tape son adresse IP et « Interroger cette adresse » : elle est trouvée. Une adresse d'un autre réseau, comme `8.8.8.8`, est refusée.
+- [ ] Avec l'accès à distance connecté, cherche à nouveau : la caméra est toujours trouvée, et aucun appareil du réseau distant n'est listé.
+- [ ] Sur une carte sans PSRAM : les flux vidéo disent qu'il faut de la PSRAM ; un instantané qui ne demande pas d'identifiant peut être choisi, enregistré et affiché.
+- [ ] Cherche et lis 10 fois : la mémoire libre de la page Infos revient au même niveau.
+- [ ] Les deux rapports de diagnostic contiennent les lignes `[onvif]`, et nulle part le nom de la caméra, son adresse (sauf enregistrée, et seulement dans le complet) ni son identifiant.
+
 ## Relais de la caméra
 
 Sur une ESP32-S3 avec PSRAM (N16R8 / N8R8), avec une caméra en `http://` qui demande un identifiant (un ESP32-CAM qui sert `/stream` et `/capture` avec l'authentification Basic, par exemple), l'accès à distance configuré, et un deuxième téléphone si possible. Garde le moniteur série ouvert.

@@ -440,6 +440,21 @@ With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible
 - [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>, …"; the redacted one shows "Camera: stream, <camera>, …" and nowhere the camera's address, host or password.
 - [ ] Home Assistant: the robot's entities (MQTT and Native integration) are unchanged, with no camera entity; the ready-made dashboard's Camera card, pointed at the camera's own Home Assistant entity, shows it live.
 
+## Camera search
+
+**Experimental:** so far only tested with simulated cameras. Needs an ONVIF camera on the same Wi-Fi; note its brand and model, and join the Diagnostic report to the result, good or bad. Keep the serial monitor open.
+
+- [ ] Settings → Hardware → Camera → "Search for cameras", with a PIN set: it asks for it. After about 4 seconds, the camera is listed with its name and address. The serial log shows `[onvif] search: … probes sent, … answers, … cameras`, without any name or address.
+- [ ] During the search, the joystick on another phone still moves the wand smoothly.
+- [ ] Tap the camera, type its login, "See its streams": the streams show with codec, size and images per second, as in the camera's app. A small H.264 one is "Recommended"; H.265 ones can't be tapped and say what to change.
+- [ ] Tap the recommended stream: the address, user name and password are filled in below. Save: "Saved.", and the image shows on the main screen.
+- [ ] A wrong password: "The camera refused this login…", once in the log (`NotAuthorized` or `http 401`), and "Type the image's address by hand" leads to the address field.
+- [ ] Turn the camera off and search: "No camera answered…". Back on, type its IP address and "Ask this address": it is found. An address of another network, like `8.8.8.8`, is refused.
+- [ ] With Remote access connected, search again: the camera is still found, and no device of the remote network is listed.
+- [ ] On a board without PSRAM: video streams say they need PSRAM; a snapshot that asks for no login can be chosen, saved and shown.
+- [ ] Search and read 10 times: free memory on the Info page comes back to the same level.
+- [ ] Both Diagnostic reports hold the `[onvif]` lines, and nowhere in them the camera's name, address (unless saved, and only in the full one) or login.
+
 ## Camera relay
 
 On an ESP32-S3 with PSRAM (N16R8 / N8R8), with an `http://` camera that asks for a login (an ESP32-CAM serving `/stream` and `/capture` with Basic auth, for example), Remote access set up, and a second phone if possible. Keep the serial monitor open.

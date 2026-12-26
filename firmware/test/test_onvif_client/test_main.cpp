@@ -1,3 +1,4 @@
+#include <camera/http_auth.h>
 // The camera answers below are synthetic: written from the ONVIF, SOAP and
 // HTTP specifications to cover their variants, not captured from real cameras.
 
@@ -404,6 +405,27 @@ void test_a_camera_that_wants_http_digest() {
   TEST_ASSERT_TRUE(unable.logged("wants an http login"));
 }
 
+void test_the_robots_http_login() {
+  uint32_t n = 0;
+  Authorizer authorize = httpAuthorizer([&n] { return ++n; });
+  const Login login{"owner", "s3cret"};
+  const std::string ha1 = camera::md5Hex("owner:r:s3cret");
+  const std::string ha2 = camera::md5Hex("POST:/onvif/media");
+  // Without qop, then with it. The value only, on one line.
+  std::string plain = authorize("Digest realm=\"r\", nonce=\"n\"", "POST", "/onvif/media", login);
+  TEST_ASSERT_EQUAL(0, plain.find("Digest "));
+  TEST_ASSERT_TRUE(plain.find("response=\"" + camera::md5Hex(ha1 + ":n:" + ha2) + "\"") != std::string::npos);
+  TEST_ASSERT_TRUE(plain.find("uri=\"/onvif/media\"") != std::string::npos);
+  TEST_ASSERT_TRUE(plain.find_first_of("\r\n") == std::string::npos);
+  std::string qop = authorize("Digest realm=\"r\", nonce=\"n\", qop=\"auth\"", "POST", "/onvif/media", login);
+  const std::string cnonce = between(qop, "cnonce=\"", "\"");
+  TEST_ASSERT_EQUAL(16, cnonce.size());
+  TEST_ASSERT_TRUE(qop.find(camera::md5Hex(ha1 + ":n:00000001:" + cnonce + ":auth:" + ha2)) != std::string::npos);
+  // Basic when there is nothing better; nothing for a scheme it can't do.
+  TEST_ASSERT_EQUAL(0, authorize("Basic realm=\"r\"", "POST", "/", login).find("Basic "));
+  TEST_ASSERT_EQUAL_STRING("", authorize("Digest realm=\"r\", nonce=\"n\", algorithm=SHA-256", "POST", "/", login).c_str());
+}
+
 void test_no_snapshot_address() {
   Session s;
   for (FakeProfile& p : s.camera.profiles) p.snapshot.clear();
@@ -567,6 +589,7 @@ int main() {
   RUN_TEST(test_the_media_service_on_another_port);
   RUN_TEST(test_a_clock_that_wants_a_login);
   RUN_TEST(test_a_camera_that_wants_http_digest);
+  RUN_TEST(test_the_robots_http_login);
   RUN_TEST(test_no_snapshot_address);
   RUN_TEST(test_missing_optional_elements);
   RUN_TEST(test_the_second_media_service_tells_the_real_codec);

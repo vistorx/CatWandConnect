@@ -33,6 +33,13 @@ constexpr uint32_t kForgetMs = 10 * 60 * 1000;  // results nobody used
 // Where cameras that don't answer the discovery often have their ONVIF service.
 constexpr uint16_t kUsualPorts[] = {80, 2020, 8000, 8080, 8899};
 
+// What must be free before a search: what the rest of the robot needs, and
+// what the search takes from it.
+size_t neededInternal() {
+  const bool psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
+  return kMinInternalFree + kTaskStackBytes + (psram ? 0 : kBufferInternal);
+}
+
 void sendError(AsyncWebServerRequest* request, int code, const char* error) {
   char body[48];
   snprintf(body, sizeof body, "{\"error\":\"%s\"}", error);
@@ -148,7 +155,7 @@ void CameraSearch::start(AsyncWebServerRequest* request, Job* job) {
     std::lock_guard<std::mutex> guard(lock_);
     if (state_.busy()) {
       error = "camera_search_busy";
-    } else if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < kMinInternalFree) {
+    } else if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < neededInternal()) {
       error = "low_memory";
     } else {
       state_.phase = job->read ? onvif::SearchState::Phase::Reading : onvif::SearchState::Phase::Searching;
@@ -237,9 +244,7 @@ void CameraSearch::read(Job& job, OnvifSockets& sockets) {
                      [](const std::string& line) { logLine("[onvif] %s", line.c_str()); },
                      [&sockets] { return sockets.outOfTime(); },
                      robotClock_(),
-                     // HTTP Digest goes here: a function giving the Authorization
-                     // header for the camera's challenge (onvif::Authorizer).
-                     nullptr};
+                     onvif::httpAuthorizer([] { return esp_random(); })};
   onvif::ReadError error = onvif::readCamera(job.service, job.login, tools, streams);
   logLine("[onvif] read %s in %u ms, login %s", error == onvif::ReadError::None ? "done" : onvif::readErrorName(error),
           unsigned(millis() - start), job.login.user.empty() ? "none" : "given");

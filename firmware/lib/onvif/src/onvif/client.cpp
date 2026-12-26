@@ -1,5 +1,7 @@
 #include "onvif/client.h"
 
+#include <camera/http_auth.h>
+
 #include <algorithm>
 #include <cstdio>
 
@@ -343,6 +345,21 @@ const char* readErrorName(ReadError error) {
 
 ReadError readCamera(const camera::Target& service, const Login& login, const Tools& tools, std::vector<Stream>& streams) {
   return Conversation(service, login, tools).run(streams);
+}
+
+Authorizer httpAuthorizer(std::function<uint32_t()> random) {
+  return [random](const std::string& challenge, const std::string& method, const std::string& path, const Login& login) {
+    camera::Authenticator auth(login.user, login.password);
+    if (!auth.challenged({challenge})) return std::string();
+    char cnonce[17];
+    snprintf(cnonce, sizeof cnonce, "%08x%08x", unsigned(random()), unsigned(random()));
+    // The whole header line: only its value is wanted here.
+    const std::string line = auth.header(method, path, cnonce);
+    const size_t start = line.find(": ");
+    const size_t end = line.find("\r\n");
+    if (start == std::string::npos || end == std::string::npos) return std::string();
+    return line.substr(start + 2, end - start - 2);
+  };
 }
 
 bool answersOnvif(const camera::Target& service, Transport& transport) {

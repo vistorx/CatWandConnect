@@ -14,6 +14,31 @@ Le robot n'a pas de support de caméra : pose-la sur une étagère ou un mur à 
 
 ## La configurer
 
+### Laisse le robot chercher
+
+Le robot peut chercher sur ton réseau les caméras qui parlent **ONVIF**, un standard des caméras IP.
+
+> **Expérimental.** La recherche n'a été testée qu'avec des caméras simulées : nous n'avions pas de vraie caméra ONVIF. Elle peut ne pas trouver la tienne, ou ne pas savoir la lire. Dans ce cas, configure-la [à la main](#à-la-main) et [dis-le-nous](#la-recherche-ne-trouve-pas-ou-ne-lit-pas-ta-caméra) : c'est ton rapport qui nous permet de corriger.
+
+1. Dans l'application de la caméra, active l'ONVIF s'il y a un réglage pour ça. Certaines caméras demandent un compte ONVIF à part, créé au même endroit.
+2. Sur la page du robot, ouvre **Réglages → Matériel → Caméra** et touche **Rechercher des caméras**. Ça prend environ 4 secondes.
+3. Touche ta caméra, saisis son identifiant et touche **Voir ses flux**.
+4. Touche un flux. Le robot en recommande un petit, car l'image passe par son Wi-Fi.
+5. L'adresse est remplie : touche **Enregistrer**, puis reviens à l'écran principal.
+
+<details markdown="1">
+<summary>Ce que tu peux choisir, et pourquoi certains flux sont grisés</summary>
+
+- **Les flux vidéo** demandent une carte avec PSRAM. Avec une autre carte, seul un instantané qui ne demande pas d'identifiant convient.
+- **Les flux H.265 sont inutilisables.** Dans l'application de la caméra, choisis H.264 pour ce flux, ou prends le flux secondaire.
+- **Ta caméra n'est pas dans la liste ?** Tape son adresse IP (dans son application ou ta box) et touche **Interroger cette adresse**. Ajoute le port si tu le connais, comme `192.168.1.50:8000`.
+- **L'identifiant** n'est envoyé qu'à la caméra que tu as choisie, et n'est enregistré que quand tu touches **Enregistrer**.
+- Le robot ne cherche que sur ton réseau, jamais par l'accès à distance, et seulement quand tu le demandes.
+
+</details>
+
+### À la main
+
 1. Ouvre l'adresse de la caméra dans le navigateur de ton téléphone : elle doit afficher l'image. (Pas pour `rtsp://`, que les navigateurs ne savent pas ouvrir : essaie-la dans [VLC](https://www.videolan.org/), **Ouvrir un flux réseau**.)
 2. Sur la page du robot, ouvre **Réglages → Matériel → Caméra**.
 3. Colle l'adresse dans **Adresse de la caméra** et choisis le **Type d'image** : **Flux vidéo (MJPEG ou RTSP)** ou **Instantané (JPEG, chaque seconde)**.
@@ -123,10 +148,22 @@ La page de go2rtc est ouverte à tout ton réseau par défaut ; consulte son REA
 
 Le robot n'envoie pas sa caméra à Home Assistant : ajoute-la là-bas avec sa propre intégration, puis choisis-la dans la carte caméra du tableau de bord tout prêt. Voir [Ajouter ta caméra](home-assistant.fr.md#ajouter-ta-caméra-facultatif).
 
+## La recherche ne trouve pas ou ne lit pas ta caméra
+
+La recherche est expérimentale, et chaque marque a sa façon de parler ONVIF. Pour nous aider à prendre la tienne en charge :
+
+1. Relance la recherche, pour que le log du robot contienne ce qui s'est passé.
+2. Ouvre **Réglages → Infos** et touche **Copier le rapport**. La recherche n'y écrit ni adresse, ni nom, ni identifiant.
+3. Envoie-le avec la **marque et le modèle** de ta caméra : [ouvre une issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) ou poste-le sur [Discord](https://discord.gg/Rbqge3v9dk) (voir [Obtenir de l'aide](../SUPPORT.fr.md)).
+
+Si ça marche, dis-nous aussi la marque et le modèle. En attendant, configure la caméra [à la main](#à-la-main).
+
 ## Dépannage
 
 | Problème | Que faire |
 |---------|---------------|
+| **Rechercher des caméras** ne trouve rien | Vérifie que la caméra est sur le même réseau Wi-Fi (pas un réseau invité) et que l'ONVIF est activé dans son application, puis tape son adresse IP et touche **Interroger cette adresse**. Toujours rien : configure-la [à la main](#à-la-main). |
+| La caméra refuse l'identifiant pendant la recherche | Utilise son compte ONVIF si son application en a un. Beaucoup de caméras bloquent les connexions quelques minutes après plusieurs erreurs. |
 | *L'image de la caméra ne se charge pas* | Ouvre l'adresse dans le navigateur du même téléphone. Pas d'image non plus : l'adresse est fausse ou la caméra est éteinte. Loin de chez toi : il faut que [le robot relaie l'image](#via-le-robot-ou-directement-depuis-la-caméra). |
 | *La caméra refuse l'identifiant du robot* | Saisis de nouveau le nom d'utilisateur et le mot de passe dans Réglages → Matériel → Caméra. |
 | *Le robot n'arrive pas à joindre la caméra* | Vérifie que la caméra est allumée et que son adresse et son port sont justes. La page continue d'essayer toute seule. |

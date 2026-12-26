@@ -24,7 +24,7 @@ Ajouts depuis, sans nouvelle version de l'API :
 | 0.3.0-beta.1 | `GET /api/journal`, `POST /api/time`, les messages WebSocket `journal` et `hello`, `sessionsToday` dans `state`, l'en-tête `X-CatWandConnect-Client`, le topic d'événement de session de jeu, `/api/remote-access`. |
 | 0.3.0-beta.2 | `/api/camera`. |
 | 0.3.0-beta.3 | `GET /api/camera/stream` et l'identifiant de la caméra ; NetBird, WireGuard et Headscale dans `/api/remote-access` ; `/api/schedule`, `schedule` dans `state`, `offsets` dans `POST /api/time` et les topics MQTT de la programmation ; `stopButtonPin` dans `/api/hardware` et la source `stop_button` du journal. |
-| Pas encore publié | Les adresses `rtsp://` dans `/api/camera`, `video/mp4` et de nouvelles erreurs pour `GET /api/camera/stream`. |
+| Pas encore publié | Les adresses `rtsp://` dans `/api/camera`, `video/mp4` et de nouvelles erreurs pour `GET /api/camera/stream` ; `/api/camera/search` et `/api/camera/search/read`. |
 
 ## Découverte (mDNS)
 
@@ -44,7 +44,7 @@ Les enregistrements sont fixés au démarrage ; renommer le robot le redémarre,
 
 ## Code PIN des réglages
 
-Le propriétaire peut définir un code PIN facultatif (désactivé par défaut). Tant qu'il est actif, les requêtes marquées 🔒 ci-dessous répondent `401 {"error":"pin_required"}` sauf si elles portent un jeton de session dans un en-tête `Authorization: Bearer <token>`. Le pilotage manuel (y compris `/api/position`), le rangement, le curseur de vitesse (`playSpeed`), la session de jeu (`/api/play` et `sessionMinutes`), l'horloge du robot (`/api/time`) et tous les `GET` n'en ont jamais besoin.
+Le propriétaire peut définir un code PIN facultatif (désactivé par défaut). Tant qu'il est actif, les requêtes marquées 🔒 ci-dessous répondent `401 {"error":"pin_required"}` sauf si elles portent un jeton de session dans un en-tête `Authorization: Bearer <token>`. Le pilotage manuel (y compris `/api/position`), le rangement, le curseur de vitesse (`playSpeed`), la session de jeu (`/api/play` et `sessionMinutes`), l'horloge du robot (`/api/time`) et tous les `GET` sauf `/api/camera/search` n'en ont jamais besoin.
 
 | Requête | Réponse |
 |---------|---------|
@@ -422,6 +422,39 @@ Pour une caméra `rtsp://`, le robot ouvre son flux RTSP (RTP sur TCP, ou sur UD
 La réponse peut mettre jusqu'à 20 s environ à commencer, le temps que le robot attende une image clé. Expérimental : testé seulement avec des serveurs de test.
 
 - **Erreurs :** `404 camera_not_relayed` (pas de caméra, ou `relayed` vaut `false`), `503 camera_busy` (deux images déjà relayées, ou le robot manque de mémoire), `502 camera_auth` (la caméra a répondu 401 ou 403 : mauvais identifiant), `502 camera_unreachable` (pas de connexion, ou pas de réponse en 3 s), `502 camera_bad_response` (un autre statut, ou pas une image). Pour `rtsp://` aussi `502 camera_h265` (la caméra envoie du H.265), `502 camera_codec` (une autre vidéo que le robot ne sait pas transmettre, ou aucune), `502 camera_silent` (la caméra a accepté, puis aucune image utilisable n'est arrivée) et `502 camera_too_large` (ses images dépassent 512 Ko).
+
+#### Recherche de caméras
+
+Trouve les caméras ONVIF du réseau de la maison et lit leurs flux, pour remplir l'adresse de la caméra. **Expérimental :** testé seulement avec des caméras simulées. Chaque requête demande le code PIN, `GET` compris : elle liste des appareils du réseau. Une recherche à la fois, seulement à la demande, et seulement avec des appareils du sous-réseau Wi-Fi du robot, jamais par l'accès à distance.
+
+| Requête | Effet |
+|---|---|
+| 🔒 `POST /api/camera/search` avec `{}` | Interroge tout le réseau (WS-Discovery, environ 4 s). |
+| 🔒 `POST /api/camera/search` avec `{"address":"192.168.1.50"}` | Interroge une caméra par son adresse IPv4, avec `:port` si tu le connais : d'abord WS-Discovery, puis les ports courants de l'ONVIF (6 s au plus). |
+| 🔒 `POST /api/camera/search/read` avec `{"address":"192.168.1.50:2020","user":"admin","password":"…"}` | Lit les flux d'une caméra de la dernière recherche, désignée par son `address` dans `cameras` (15 s au plus). `user` et `password` sont facultatifs ; ils ne servent qu'à cette requête, et ne sont jamais enregistrés, renvoyés ni écrits dans le log. |
+| 🔒 `GET /api/camera/search` | L'état et les résultats. |
+
+Les deux `POST` répondent `202` avec le même objet que `GET` ; interroge `GET` environ deux fois par seconde jusqu'à ce que `state` vaille `done` ou `error` :
+
+```json
+{
+  "state": "done", "error": null,
+  "cameras": [{"address": "192.168.1.50:2020", "name": "Living room", "hardware": "C1"}],
+  "camera": {"address": "192.168.1.50:2020", "streams": [
+    {"name": "subStream", "codec": "h264", "width": 640, "height": 360, "fps": 15,
+     "address": "rtsp://192.168.1.50/sub", "snapshot": "http://192.168.1.50/snap.jpg", "snapshotLogin": true,
+     "loginInside": false, "playable": true, "recommended": true}]}
+}
+```
+
+- `state` : `idle`, `searching`, `reading`, `done` ou `error`. `error`, avec cet état seulement : `camera_auth` (mauvais identifiant, ou il en faut un), `camera_unreachable`, `camera_bad_response` (pas une réponse ONVIF), `camera_no_stream`, `no_wifi` ou `low_memory`.
+- `cameras` : 16 au plus ; `name` et `hardware` peuvent être vides. `camera` : la dernière caméra lue, 12 flux au plus, sinon `null`. Le robot oublie les résultats après 10 minutes.
+- `codec` : `h264`, `h265`, `jpeg`, `mpeg4` ou `unknown` ; `playable` vaut `true` pour `h264` et `jpeg`. `width`, `height` et `fps` valent `0` quand la caméra ne les donne pas.
+- `address` (`rtsp://`) et `snapshot` (`http://`) valent `""` quand la caméra n'en a pas donné d'utilisable. Elles pointent toujours vers la caméra qui a répondu, quel que soit l'hôte qu'elle a écrit, et ne contiennent jamais d'identifiant ; `loginInside` indique qu'une adresse a été écartée parce que son chemin en contient un. `snapshotLogin` vaut `false` quand l'instantané s'est affiché sans identifiant.
+- `recommended` : le plus petit flux H.264 d'environ 360 lignes ou plus, sinon le plus grand en dessous, sinon la même chose parmi les flux JPEG.
+- **Invalide :** `400` avec `invalid_search_address`, `not_home_network` (une adresse hors du sous-réseau Wi-Fi du robot), `invalid_camera_user` ou `invalid_camera_password` ; `404 camera_not_found` (absente de la dernière recherche) ; `409` avec `camera_search_busy` ou `no_wifi` ; `503 low_memory`.
+
+Les noms, les adresses et l'identifiant sont des données personnelles : la recherche ne les écrit jamais dans le log. Chaque étape y laisse une ligne qui commence par `[onvif]` (nombre de questions et de réponses, statut HTTP, code d'erreur, décalage d'horloge, codecs et tailles), pour comprendre un échec à partir d'un rapport de diagnostic.
 
 ### Matériel
 

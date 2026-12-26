@@ -122,8 +122,9 @@ UriCheck cameraUri(std::string_view raw, std::string_view scheme, const std::str
   size_t query = uri.path.find('?');
   std::string path = uri.path.substr(0, query);
   const std::string lower = lowercase(path);
-  // '@': the rest of a login with a "/" in its password.
-  for (const char* login : {"@", "password=", "passwd=", "pwd="}) {
+  // The rest of a login with a "/" or "?" in its password.
+  if (uri.path.find('@') != std::string::npos) return UriCheck::LoginInside;
+  for (const char* login : {"password=", "passwd=", "pwd="}) {
     if (lower.find(login) != std::string::npos) return UriCheck::LoginInside;
   }
   if (query != std::string::npos) {

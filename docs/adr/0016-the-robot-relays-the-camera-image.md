@@ -28,3 +28,7 @@ Most brand cameras only speak RTSP, which no browser plays. Until now their owne
 - **Experimental.** The project has no RTSP camera: it was only tried against test servers. So each stage leaves one line in the log (what the camera answered, transport, codec, size, losses), written by the robot and never quoting the camera, whose answers can repeat its address or the login. Owners are asked to send their Diagnostic report with the camera's brand and model.
 - The web server only looks at the relay's buffer on the phone's acknowledgements and every half second. Between small H.264 pictures nothing is left to acknowledge, so the relay raises that half-second event early, on lwIP's own thread.
 - It adds about 60 KB of flash on the chips that can have PSRAM.
+
+## Amendment: the Camera search
+
+When the owner asks, the robot also searches the home network for ONVIF cameras and reads the streams of the one they pick (the Camera search), to fill in the Camera address. It does so only on its own Wi-Fi subnet, never through Remote access, one search at a time, with a login used for that request only and saved only with the Camera address. An address the camera gives is only used on the camera that gave it. Experimental, like RTSP: tested with simulated cameras only.

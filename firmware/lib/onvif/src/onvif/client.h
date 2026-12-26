@@ -37,6 +37,10 @@ struct Login {
 // WWW-Authenticate `challenge`; "" when it can't.
 using Authorizer = std::function<std::string(const std::string& challenge, const std::string& method, const std::string& path, const Login& login)>;
 
+// The one the robot uses: Digest, or Basic when the camera offers nothing
+// else (camera/http_auth.h). `random` makes the client nonces.
+Authorizer httpAuthorizer(std::function<uint32_t()> random);
+
 struct Tools {
   Transport& transport;
   std::function<uint32_t()> nowMs;

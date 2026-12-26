@@ -14,6 +14,31 @@ The robot has no camera mount: put the camera on a shelf or a wall nearby.
 
 ## Set it up
 
+### Let the robot search
+
+The robot can look for the cameras that speak **ONVIF**, a standard of IP cameras, on your home network.
+
+> **Experimental.** The search was only tested with simulated cameras: we had no real ONVIF camera. It may not find yours, or not read it. In that case, set it up [by hand](#by-hand) and [tell us](#the-search-doesnt-find-or-read-your-camera): your report is how we fix it.
+
+1. In the camera's app, turn on ONVIF if there is a setting for it. Some cameras want a separate ONVIF account, created there.
+2. On the robot's page, open **Settings → Hardware → Camera** and tap **Search for cameras**. It takes about 4 seconds.
+3. Tap your camera, type its login and tap **See its streams**.
+4. Tap a stream. The robot recommends a small one, since the image goes through its Wi-Fi.
+5. The address is filled in: tap **Save**, then go back to the main screen.
+
+<details markdown="1">
+<summary>What you can choose, and why some streams are greyed out</summary>
+
+- **Video streams** need a board with PSRAM. On another board, only a snapshot that asks for no login can be used.
+- **H.265 streams can't be used.** In the camera's app, choose H.264 for this stream, or use the secondary stream.
+- **Your camera isn't in the list?** Type its IP address (see its app or your router) and tap **Ask this address**. Add the port if you know it, like `192.168.1.50:8000`.
+- **The login** goes only to the camera you picked, and is saved only when you tap **Save**.
+- The robot searches on your home network only, never through Remote access, and only when you ask.
+
+</details>
+
+### By hand
+
 1. Open the camera's address in your phone's browser: it must show the image. (Not for `rtsp://`: browsers can't open it. Try it in [VLC](https://www.videolan.org/), **Open network stream**.)
 2. On the robot's page, open **Settings → Hardware → Camera**.
 3. Paste the address in **Camera address** and pick the **Image type**: **Video stream (MJPEG or RTSP)** or **Snapshot (JPEG, every second)**.
@@ -123,10 +148,22 @@ go2rtc's page is open to your home network by default; see its README to protect
 
 The robot doesn't send its camera to Home Assistant: add the camera there with its own integration, then point the ready-made dashboard's camera card at it. See [Add your camera](home-assistant.md#add-your-camera-optional).
 
+## The search doesn't find or read your camera
+
+The search is experimental, and each brand has its own way of speaking ONVIF. To help us support yours:
+
+1. Search again, so that the robot's log holds what happened.
+2. Open **Settings → Info** and tap **Copy the report**. The search writes no address, name or login in it.
+3. Send it with your camera's **brand and model**: [open an issue](https://github.com/vistorx/CatWandConnect/issues/new/choose) or post it on [Discord](https://discord.gg/Rbqge3v9dk) (see [Getting help](../SUPPORT.md)).
+
+If it works, tell us the brand and model too. Meanwhile, set the camera up [by hand](#by-hand).
+
 ## Troubleshooting
 
 | Problem | What to do |
 |---------|---------------|
+| **Search for cameras** finds nothing | Check that the camera is on the same Wi-Fi network (not a guest network) and that ONVIF is on in its app, then type its IP address and tap **Ask this address**. Still nothing: set it up [by hand](#by-hand). |
+| The camera refuses the login during the search | Use its ONVIF account if its app has one. Many cameras block logins for a few minutes after several wrong ones. |
 | *The camera image doesn't load* | Open the address in the same phone's browser. No image there either: the address is wrong or the camera is off. Away from home: the image needs [the robot to relay it](#through-the-robot-or-straight-from-the-camera). |
 | *The camera refused the robot's login* | Type the user name and password again in Settings → Hardware → Camera. |
 | *The robot can't reach the camera* | Check that the camera is on and that its address and port are right. The page keeps trying by itself. |
