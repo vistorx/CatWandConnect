@@ -34,6 +34,12 @@
 // addresses are really relayed, with the firmware's own code; tools/rtsp_camera.py
 // is a pretend camera to go with it.
 //
+// Camera search (/api/camera/search): finds three made-up ONVIF cameras, a
+// usual one (login `cat` / `whiskers`; its snapshot is the fake camera's), one
+// that only has H.265 streams (same login), and one that refuses every login.
+// ONVIF=none finds nothing; asking for 192.168.1.50 by its address still
+// finds the first one.
+//
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
 //
@@ -238,6 +244,41 @@ async function pretendRtsp(response, fail, release) {
   });
 }
 
+// The Camera search: made-up ONVIF cameras, answering like lib/onvif.
+const onvifStream = (name, codec, width, height, fps, path, snapshot, more = {}) => ({ name, codec, width, height, fps,
+  address: path ? `rtsp://192.168.1.50/${path}` : '', snapshot, snapshotLogin: true, loginInside: false,
+  playable: ['h264', 'jpeg'].includes(codec), recommended: false, ...more });
+const ONVIF_CAMERAS = [
+  { address: '192.168.1.50', name: 'Living room', hardware: 'Simulated 1', login: true, streams: [
+    onvifStream('mainStream', 'h264', 2560, 1440, 20, 'main', `http://localhost:${PORT}${lockedPath(CAMERA_PATHS.snapshot)}`),
+    onvifStream('subStream', 'h264', 640, 360, 15, 'sub', `http://localhost:${PORT}${CAMERA_PATHS.snapshot}`, { snapshotLogin: false, recommended: true })] },
+  { address: '192.168.1.51:2020', name: 'Garden <b>with a long name that wraps on a phone</b>', hardware: 'Simulated 2', login: true, streams: [
+    onvifStream('main', 'h265', 3840, 2160, 25, '', ''), onvifStream('sub', 'h265', 1280, 720, 15, '', '')] },
+  { address: '192.168.1.52:8000', name: '', hardware: 'Simulated 3', login: false, streams: [] },
+];
+let cameraSearch = { state: 'idle', error: null, cameras: [], camera: null };
+function runCameraSearch(state, ms, finish) {
+  if (['searching', 'reading'].includes(cameraSearch.state)) return [409, { error: 'camera_search_busy' }];
+  cameraSearch = { state, error: null, cameras: state === 'searching' ? [] : cameraSearch.cameras, camera: null };
+  setTimeout(() => { cameraSearch = { ...cameraSearch, state: 'done', ...finish() }; }, ms);
+  return [202, cameraSearch];
+}
+const onvifList = cameras => cameras.map(({ address, name, hardware }) => ({ address, name, hardware }));
+function searchCameras(body) {
+  if (body.address === undefined) {
+    return runCameraSearch('searching', 2000, () => ({ cameras: process.env.ONVIF === 'none' ? [] : onvifList(ONVIF_CAMERAS) }));
+  }
+  const [, host] = /^((?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?$/.exec(body.address) || [];
+  if (!host) return [400, { error: 'invalid_search_address' }];
+  if (!host.startsWith('192.168.1.')) return [400, { error: 'not_home_network' }];
+  return runCameraSearch('searching', 1500, () => ({ cameras: onvifList(ONVIF_CAMERAS.filter(c => c.address.split(':')[0] === host)) }));
+}
+function readOnvifCamera(body) {
+  if (!cameraSearch.cameras.some(c => c.address === body.address)) return [404, { error: 'camera_not_found' }];
+  const { login, streams } = ONVIF_CAMERAS.find(c => c.address === body.address);
+  const ok = login && body.user === CAMERA_LOGIN.user && body.password === CAMERA_LOGIN.password;
+  return runCameraSearch('reading', 1200, () => (ok ? { camera: { address: body.address, streams } } : { state: 'error', error: 'camera_auth' }));
+}
 // The Camera relay: the camera's answer passed on as is, at most two at once.
 let relayViewers = 0;
 function relayCamera(request, response) {
@@ -476,7 +517,7 @@ function authorized(request) {
 }
 
 const PROTECTED = new Set(['POST /api/calibration', 'POST /api/speed-tuning', 'PUT /api/hardware', 'PUT /api/device', 'PUT /api/auth/pin',
-  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'PUT /api/schedule']);
+  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'POST /api/camera/search', 'POST /api/camera/search/read', 'GET /api/camera/search', 'PUT /api/schedule']);
 let startedAt = Date.now();
 let firmwareVersion = process.env.VERSION || '0.0.0-dev (simulator)';
 let channel = null;  // the Update channel; null = never set, follows the firmware
@@ -1158,6 +1199,9 @@ const API = {
   },
   'GET /api/camera': () => [200, cameraView()],
   'PUT /api/camera': putCamera,
+  'GET /api/camera/search': () => [200, cameraSearch],
+  'POST /api/camera/search': searchCameras,
+  'POST /api/camera/search/read': readOnvifCamera,
   'GET /api/hardware': () => [200, hardware],
   'PUT /api/hardware': putHardware,
   'GET /api/calibration': () => [200, calibrationView()],

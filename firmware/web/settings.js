@@ -224,6 +224,17 @@ async function saveCamera(body) {
   report(form, 'ok', I18n.t(data.address ? 'settings.saved' : 'camera.removed'));
 }
 
+// A stream picked in the Camera search (camerasearch.js): in the fields, to
+// be saved like one typed by hand.
+function fillCamera({ address, mode, user, password }) {
+  $('camera-address').value = address;
+  $('camera-mode').value = mode;
+  $('camera-user').value = user;
+  $('camera-password').value = password;
+  $('camera-address').dispatchEvent(new Event('input'));
+  $('camera').querySelector('button.primary').focus();
+}
+
 async function cameraSection() {
   showCamera((await Api.call('GET', '/api/camera')).data);
   $('camera-address').addEventListener('input', () => { moveLoginOutOfAddress(); renderCameraRelay(); });
@@ -241,6 +252,7 @@ async function cameraSection() {
   $('camera-forget').addEventListener('click', () => saveCamera({
     address: $('camera-address').value.trim(), mode: $('camera-mode').value, credentials: false,
   }));
+  CameraSearch.init({ relayAvailable: () => cameraState.relayAvailable, fill: fillCamera });
   $('camera-remove').addEventListener('click', () => saveCamera({ address: '', mode: $('camera-mode').value }));
 }
 

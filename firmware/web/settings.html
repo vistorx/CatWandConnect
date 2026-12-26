@@ -113,6 +113,34 @@
       <h2 data-i18n="camera.title"></h2>
       <p class="hint" data-i18n="camera.hint"></p>
       <p class="hint"><a href="https://vistorx.github.io/CatWandConnect/camera/" target="_blank" rel="noopener" data-i18n="camera.guide"></a></p>
+      <div id="camera-search">
+        <button id="camera-search-start" type="button" class="secondary" data-i18n="camera.search.start"></button>
+        <p class="hint" data-i18n="camera.search.hint"></p>
+        <p id="camera-search-status" role="status"></p>
+        <ul id="camera-search-list" class="networks" data-i18n-aria="camera.search.list" hidden></ul>
+        <div id="camera-search-login" class="note" role="group" aria-labelledby="camera-search-login-title" hidden>
+          <p id="camera-search-login-title"></p>
+          <div class="field wide">
+            <label for="camera-search-user" data-i18n="camera.search.user"></label>
+            <input id="camera-search-user" form="camera-search-by-login" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field wide">
+            <label for="camera-search-password" data-i18n="camera.search.password"></label>
+            <input id="camera-search-password" form="camera-search-by-login" type="password" maxlength="64" autocomplete="off">
+          </div>
+          <button id="camera-search-read" form="camera-search-by-login" class="secondary" data-i18n="camera.search.read"></button>
+        </div>
+        <ul id="camera-search-streams" class="networks" data-i18n-aria="camera.search.streams" hidden></ul>
+        <p id="camera-search-report" class="hint" hidden><span data-i18n="camera.search.report"></span> <a href="help.html" data-i18n="help.stuck"></a></p>
+        <div id="camera-search-other" class="note" hidden>
+          <div class="field wide">
+            <label for="camera-search-address" data-i18n="camera.search.address"></label>
+            <input id="camera-search-address" form="camera-search-by-address" inputmode="url" maxlength="21" autocomplete="off" spellcheck="false" placeholder="192.168.1.50" required>
+          </div>
+          <button id="camera-search-ask" form="camera-search-by-address" class="secondary" data-i18n="camera.search.ask"></button>
+          <p><button id="camera-search-hand" type="button" class="text-button" data-i18n="camera.search.hand"></button></p>
+        </div>
+      </div>
       <fieldset>
         <div class="field wide">
           <label for="camera-address" data-i18n="camera.address"></label>
@@ -146,6 +174,8 @@
       <button id="camera-remove" type="button" class="secondary" data-i18n="camera.remove" hidden></button>
       <p class="message" role="status"></p>
     </form>
+    <form id="camera-search-by-address"></form>
+    <form id="camera-search-by-login"></form>
   </div>
 
   <div id="tab-network" class="tab-panel" role="tabpanel" hidden>
@@ -383,6 +413,7 @@
 <script src="links.js"></script>
 <script src="homescreen.js"></script>
 <script src="schedule.js"></script>
+<script src="camerasearch.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>
