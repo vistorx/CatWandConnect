@@ -699,6 +699,7 @@ body.camera-on .camera-error { padding-right: 3.5rem; }
 }
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }
+video.camera.failed { visibility: visible; opacity: 0; }  /* a hidden video may not start */
 
 /* Settings → Schedule (schedule.js) and the main screen's next session. */
 .play-next { margin: 0; font-size: .95rem; font-weight: 600; }
