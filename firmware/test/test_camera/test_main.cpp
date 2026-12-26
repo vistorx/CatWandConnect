@@ -70,7 +70,7 @@ void test_http_and_https_addresses_are_accepted() {
 }
 
 void test_addresses_a_browser_cannot_show_are_refused() {
-  TEST_ASSERT_FALSE(validAddress("rtsp://192.168.1.50:554/stream1"));  // through go2rtc
+  TEST_ASSERT_FALSE(validAddress("rtsps://192.168.1.50/stream1"));  // no TLS in the relay
   TEST_ASSERT_FALSE(validAddress("192.168.1.50/video"));
   TEST_ASSERT_FALSE(validAddress("javascript:alert(1)"));
   TEST_ASSERT_FALSE(validAddress("http://"));
@@ -324,10 +324,70 @@ void test_update_error_names() {
   TEST_ASSERT_EQUAL_STRING("invalid_camera_password", updateErrorName(UpdateError::InvalidPassword));
   TEST_ASSERT_EQUAL_STRING("camera_relay_unsupported", updateErrorName(UpdateError::RelayUnsupported));
   TEST_ASSERT_EQUAL_STRING("camera_relay_https", updateErrorName(UpdateError::RelayNeedsHttp));
+  TEST_ASSERT_EQUAL_STRING("camera_rtsp_unsupported", updateErrorName(UpdateError::RtspUnsupported));
+}
+
+// --- RTSP ------------------------------------------------------------------------
+
+void test_an_rtsp_address_is_accepted_on_a_board_that_can_relay() {
+  Camera next;
+  TEST_ASSERT_TRUE(validAddress("rtsp://192.168.1.50:554/stream1"));
+  TEST_ASSERT_FALSE(validAddress("rtsp://"));
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, updateTo("RTSP://192.168.1.50/stream1"), true, next));
+  TEST_ASSERT_EQUAL_STRING("RTSP://192.168.1.50/stream1", next.address.c_str());
+  TEST_ASSERT_EQUAL_STRING("192.168.1.50", hostOf(next.address).c_str());
+  TEST_ASSERT_TRUE(isRtsp(next.address));
+  TEST_ASSERT_FALSE(isRtsp("http://192.168.1.50/rtsp://"));
+  TEST_ASSERT_TRUE(relayed(next, true));
+  TEST_ASSERT_FALSE(relayed(next, false));
+
+  TEST_ASSERT_EQUAL(UpdateError::RtspUnsupported, applyUpdate(Camera{}, updateTo("rtsp://cam.local/1"), false, next));
+  TEST_ASSERT_EQUAL(UpdateError::RtspUnsupported, applyUpdate(Camera{}, updateTo("rtsp://a:b@cam.local/1"), false, next));
+  TEST_ASSERT_EQUAL(UpdateError::InvalidAddress, applyUpdate(Camera{}, updateTo("rtsp://cam.local:99999/1"), true, next));
+}
+
+void test_an_rtsp_camera_is_always_a_stream_through_the_robot() {
+  Camera next;
+  Update u = updateTo("rtsp://cam.local/1");
+  u.mode = Mode::Snapshot;
+  u.relay = false;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, u, true, next));
+  TEST_ASSERT_TRUE(next.relay);
+  TEST_ASSERT_EQUAL(Mode::Stream, next.mode);
+}
+
+void test_an_rtsp_login_follows_the_same_rules() {
+  Camera next;
+  TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(Camera{}, updateTo("rtsp://cat:p%40ss@cam.local/1"), true, next));
+  TEST_ASSERT_EQUAL_STRING("rtsp://cam.local/1", next.address.c_str());
+  TEST_ASSERT_EQUAL_STRING("cat", next.user.c_str());
+  TEST_ASSERT_EQUAL_STRING("p@ss", next.password.c_str());
+
+  Camera saved = next;
+  for (const char* same : {"rtsp://cam.local/2", "RTSP://CAM.local:554/1"}) {
+    TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, updateTo(same), true, next));
+    TEST_ASSERT_TRUE_MESSAGE(next.hasCredentials(), same);
+  }
+  for (const char* other : {"rtsp://cam.local:8554/1", "http://cam.local/1", "http://cam.local:554/1", "rtsp://cam2.local/1"}) {
+    TEST_ASSERT_EQUAL(UpdateError::None, applyUpdate(saved, updateTo(other), true, next));
+    TEST_ASSERT_FALSE_MESSAGE(next.hasCredentials(), other);
+  }
+}
+
+void test_an_rtsp_camera_survives_a_restart() {
+  cwc::test::FakeStorage storage;
+  TEST_ASSERT_TRUE(save(storage, withLogin("rtsp://cam.local/1")));
+  Camera loaded = load(storage);
+  TEST_ASSERT_EQUAL_STRING("rtsp://cam.local/1", loaded.address.c_str());
+  TEST_ASSERT_EQUAL_STRING("secret", loaded.password.c_str());
 }
 
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_an_rtsp_address_is_accepted_on_a_board_that_can_relay);
+  RUN_TEST(test_an_rtsp_camera_is_always_a_stream_through_the_robot);
+  RUN_TEST(test_an_rtsp_login_follows_the_same_rules);
+  RUN_TEST(test_an_rtsp_camera_survives_a_restart);
   RUN_TEST(test_no_camera_until_one_is_saved);
   RUN_TEST(test_the_camera_survives_a_restart);
   RUN_TEST(test_removing_the_camera_saves_an_empty_address);

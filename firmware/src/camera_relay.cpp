@@ -2,18 +2,23 @@
 
 #include <WiFi.h>
 #include <camera/relay.h>
+#include <camera/rtsp_client.h>
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/idf_additions.h>
 #include <freertos/stream_buffer.h>
 #include <freertos/task.h>
+#include <lwip/priv/tcp_priv.h>
+#include <lwip/priv/tcpip_priv.h>
 
 #include <algorithm>
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include "log.h"
+#include "rtsp_link.h"
 
 namespace {
 
@@ -26,6 +31,13 @@ constexpr size_t kMaxHeadBytes = 2048;
 constexpr size_t kBufferBytes = 32 * 1024;  // per image, in PSRAM
 constexpr size_t kReadBytes = 1436;
 constexpr uint32_t kTaskStackBytes = 8192;
+constexpr int kMaxRequests = 4;  // for one image: a login asked for, a nonce that expired
+// RTSP: room for the largest picture and some more, per image, in PSRAM.
+constexpr size_t kRtspBufferBytes = 768 * 1024;
+constexpr uint32_t kRtspStackBytes = 10240;
+// Above the main loop: over UDP, lwIP only keeps 6 packets for a task that
+// doesn't come and take them. It waits for packets most of the time.
+constexpr int kRtspPriority = 3;
 // Internal RAM kept for the rest of the robot (web server, MQTT, Remote
 // access): below it, one more image is refused as busy.
 constexpr size_t kMinInternalFree = 40 * 1024;
@@ -48,6 +60,10 @@ struct Session {
   std::atomic<int> phase{kWaiting};
   std::atomic<bool> cancelled{false};  // the phone went away
   std::atomic<bool> finished{false};   // nothing more will come from the camera
+  // The phone's connection, only to wake its response (see wake()).
+  tcp_pcb* pcb = nullptr;
+  void* pcbArgument = nullptr;
+  std::atomic<bool> waking{false};
 
   ~Session() {
     if (buffer) vStreamBufferDeleteWithCaps(buffer);
@@ -120,6 +136,7 @@ class RelayResponse : public AsyncWebServerResponse {
   }
 
   size_t _ack(AsyncWebServerRequest* request, size_t len, uint32_t time) override {
+    session_->waking = false;  // before looking: what comes after this wakes it again
     if (!inner_) {
       start(request);
       return 0;
@@ -171,6 +188,39 @@ class RelayResponse : public AsyncWebServerResponse {
   size_t owed_ = 0;  // acknowledged bytes not passed on yet
 };
 
+#if SOC_SPIRAM_SUPPORTED
+
+// Has the web server's task look at the buffer now. By itself it only does on
+// the phone's acks and every half second: between two small H.264 pictures
+// there is nothing left to acknowledge, and the image would come in jerks.
+// This raises the connection's own half-second event early, the way lwIP
+// does: on its thread, and only while the connection is still there.
+struct WakeCall {
+  tcpip_api_call_data base;  // first: lwIP hands this back
+  tcp_pcb* pcb;
+  void* argument;
+};
+
+err_t raisePoll(tcpip_api_call_data* data) {
+  const auto* call = reinterpret_cast<const WakeCall*>(data);
+  for (tcp_pcb* pcb = tcp_active_pcbs; pcb; pcb = pcb->next) {
+    if (pcb != call->pcb || pcb->callback_arg != call->argument) continue;
+    if (pcb->poll) pcb->poll(pcb->callback_arg, pcb);
+    break;
+  }
+  return ERR_OK;
+}
+
+void wake(Session& session) {
+  if (!session.pcb || session.cancelled || session.waking.exchange(true)) return;
+  WakeCall call = {};
+  call.pcb = session.pcb;
+  call.argument = session.pcbArgument;
+  tcpip_api_call(raisePoll, &call.base);
+}
+
+#endif
+
 // Copies the camera's body into the buffer until the camera is done, the
 // phone went away, or either side stalls. Returns the bytes passed on.
 size_t pump(WiFiClient& client, Session& session, const camera::ResponseHead& head) {
@@ -214,42 +264,92 @@ size_t pump(WiFiClient& client, Session& session, const camera::ResponseHead& he
   return total;
 }
 
-void relay(const std::shared_ptr<Session>& session) {
-  camera::Target target;
-  if (!camera::parseTarget(session->cam.address, target)) {
-    fail(*session, camera::RelayError::NotRelayed);
-    return;
+std::string nonce() {
+  char text[17];
+  snprintf(text, sizeof text, "%08x%08x", unsigned(esp_random()), unsigned(esp_random()));
+  return text;
+}
+
+// How the camera last asked to log in, so that a snapshot every second
+// doesn't start with a refused request each time. In memory only.
+class KnownLogin {
+ public:
+  camera::Authenticator get(const camera::Target& target, const camera::Camera& cam) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (host_ == target.host && port_ == target.port && user_ == cam.user && password_ == cam.password) {
+      return auth_.fork();
+    }
+    return camera::Authenticator(cam.user, cam.password);
   }
-  WiFiClient client;
-  if (!client.connect(target.host.c_str(), target.port, kConnectTimeoutMs)) {
-    logProblem(-1, "camera unreachable");
-    fail(*session, camera::RelayError::Unreachable);
-    return;
+  void keep(const camera::Target& target, const camera::Camera& cam, const camera::Authenticator& auth) {
+    if (cam.user.empty()) return;
+    std::lock_guard<std::mutex> guard(mutex_);
+    host_ = target.host;
+    port_ = target.port;
+    user_ = cam.user;
+    password_ = cam.password;
+    auth_ = auth;
   }
-  {
-    std::string request = camera::requestText(target, session->cam.user, session->cam.password);
-    client.write(reinterpret_cast<const uint8_t*>(request.data()), request.size());
-    std::fill(request.begin(), request.end(), '\0');  // it carries the login
-  }
-  std::string text;
-  camera::ResponseHead head;
-  if (!readHead(client, *session, text)) {
+
+ private:
+  std::mutex mutex_;
+  std::string host_, user_, password_;
+  uint16_t port_ = 0;
+  camera::Authenticator auth_;
+};
+KnownLogin knownLogin;
+
+// Connects, asks for the image and reads the head of the answer, a second
+// time with the login if the camera wants one. False when the phone gets an
+// error, or went away.
+bool ask(WiFiClient& client, Session& session, const camera::Target& target, camera::ResponseHead& head) {
+  camera::Authenticator auth = knownLogin.get(target, session.cam);
+  for (int i = 0; i < kMaxRequests; ++i) {
+    if (!client.connect(target.host.c_str(), target.port, kConnectTimeoutMs)) {
+      logProblem(-1, "camera unreachable");
+      fail(session, camera::RelayError::Unreachable);
+      return false;
+    }
+    {
+      std::string request = camera::requestText(target, auth.header("GET", target.path, nonce()));
+      client.write(reinterpret_cast<const uint8_t*>(request.data()), request.size());
+      std::fill(request.begin(), request.end(), '\0');  // it carries the login
+    }
+    std::string text;
+    if (!readHead(client, session, text)) {
+      client.stop();
+      if (session.cancelled) return false;
+      logProblem(-2, "no answer from the camera");
+      fail(session, camera::RelayError::Unreachable);
+      return false;
+    }
+    camera::RelayError error = camera::parseResponseHead(text, head) ? camera::classify(head)
+                                                                      : camera::RelayError::BadResponse;
+    if (error == camera::RelayError::None) {
+      auth.accepted();
+      knownLogin.keep(target, session.cam, auth);
+      return true;
+    }
     client.stop();
-    if (session->cancelled) return;
-    logProblem(-2, "no answer from the camera");
-    fail(*session, camera::RelayError::Unreachable);
-    return;
-  }
-  camera::RelayError error = camera::parseResponseHead(text, head) ? camera::classify(head)
-                                                                    : camera::RelayError::BadResponse;
-  if (error != camera::RelayError::None) {
-    client.stop();
-    char what[64];
-    snprintf(what, sizeof what, "camera answered %d (%s)", head.status, camera::relayErrorName(error));
+    // Some cameras refuse, or show a login page, without asking properly:
+    // they get a Basic login once.
+    const bool again = head.status == 401 ? auth.challenged(head.authenticate)
+                                          : auth.scheme() == camera::Authenticator::Scheme::None && auth.challenged({});
+    if (again && i + 1 < kMaxRequests) continue;
+    char what[80];
+    snprintf(what, sizeof what, "camera answered %d (%s), login: %s", head.status, camera::relayErrorName(error),
+             session.cam.user.empty() ? "none saved" : auth.schemeName());
     logProblem(head.status, what);
-    fail(*session, error);
-    return;
+    fail(session, error);
+    return false;
   }
+  return false;
+}
+
+void relay(const std::shared_ptr<Session>& session, const camera::Target& target) {
+  WiFiClient client;
+  camera::ResponseHead head;
+  if (!ask(client, *session, target, head)) return;
   session->buffer = xStreamBufferCreateWithCaps(kBufferBytes, 1, MALLOC_CAP_SPIRAM);
   if (!session->buffer) {
     client.stop();
@@ -268,11 +368,88 @@ void relay(const std::shared_ptr<Session>& session) {
           session->cancelled ? "phone gone" : "camera done");
 }
 
+// --- RTSP ---------------------------------------------------------------------
+
+#if SOC_SPIRAM_SUPPORTED  // the ESP32-C3 can't have PSRAM: no relay there
+
+// What was already logged, for every image: the page tries again and again.
+std::mutex stageMutex;
+camera::StageLog stages;
+std::string stagesAddress;
+
+// Puts the client's pictures into the session's buffer, whole or not at all.
+class RtspViewer : public RtspHost {
+ public:
+  explicit RtspViewer(Session& session) : session_(session) {}
+
+  bool begin(const std::string& contentType) override {
+    session_.buffer = xStreamBufferCreateWithCaps(kRtspBufferBytes, 1, MALLOC_CAP_SPIRAM);
+    if (!session_.buffer) return false;
+    session_.contentType = contentType;
+    session_.phase = kStreaming;
+    return true;
+  }
+  bool admit(size_t n, bool key) override {
+    return gate_.admit(n, key, xStreamBufferBytesAvailable(session_.buffer),
+                       xStreamBufferSpacesAvailable(session_.buffer), millis());
+  }
+  void write(const std::string& head, const uint8_t* data, size_t n) override {
+    // There is room: admit() just said so, and only this task writes.
+    xStreamBufferSend(session_.buffer, head.data(), head.size(), 0);
+    xStreamBufferSend(session_.buffer, data, n, 0);
+    wake(session_);
+  }
+  void log(camera::StageLog::Stage stage, const std::string& key, const std::string& text) override {
+    unsigned skipped = 0;
+    {
+      std::lock_guard<std::mutex> guard(stageMutex);
+      if (stagesAddress != session_.cam.address) {
+        stagesAddress = session_.cam.address;
+        stages.clear();
+      }
+      if (!stages.fresh(stage, key, millis(), skipped)) return;
+    }
+    char more[48] = "";
+    if (skipped > 0) snprintf(more, sizeof more, " (and %u times before)", skipped);
+    logLine("[camera] RTSP: %s%s", text.c_str(), more);
+    // Tight on some boards: worth knowing from a report.
+    if (stage == camera::StageLog::Close) {
+      logLine("[camera] RTSP: %u bytes of stack and %u KB of internal memory were left",
+              unsigned(uxTaskGetStackHighWaterMark(nullptr)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    }
+  }
+  bool cancelled() override { return session_.cancelled; }
+  uint32_t now() override { return millis(); }
+  uint32_t random() override { return esp_random(); }
+  void rest() override { vTaskDelay(1); }
+  void* allocate(size_t n) override { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); }
+  void release(void* memory) override { heap_caps_free(memory); }
+
+ private:
+  Session& session_;
+  camera::PictureGate gate_;
+};
+
+void relayRtsp(Session& session, const camera::Target& target) {
+  RtspViewer viewer(session);
+  camera::RelayError error = showRtsp(target, session.cam.user, session.cam.password, viewer);
+  if (session.phase == kStreaming) session.finished = true;
+  else fail(session, error == camera::RelayError::None ? camera::RelayError::Unreachable : error);
+  wake(session);
+}
+
+#endif
+
 void relayTask(void* arg) {
   auto* holder = static_cast<std::shared_ptr<Session>*>(arg);
   std::shared_ptr<Session> session = std::move(*holder);
   delete holder;
-  relay(session);
+  camera::Target target;
+  if (!camera::parseTarget(session->cam.address, target)) fail(*session, camera::RelayError::NotRelayed);
+  else if (!target.rtsp) relay(session, target);
+#if SOC_SPIRAM_SUPPORTED
+  else relayRtsp(*session, target);
+#endif
   slots.release();
   session.reset();
   vTaskDelete(nullptr);
@@ -302,7 +479,14 @@ void CameraRelay::handle(AsyncWebServerRequest* request) {
   request->onDisconnect([session] { session->cancelled = true; });
   request->send(new RelayResponse(session));
   auto* holder = new std::shared_ptr<Session>(session);
-  if (xTaskCreate(relayTask, "camera-relay", kTaskStackBytes, holder, 1, nullptr) != pdPASS) {
+  const bool rtsp = camera::isRtsp(cam.address);
+  if (rtsp) {
+    request->client()->setNoDelay(true);
+    session->pcb = request->client()->pcb();
+    if (session->pcb) session->pcbArgument = session->pcb->callback_arg;
+  }
+  if (xTaskCreate(relayTask, "camera-relay", rtsp ? kRtspStackBytes : kTaskStackBytes, holder, rtsp ? kRtspPriority : 1,
+                  nullptr) != pdPASS) {
     delete holder;
     slots.release();
     fail(*session, camera::RelayError::Busy);

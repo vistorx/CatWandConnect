@@ -31,11 +31,14 @@ int hexValue(char c) {
 }  // namespace
 
 bool parseTarget(const std::string& address, Target& target) {
-  if (!startsWithNoCase(address, 0, "http://")) return false;
+  const bool rtsp = startsWithNoCase(address, 0, "rtsp://");
+  if (!rtsp && !startsWithNoCase(address, 0, "http://")) return false;
   size_t start = 7;
   size_t end = address.find_first_of("/?#", start);
   std::string authority = address.substr(start, end == std::string::npos ? std::string::npos : end - start);
   Target t;
+  t.rtsp = rtsp;
+  if (rtsp) t.port = 554;
   std::string port;
   if (!authority.empty() && authority[0] == '[') {
     size_t close = authority.find(']');
@@ -69,39 +72,11 @@ bool parseTarget(const std::string& address, Target& target) {
   return true;
 }
 
-std::string base64(const std::string& data) {
-  static const char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  std::string out;
-  size_t i = 0;
-  for (; i + 2 < data.size(); i += 3) {
-    uint32_t n = (uint8_t(data[i]) << 16) | (uint8_t(data[i + 1]) << 8) | uint8_t(data[i + 2]);
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += kAlphabet[(n >> 6) & 63];
-    out += kAlphabet[n & 63];
-  }
-  if (i + 1 == data.size()) {
-    uint32_t n = uint8_t(data[i]) << 16;
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += "==";
-  } else if (i + 2 == data.size()) {
-    uint32_t n = (uint8_t(data[i]) << 16) | (uint8_t(data[i + 1]) << 8);
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += kAlphabet[(n >> 6) & 63];
-    out += '=';
-  }
-  return out;
-}
-
-std::string requestText(const Target& target, const std::string& user, const std::string& password) {
+std::string requestText(const Target& target, const std::string& authorization) {
   std::string host = target.host.find(':') != std::string::npos ? "[" + target.host + "]" : target.host;
   if (target.port != 80) host += ":" + std::to_string(target.port);
   std::string out = "GET " + target.path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: CatWandConnect\r\n";
-  if (!user.empty()) out += "Authorization: Basic " + base64(user + ":" + password) + "\r\n";
-  out += "Connection: close\r\n\r\n";
-  return out;
+  return out + authorization + "Connection: close\r\n\r\n";
 }
 
 bool parseResponseHead(const std::string& head, ResponseHead& out) {
@@ -126,6 +101,8 @@ bool parseResponseHead(const std::string& head, ResponseHead& out) {
         result.contentType = value;
       } else if (startsWithNoCase(line, 0, "transfer-encoding:")) {
         result.chunked = startsWithNoCase(value, 0, "chunked");
+      } else if (startsWithNoCase(line, 0, "www-authenticate:")) {
+        result.authenticate.push_back(value);
       } else if (startsWithNoCase(line, 0, "content-length:")) {
         char* rest = nullptr;
         long length = std::strtol(value.c_str(), &rest, 10);
@@ -145,6 +122,10 @@ const char* relayErrorName(RelayError error) {
     case RelayError::Unreachable: return "camera_unreachable";
     case RelayError::BadResponse: return "camera_bad_response";
     case RelayError::NotRelayed: return "camera_not_relayed";
+    case RelayError::H265: return "camera_h265";
+    case RelayError::Codec: return "camera_codec";
+    case RelayError::Silent: return "camera_silent";
+    case RelayError::TooLarge: return "camera_too_large";
     case RelayError::None: break;
   }
   return "";

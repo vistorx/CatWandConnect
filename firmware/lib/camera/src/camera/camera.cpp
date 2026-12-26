@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "camera/relay.h"
+
 namespace camera {
 
 namespace {
@@ -52,6 +54,7 @@ bool startsWithNoCase(const std::string& text, const char* prefix) {
 size_t authorityStart(const std::string& address) {
   if (startsWithNoCase(address, "http://")) return 7;
   if (startsWithNoCase(address, "https://")) return 8;
+  if (startsWithNoCase(address, "rtsp://")) return 7;
   return std::string::npos;
 }
 
@@ -66,7 +69,7 @@ std::string serverOf(const std::string& address) {
   for (char& c : server) {
     if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
   }
-  const std::string port = start == 7 ? ":80" : ":443";
+  const std::string port = isRtsp(address) ? ":554" : start == 7 ? ":80" : ":443";
   if (server.size() > port.size() && server.compare(server.size() - port.size(), port.size(), port) == 0) {
     server.erase(server.size() - port.size());
   }
@@ -138,10 +141,12 @@ std::string hostOf(const std::string& address) {
   return authority.substr(0, authority.find(':'));
 }
 
-bool relayable(const std::string& address) { return startsWithNoCase(address, "http://"); }
+bool isRtsp(const std::string& address) { return startsWithNoCase(address, "rtsp://"); }
+
+bool relayable(const std::string& address) { return startsWithNoCase(address, "http://") || isRtsp(address); }
 
 bool relayed(const Camera& camera, bool relaySupported) {
-  return relaySupported && camera.set() && relayable(camera.address) && (camera.relay || camera.hasCredentials());
+  return relaySupported && camera.set() && relayable(camera.address) && (camera.relay || camera.hasCredentials() || isRtsp(camera.address));
 }
 
 bool validUser(const std::string& user) {
@@ -173,6 +178,7 @@ const char* updateErrorName(UpdateError error) {
     case UpdateError::InvalidPassword: return "invalid_camera_password";
     case UpdateError::RelayUnsupported: return "camera_relay_unsupported";
     case UpdateError::RelayNeedsHttp: return "camera_relay_https";
+    case UpdateError::RtspUnsupported: return "camera_rtsp_unsupported";
     case UpdateError::None: break;
   }
   return "";
@@ -188,6 +194,11 @@ UpdateError applyUpdate(const Camera& saved, const Update& update, bool relaySup
     return UpdateError::None;
   }
   result.address = update.address;
+  if (isRtsp(result.address)) {
+    if (!relaySupported) return UpdateError::RtspUnsupported;
+    result.mode = Mode::Stream;
+    result.relay = true;
+  }
   // The saved login stays with the camera it was typed for: another server
   // must not receive it. One that can't be used (saved in the address by an
   // older firmware) is dropped rather than refused.
@@ -201,6 +212,8 @@ UpdateError applyUpdate(const Camera& saved, const Update& update, bool relaySup
     result.user = inlineUser;
     result.password = inlinePassword;
   }
+  Target target;
+  if (isRtsp(result.address) && !parseTarget(result.address, target)) return UpdateError::InvalidAddress;
   if (update.user && !update.user->empty()) result.user = *update.user;
   if (update.password && !update.password->empty()) result.password = *update.password;
   if (!validUser(result.user)) return UpdateError::InvalidUser;

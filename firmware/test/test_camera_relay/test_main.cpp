@@ -26,6 +26,12 @@ void test_the_relay_reaches_the_cameras_host_port_and_path() {
   TEST_ASSERT_TRUE(parseTarget("http://[fd00::12]:81/stream", t));
   TEST_ASSERT_EQUAL_STRING("fd00::12", t.host.c_str());
   TEST_ASSERT_EQUAL(81, t.port);
+  TEST_ASSERT_FALSE(t.rtsp);
+
+  TEST_ASSERT_TRUE(parseTarget("RTSP://cam.local/stream1?x=1#top", t));
+  TEST_ASSERT_TRUE(t.rtsp);
+  TEST_ASSERT_EQUAL(554, t.port);
+  TEST_ASSERT_EQUAL_STRING("/stream1?x=1", t.path.c_str());
 }
 
 void test_the_relay_refuses_what_it_cannot_reach() {
@@ -37,16 +43,16 @@ void test_the_relay_refuses_what_it_cannot_reach() {
   TEST_ASSERT_FALSE(parseTarget("", t));
 }
 
-void test_the_request_carries_basic_auth_only_with_a_login() {
+void test_the_request_carries_the_login_only_when_there_is_one() {
   Target t{"192.168.1.129", 80, "/stream"};
   TEST_ASSERT_EQUAL_STRING(
       "GET /stream HTTP/1.1\r\nHost: 192.168.1.129\r\nUser-Agent: CatWandConnect\r\n"
       "Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\nConnection: close\r\n\r\n",
-      requestText(t, "Aladdin", "open sesame").c_str());
+      requestText(t, "Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\n").c_str());
   Target other{"fd00::12", 8080, "/capture"};
   TEST_ASSERT_EQUAL_STRING(
       "GET /capture HTTP/1.1\r\nHost: [fd00::12]:8080\r\nUser-Agent: CatWandConnect\r\nConnection: close\r\n\r\n",
-      requestText(other, "", "").c_str());
+      requestText(other, "").c_str());
 }
 
 void test_base64_pads_like_rfc_4648() {
@@ -75,6 +81,8 @@ void test_a_camera_answer_is_read_from_its_head() {
 
   TEST_ASSERT_TRUE(parseResponseHead("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"cam\"\r\n\r\n", head));
   TEST_ASSERT_EQUAL(401, head.status);
+  TEST_ASSERT_EQUAL(1, head.authenticate.size());
+  TEST_ASSERT_EQUAL_STRING("Basic realm=\"cam\"", head.authenticate[0].c_str());
 }
 
 void test_a_garbled_head_is_refused() {
@@ -113,6 +121,11 @@ void test_relay_errors_have_a_name_and_a_status() {
   TEST_ASSERT_EQUAL(502, relayErrorStatus(RelayError::BadResponse));
   TEST_ASSERT_EQUAL_STRING("camera_not_relayed", relayErrorName(RelayError::NotRelayed));
   TEST_ASSERT_EQUAL(404, relayErrorStatus(RelayError::NotRelayed));
+  TEST_ASSERT_EQUAL_STRING("camera_h265", relayErrorName(RelayError::H265));
+  TEST_ASSERT_EQUAL_STRING("camera_codec", relayErrorName(RelayError::Codec));
+  TEST_ASSERT_EQUAL_STRING("camera_silent", relayErrorName(RelayError::Silent));
+  TEST_ASSERT_EQUAL_STRING("camera_too_large", relayErrorName(RelayError::TooLarge));
+  TEST_ASSERT_EQUAL(502, relayErrorStatus(RelayError::H265));
 }
 
 std::string dechunk(Dechunker& d, const std::string& in) {
@@ -164,7 +177,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_relay_reaches_the_cameras_host_port_and_path);
   RUN_TEST(test_the_relay_refuses_what_it_cannot_reach);
-  RUN_TEST(test_the_request_carries_basic_auth_only_with_a_login);
+  RUN_TEST(test_the_request_carries_the_login_only_when_there_is_one);
   RUN_TEST(test_base64_pads_like_rfc_4648);
   RUN_TEST(test_a_camera_answer_is_read_from_its_head);
   RUN_TEST(test_a_garbled_head_is_refused);

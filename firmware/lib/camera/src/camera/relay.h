@@ -8,6 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
+
+#include "camera/http_auth.h"
 
 namespace camera {
 
@@ -16,21 +19,21 @@ namespace camera {
 constexpr int kMaxViewers = 2;
 
 // Where the relay connects: host (without brackets for IPv6), port, and the
-// path with its query.
+// path with its query, over HTTP or RTSP.
 struct Target {
   std::string host;
   uint16_t port = 80;
   std::string path = "/";
+  bool rtsp = false;
 };
 
-// The camera's http:// address as a Target; false for https://, a bad port
+// The camera's http:// or rtsp:// address as a Target; false for https://, a bad port
 // or no host. The address holds no login (see takeCredentials()).
 bool parseTarget(const std::string& address, Target& target);
 
-std::string base64(const std::string& data);
-
-// The HTTP request for the camera, with Basic auth when `user` is set.
-std::string requestText(const Target& target, const std::string& user, const std::string& password);
+// The HTTP request for the camera, with `authorization`, a whole header line
+// from Authenticator::header() or "".
+std::string requestText(const Target& target, const std::string& authorization);
 
 // The status line and the headers the relay cares about.
 struct ResponseHead {
@@ -38,12 +41,20 @@ struct ResponseHead {
   std::string contentType;
   bool chunked = false;
   long contentLength = -1;  // -1: not given
+  std::vector<std::string> authenticate;  // the WWW-Authenticate values, for Authenticator
 };
 
 // `head`: everything up to and including the blank line.
 bool parseResponseHead(const std::string& head, ResponseHead& out);
 
-enum class RelayError { None, Busy, Auth, Unreachable, BadResponse, NotRelayed };
+enum class RelayError {
+  None, Busy, Auth, Unreachable, BadResponse, NotRelayed,
+  // RTSP only:
+  H265,      // a codec most browsers can't play
+  Codec,     // another one
+  Silent,    // the camera agreed, then no usable picture came
+  TooLarge,  // its pictures don't fit
+};
 const char* relayErrorName(RelayError error);  // the API's error code
 int relayErrorStatus(RelayError error);        // its HTTP status
 
