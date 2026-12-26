@@ -37,9 +37,9 @@ Câblée à l'[étape 2](wiring.fr.md).
 | Ce que tu veux | Carte |
 |---|---|
 | Le robot à la maison et dans Home Assistant | N'importe quelle carte ESP32, ESP32-S3 ou ESP32-C3. Un ESP32 classique est le moins cher. |
-| L'[accès à distance](remote-access.fr.md) en plus, ou une [caméra](camera.fr.md) avec mot de passe | Une ESP32-S3 avec 8 Mo de PSRAM : ESP32-S3-DevKitC-1 **N16R8** ou **N8R8**, environ 8 à 12 €. Le **R8** du nom, c'est la PSRAM. |
+| L'[accès à distance](remote-access.fr.md) en plus, ou une [caméra](camera.fr.md) avec mot de passe ou à une adresse `rtsp://` | Une ESP32-S3 avec 8 Mo de PSRAM : ESP32-S3-DevKitC-1 **N16R8** ou **N8R8**, environ 8 à 12 €. Le **R8** du nom, c'est la PSRAM. |
 
-L'accès à distance a besoin de cette mémoire en plus ; tout le reste marche sur n'importe laquelle de ces cartes, y compris une caméra sans mot de passe.
+L'accès à distance a besoin de cette mémoire en plus ; tout le reste marche sur n'importe laquelle de ces cartes, y compris une caméra sans mot de passe à une adresse `http://`.
 
 > [!WARNING]
 > L'ESP32-S3-DevKitC-1 ne rentre pas encore dans le corps du Mk3 : pour l'instant, elle doit rester à l'extérieur.

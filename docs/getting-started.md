@@ -119,6 +119,8 @@ pio run -e esp32 -t upload -t monitor   # flash a board over USB and watch its l
 
 To work on the Device interface without a robot, run `node tools/dev_server.mjs` (Node 18+, no install needed) and open <http://localhost:8080/>. It serves `firmware/web/` with a rough simulated robot behind the same API.
 
+With no camera at hand, `CAMERA=stream`, `snapshot` or `rtsp` shows a pretend one (the options are at the top of `tools/dev_server.mjs`). To work on the RTSP client, `tools/rtsp_camera.py` is a pretend RTSP camera and `tools/rtsp_bridge.cpp` runs the firmware's own client on your computer.
+
 The environments are `esp32`, `esp32s3`, `esp32c3` and `native`. CI (`.github/workflows/ci.yml`) runs the tests and the three builds on every push and pull request.
 
 Code layout:

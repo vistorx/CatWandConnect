@@ -14,13 +14,28 @@
 
 #include <ESPAsyncWebServer.h>
 #include <camera/camera.h>
+#include <soc/soc_caps.h>
 
 #include <functional>
+
+// Whether this firmware has the RTSP part (about 60 KB of flash). Left out on
+// the ESP32-C3, which can't have PSRAM, and on the classic ESP32, whose app
+// slot is nearly full and whose boards hardly ever have any.
+#if SOC_SPIRAM_SUPPORTED && !defined(CONFIG_IDF_TARGET_ESP32)
+#define CWC_CAMERA_RTSP 1
+#else
+#define CWC_CAMERA_RTSP 0
+#endif
 
 class CameraRelay {
  public:
   // Whether this board can relay: it has PSRAM (same rule as Remote access).
   static bool supported();
+  // Whether it can relay rtsp:// cameras too.
+  static bool rtspSupported();
+
+  // The owner saved the camera: a login it refused may be sent again.
+  static void cameraSaved();
 
   // `camera` returns the saved camera (any task). Register before any
   // handler of /api/camera, which would also match /api/camera/stream.

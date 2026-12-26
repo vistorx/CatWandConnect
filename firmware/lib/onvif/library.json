@@ -1,0 +1,6 @@
+{
+  "name": "onvif",
+  "version": "0.0.0",
+  "description": "The Camera search: finds the ONVIF cameras of the home network and reads their streams. WS-Discovery and SOAP texts, a small tolerant XML reader and the conversation with a camera, over an injected transport. Pure C++17.",
+  "license": "GPL-3.0-or-later"
+}

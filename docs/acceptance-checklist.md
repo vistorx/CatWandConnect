@@ -435,10 +435,25 @@ With an IP camera on the same Wi-Fi that serves an MJPEG stream, and if possible
 - [ ] A snapshot address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, without flashing blank.
 - [ ] Unplug the camera: the page says "The camera image doesn't load." with a "Why?" link to the guide; the joystick still works. Plug it back: the image comes back by itself.
 - [ ] An address with `user:password@` typed or pasted: the user name and password move to their own fields (on a board with PSRAM, Save keeps them on the robot; on a classic ESP32, Save says a login needs a board with PSRAM).
-- [ ] An `rtsp://` address, or one with a space: Save says to use http:// or https:// (go2rtc for RTSP), and nothing changes.
+- [ ] An address with a space, or `rtsps://`: Save says to use http://, https:// or rtsp://, and nothing changes. On a classic ESP32, an `rtsp://` address: Save says it needs a board with PSRAM.
 - [ ] Restart the robot: the camera is still set. Remove the camera: the main screen is back to the joystick alone, with no switch button.
 - [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>, …"; the redacted one shows "Camera: stream, <camera>, …" and nowhere the camera's address, host or password.
 - [ ] Home Assistant: the robot's entities (MQTT and Native integration) are unchanged, with no camera entity; the ready-made dashboard's Camera card, pointed at the camera's own Home Assistant entity, shows it live.
+
+## Camera search
+
+**Experimental:** so far only tested with simulated cameras. Needs an ONVIF camera on the same Wi-Fi; note its brand and model, and join the Diagnostic report to the result, good or bad. Keep the serial monitor open.
+
+- [ ] Settings → Hardware → Camera → "Search for cameras", with a PIN set: it asks for it. After about 4 seconds, the camera is listed with its name and address. The serial log shows `[onvif] search: … probes sent, … answers, … cameras`, without any name or address.
+- [ ] During the search, the joystick on another phone still moves the wand smoothly.
+- [ ] Tap the camera, type its login, "See its streams": the streams show with codec, size and images per second, as in the camera's app. A small H.264 one is "Recommended"; H.265 ones can't be tapped and say what to change.
+- [ ] Tap the recommended stream: the address, user name and password are filled in below. Save: "Saved.", and the image shows on the main screen.
+- [ ] A wrong password: "The camera refused this login…", once in the log (`NotAuthorized` or `http 401`), and "Type the image's address by hand" leads to the address field.
+- [ ] Turn the camera off and search: "No camera answered…". Back on, type its IP address and "Ask this address": it is found. An address of another network, like `8.8.8.8`, is refused.
+- [ ] With Remote access connected, search again: the camera is still found, and no device of the remote network is listed.
+- [ ] On a board without PSRAM: video streams say they need PSRAM; a snapshot that asks for no login can be chosen, saved and shown.
+- [ ] Search and read 10 times: free memory on the Info page comes back to the same level.
+- [ ] Both Diagnostic reports hold the `[onvif]` lines, and nowhere in them the camera's name, address (unless saved, and only in the full one) or login.
 
 ## Camera relay
 
@@ -449,13 +464,30 @@ On an ESP32-S3 with PSRAM (N16R8 / N8R8), with an `http://` camera that asks for
 - [ ] Main screen at home: the camera's live image shows behind the joystick, loaded from the robot (the image's address is `/api/camera/stream`, not the camera's).
 - [ ] Phone on mobile data, Wi-Fi off, Tailscale on, page opened at the robot's remote address: the camera's image shows as at home, and the joystick moves the wand.
 - [ ] Snapshot: the `/capture` address with Image type "Snapshot (JPEG, every second)": the image refreshes about every second, at home and through Remote access.
-- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth)`. The right password brings the image back.
+- [ ] Wrong password (type another one and Save): the main screen says "The camera refused the robot's login: check the user name and password…"; the serial log shows `[camera] relay: camera answered 401 (camera_auth), login: Basic` (or `Digest`, as the camera asks). Leave the page open for 2 minutes: the camera gets no other attempt (no new line in the log). The right password brings the image back at once.
 - [ ] Camera unplugged: within about 3 seconds, the main screen says "The robot can't reach the camera…"; the joystick still works.
 - [ ] Two phones show the image at once; a third one says "Too many phones are showing the camera…". Tap "Joystick only" on one of the two, reload the third: it shows the image.
 - [ ] Close the page (or tap "Joystick only"): within a couple of seconds the serial log shows `[camera] relay closed after … phone gone`, and the camera shows no viewer.
 - [ ] After 10 minutes of streaming to two phones: the Info page's free memory stays above 40 KB (note the value, and the value with no camera shown), the joystick stays smooth, and the robot has not restarted (uptime).
 - [ ] Info page: the full Diagnostic report shows "Camera: stream, <the address>, through the robot, login saved (<the user name>)" and never the password; the redacted one shows `<camera>` and `<camera-user>` instead, and nowhere the address, host, user name or password.
 - [ ] Untick "Show the image through the robot" (with no login saved), Save: the phone loads the image straight from the camera at home; through Remote access it doesn't load.
-- [ ] An `https://` address: the relay box is greyed out and the hint says the robot relays http:// only; typing a user name and saving says a login only works with http://.
+- [ ] An `https://` address: the relay box is greyed out and the hint says the robot relays http:// and rtsp:// only; typing a user name and saving says a login only works with http:// or rtsp://.
 - [ ] Update from 0.3.0-beta.2 with a camera saved: the camera is still set after the update; an address saved with `user:password@` now shows without it, with the login saved.
 - [ ] On a classic ESP32 (no PSRAM): the hint says the relay and a login need a board with PSRAM, the box and the login fields are greyed out, and the phone loads the image straight from the camera as before.
+
+## RTSP cameras (experimental)
+
+On an ESP32-S3 with PSRAM. Without an RTSP camera, `python3 firmware/tools/rtsp_camera.py` pretends to be one on a computer of the same network (it needs ffmpeg; `--help` lists its options); note which of the two was used, and the brand and model of a real one. Keep the serial monitor open.
+
+- [ ] Settings → Hardware → Camera: an `rtsp://` address greys out the image type and the relay box, and the hint says RTSP is experimental. Save: "Saved."
+- [ ] The main screen shows the video within a few seconds, less than about a second late, upright, sideways and on a computer; the joystick stays smooth on it. The serial log has one line each for the connection, OPTIONS, DESCRIBE, SETUP, PLAY and the first picture, with neither the address nor the login.
+- [ ] The same on an iPhone (iOS 17.1 or later) and on Android Chrome; an iPhone in Low Power Mode may ask for a tap.
+- [ ] With a login (`--user cat --password whiskers`): the video shows with the right one; with a wrong one, the page says the camera refused it.
+- [ ] Over UDP (`--transport udp`): the video shows, and the log says `SETUP over UDP 200`. With `--mute-tcp`: it shows after about 3 seconds more.
+- [ ] With lost packets (`--transport udp --loss 0.5`): the image freezes and jumps, but never shows broken pictures and always comes back.
+- [ ] An H.265 stream (`--codec h265`): the page says to choose H.264. A JPEG one (`--codec jpeg`): the image shows.
+- [ ] Stop the camera for a while, then start it again: the page says so and the video comes back by itself. "Joystick only", or closing the page: the log shows `RTSP: closed after … phone gone`, and the camera has no viewer left.
+- [ ] Phone on mobile data, through Remote access: the video shows; on a slow connection it skips, but doesn't fall further and further behind.
+- [ ] Two phones for 10 minutes: the Info page's free memory stays above 40 KB (note it), the joystick stays smooth, the robot has not restarted. A third phone is told there are too many.
+- [ ] The Diagnostic report has the `[camera] RTSP:` lines, few of them even after minutes of failed tries, and nowhere the camera's password; the redacted one has neither its address nor its user name.
+- [ ] An MJPEG and a JPEG camera with a Digest login, if one is at hand: the image shows.
