@@ -71,7 +71,7 @@ JSON text messages, one per frame, each with a type in `t`.
 
 ### Robot → client
 
-`state` is sent when a client connects, whenever something changes (at most every 100 ms), and every 2 s otherwise:
+`state` is sent when a client connects, whenever something changes (at most every 100 ms), and every 2 s otherwise. A robot that restarts or loses its Wi-Fi doesn't close the connection: after about 8 s without a message, reconnect.
 
 ```json
 {"t":"state","h":92.5,"v":88.0,"activity":"playing","held":true,"playSpeed":0.6,"sessionMinutes":10,"play":{"remaining":587}}
@@ -319,7 +319,7 @@ Recent log:
 - **Over remote access** (the request comes from `100.64.0.0/10`, a tailnet address, or from the robot's NetBird network), the upload also needs the header `X-Remote-Confirm: 1`, which the Device interface sends after a second confirmation. Without it: `428 {"error":"remote_confirm_required"}`, nothing written.
 - **While writing**, it stops Manual control and writes the image to the inactive OTA slot. Only a complete, verified image is marked bootable.
 - **Success:** `200 {"ok":true,"restart":true}`, and the robot restarts on the new firmware about a second later.
-- **Failure:** `400 {"error":"update_failed","detail":"…"}`, also while another update is being received. A request with no file gets `not_firmware`, and nothing restarts. If the upload is interrupted, the robot keeps running its current firmware and takes a new upload at once.
+- **Failure:** `400 {"error":"update_failed","detail":"…"}`, also while another update is being received. A request with no file gets `not_firmware`, and nothing restarts. If the upload is interrupted, the robot keeps running its current firmware and takes a new upload at once. An upload that stops sending is dropped after 20 seconds, or after 3 seconds if a new valid one starts.
 
 Settings, Calibration, Wi-Fi, name, PIN and Update channel live in NVS and are kept. A Play session in progress ends when the update starts. Example: `curl -F firmware=@catwandconnect-esp32-ota.bin http://catwandconnect-3f9a.local/api/update`.
 

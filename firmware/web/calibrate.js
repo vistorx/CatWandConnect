@@ -364,9 +364,7 @@ function followSpeed(state) {
 }
 
 function connect() {
-  const socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onmessage = event => {
-    const state = JSON.parse(event.data);
+  Api.live({ onMessage(state) {
     if (state.t !== 'state') return;
     position = { horizontal: state.h, vertical: state.v };
     activity = state.activity;
@@ -386,8 +384,7 @@ function connect() {
       show(state.calibration);
       fetch('/api/calibration').then(r => r.json()).then(c => { draft = c.draft; renderMarked(); }).catch(() => {});
     }
-  };
-  socket.onclose = () => setTimeout(connect, 2000);
+  } });
 }
 
 I18n.load().then(async () => {

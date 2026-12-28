@@ -12,6 +12,11 @@ Beta versions get new features first, to be tested on real robots; stable versio
 - **Cameras with a Digest login.** Many cameras refuse the simple login the robot used so far: it now answers the safer Digest login too, for MJPEG and JPEG cameras as well.
 - **Search for your camera (experimental).** Settings → Hardware → Camera has a **Search for cameras** button: the robot lists the ONVIF cameras of your home network, shows their streams and fills in the address for you. It was only tested with simulated cameras, no real one yet: if it doesn't find or read yours, type the address by hand as before, and send us the Diagnostic report with your camera's brand and model. See [Camera](https://vistorx.github.io/CatWandConnect/camera/#let-the-robot-search).
 
+### Fixes
+
+- **The robot's page no longer freezes after a restart.** When the robot restarted or lost its Wi-Fi, an open page kept saying *Connected* with old positions for up to a minute. It now notices within about 10 seconds and reconnects by itself.
+- **Updates over a weak Wi-Fi.** The robot dropped an update as soon as nothing arrived for 3 seconds, which happens often far from the router. It now waits up to 20 seconds for the rest. This helps from the update after this one: to install this version, move the robot closer to the router if the upload stops.
+
 ## 0.3.0-beta.3 - 2026-12-22
 
 **Play with your cat from anywhere, and at the times you choose.** The robot can now start Play sessions by itself on a Schedule. On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird or your own server, and the robot's page gets a computer layout and the colour you like.

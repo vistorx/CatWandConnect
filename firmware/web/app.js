@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 
 const SEND_INTERVAL_MS = 100;  // well under the robot's 500 ms Manual control timeout
 
-let socket = null;
+let live = null;  // the connection to /ws
 
 let offlineSince = null;
 let connectedBefore = false;
@@ -20,24 +20,21 @@ function setLink(state) {
 }
 
 function connect() {
-  socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onopen = () => {
-    setLink('online');
-    if (connectedBefore) Camera.reconnected();
-    connectedBefore = true;
-  };
-  socket.onclose = () => {
-    setLink('offline');
-    setTimeout(connect, 2000);
-  };
-  socket.onmessage = event => {
-    const message = JSON.parse(event.data);
-    if (message.t === 'state') render(message);
-  };
+  live = Api.live({
+    onOpen() {
+      setLink('online');
+      if (connectedBefore) Camera.reconnected();
+      connectedBefore = true;
+    },
+    onClose: () => setLink('offline'),
+    onMessage(message) {
+      if (message.t === 'state') render(message);
+    },
+  });
 }
 
 function send(message) {
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  live?.send(message);
 }
 
 function render(state) {

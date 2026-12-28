@@ -12,6 +12,14 @@ namespace {
 constexpr uint8_t kImageMagic = 0xE9;
 constexpr size_t kChipIdOffset = 12;
 
+// The web server drops a client silent for 3 s. On a weak Wi-Fi a few packets
+// lost in a row stall an upload for longer than that: let it catch up.
+constexpr uint32_t kUploadTimeoutS = 20;
+
+// An upload silent for this long gives way to a new one: its sender probably
+// lost the connection and is trying again.
+constexpr uint32_t kStalledMs = 3000;
+
 uint16_t chipId(cwc::Chip chip) {
   switch (chip) {
     case cwc::Chip::Esp32S3: return 0x0009;
@@ -26,6 +34,7 @@ struct Upload {
   const AsyncWebServerRequest* request = nullptr;  // the one it belongs to
   bool active = false;                             // the firmware is being written
   bool done = false;                               // written, verified and bootable
+  uint32_t lastChunkMs = 0;                        // when its last bytes came
   const char* error = nullptr;                     // set when the upload is refused or fails
 };
 Upload upload;
@@ -49,6 +58,18 @@ std::string bearer(AsyncWebServerRequest* request) {
 // The page's second confirmation for an update over remote access.
 bool remoteConfirmed(AsyncWebServerRequest* request) {
   return request->hasHeader("X-Remote-Confirm") && request->header("X-Remote-Confirm") == "1";
+}
+
+// Why an upload starting with these bytes is refused, or null.
+const char* refusal(AsyncWebServerRequest* request, auth::PinGuard& pin, cwc::Chip chip, const uint8_t* data,
+                    size_t len) {
+  if (!pin.authorized(bearer(request), millis())) return "pin_required";
+  // Far from the robot, nobody may be there to power it back if the update
+  // goes wrong: the page asks a second time (docs/api.md).
+  if (RemoteAccessService::viaRemoteAccess(request) && !remoteConfirmed(request)) return "remote_confirm_required";
+  if (len <= kChipIdOffset + 1 || data[0] != kImageMagic) return "not_firmware";
+  if ((data[kChipIdOffset] | data[kChipIdOffset + 1] << 8) != chipId(chip)) return "wrong_chip";
+  return nullptr;
 }
 
 }  // namespace
@@ -82,29 +103,27 @@ void registerOta(AsyncWebServer& server, auth::PinGuard& pin, cwc::Chip chip, st
       [&pin, chip, onStart, onChunk](AsyncWebServerRequest* request, const String&, size_t index, uint8_t* data, size_t len,
                             bool final) {
         if (index == 0) {
-          if (upload.request != nullptr && upload.request != request) return;
-          forgetUpload(request);
+          const char* refused = refusal(request, pin, chip, data, len);
+          if (upload.request != nullptr && upload.request != request) {
+            const bool stalled = !upload.done && millis() - upload.lastChunkMs >= kStalledMs;
+            if (refused != nullptr || !stalled) return;
+          }
+          forgetUpload(upload.request);
           upload.request = request;
           request->onDisconnect([request] { forgetUpload(request); });
-          if (!pin.authorized(bearer(request), millis())) {
-            upload.error = "pin_required";
-          } else if (RemoteAccessService::viaRemoteAccess(request) && !remoteConfirmed(request)) {
-            // Far from the robot, nobody may be there to power it back if the
-            // update goes wrong: the page asks a second time (docs/api.md).
-            upload.error = "remote_confirm_required";
-          } else if (len <= kChipIdOffset + 1 || data[0] != kImageMagic) {
-            upload.error = "not_firmware";
-          } else if ((data[kChipIdOffset] | data[kChipIdOffset + 1] << 8) != chipId(chip)) {
-            upload.error = "wrong_chip";
+          if (refused != nullptr) {
+            upload.error = refused;
           } else if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
             upload.error = "update_failed";
           } else {
             upload.active = true;
+            request->client()->setRxTimeout(kUploadTimeoutS);
             logLine("[update] receiving firmware");
             onStart();
           }
         }
         if (upload.request != request || !upload.active) return;
+        upload.lastChunkMs = millis();
         onChunk();
 
         if (Update.write(data, len) != len) {
