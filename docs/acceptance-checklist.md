@@ -244,6 +244,7 @@ Build two versions that differ visibly (for example change `CWC_VERSION` in `pla
 - [ ] Uploading a non-firmware file (a photo) is refused with "not an ESP32 firmware".
 - [ ] From the hotspot (Continue without Wi-Fi), Settings → Robot → Firmware update explains to open `http://192.168.4.1/settings.html#robot` in the regular browser; from there, the update works.
 - [ ] Unplugging the robot's Wi-Fi (or closing the tab) halfway through: the robot keeps running its old firmware, and a new upload then works.
+- [ ] On a weak Wi-Fi (Info page: about -75 dBm or lower), the update completes. Taking the phone out of Wi-Fi range for 5 s and back during the upload doesn't stop it.
 - [ ] With a PIN set, uploading from a phone that hasn't entered it asks for it.
 
 ### One-tap update

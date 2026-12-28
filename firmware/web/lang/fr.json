@@ -203,7 +203,7 @@
   "error.not_firmware": "Ce fichier n'est pas un firmware ESP32.",
   "error.wrong_chip": "Ce firmware est prévu pour une autre puce. Choisis le fichier qui correspond à ta carte (vois la page Infos).",
   "error.update_failed": "La mise à jour a échoué. Le robot garde son firmware actuel.",
-  "error.upload_interrupted": "L'envoi a été interrompu. Le robot garde son firmware actuel ; réessaie.",
+  "error.upload_interrupted": "L'envoi a été interrompu. Le robot garde son firmware actuel ; réessaie, plus près de la box si le Wi-Fi est faible.",
   "mqtt.title": "Home Assistant",
   "mqtt.hint": "Connecte le robot au broker MQTT de ton Home Assistant (par exemple l'application Mosquitto broker). Il apparaît alors tout seul dans Home Assistant, avec la session de jeu, le rangement, les positions et les vitesses maximales. Laisse désactivé si tu n'utilises pas Home Assistant.",
   "mqtt.guide": "Guide de configuration pas à pas",
