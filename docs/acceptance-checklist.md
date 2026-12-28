@@ -199,6 +199,7 @@ With a momentary push button between a free allowed pin and GND.
 - [ ] Settings → Robot and the Info page link to Help. "Open Discord" opens the server invite; "Common problems" opens the troubleshooting doc.
 - [ ] On Help, "Prepare the report" with an empty description asks for one; with a description, it shows the exact public text (description + redacted report) and a warning that it will be public.
 - [ ] With the robot unplugged for 10 s, the main screen shows "Need help?" under the header, opening the "The robot stopped responding" troubleshooting section on GitHub in a new tab. A failed firmware upload and a failed Wi-Fi attempt show "Need help?" leading to the robot's Help page.
+- [ ] With the main screen open, restart the robot (unplug it for 2 s): within about 10 s the page says *Reconnecting…*, then *Connected*, and the joystick works without reloading. Same on the Calibration page: the positions follow again.
 - [ ] "Open the issue on GitHub" downloads the report and opens GitHub's bug form with the description, the report, the firmware version and the chip already filled in.
 - [ ] With internet on the phone, after "Prepare the report", Help offers "Send to support" with an optional Contact field. Sending shows "Sent: issue #N was created" and a link to that issue on GitHub, labelled `from-device`, containing the description, the Device ID and the full redacted report. Sending a saved hotspot report the same way removes it.
 - [ ] With "Follow it on Discord" ticked and a Discord username in Contact, sending also opens a `#support` post tagged bug that mentions that user and links to the issue; the page shows "Open the Discord thread", and the issue links back to the post.
@@ -244,6 +245,7 @@ Build two versions that differ visibly (for example change `CWC_VERSION` in `pla
 - [ ] Uploading a non-firmware file (a photo) is refused with "not an ESP32 firmware".
 - [ ] From the hotspot (Continue without Wi-Fi), Settings → Robot → Firmware update explains to open `http://192.168.4.1/settings.html#robot` in the regular browser; from there, the update works.
 - [ ] Unplugging the robot's Wi-Fi (or closing the tab) halfway through: the robot keeps running its old firmware, and a new upload then works.
+- [ ] On a weak Wi-Fi (Info page: about -75 dBm or lower), the update completes. Taking the phone out of Wi-Fi range for 5 s and back during the upload doesn't stop it.
 - [ ] With a PIN set, uploading from a phone that hasn't entered it asks for it.
 
 ### One-tap update

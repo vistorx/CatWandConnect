@@ -125,15 +125,9 @@ async function loadJournal() {
 // New events arrive on /ws as {"t":"journal","event":{...}}: reloading keeps
 // the ages, dates and Sessions today consistent with the robot's.
 function listen() {
-  const socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.addEventListener('message', message => {
-    try {
-      if (JSON.parse(message.data).t === 'journal') loadJournal();
-    } catch {
-      // Not ours.
-    }
-  });
-  socket.addEventListener('close', () => setTimeout(listen, 3000));
+  Api.live({ onMessage(message) {
+    if (message.t === 'journal') loadJournal();
+  } });
 }
 
 // --- Diagnostic report (GET /api/diagnostics), redacted unless asked ---

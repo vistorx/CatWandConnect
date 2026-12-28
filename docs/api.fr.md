@@ -70,7 +70,7 @@ Messages texte JSON, un par trame, chacun avec un type dans `t`.
 
 ### Robot → client
 
-`state` est envoyé à la connexion d'un client, à chaque changement (au plus toutes les 100 ms), et toutes les 2 s sinon :
+`state` est envoyé à la connexion d'un client, à chaque changement (au plus toutes les 100 ms), et toutes les 2 s sinon. Un robot qui redémarre ou perd son Wi-Fi ne ferme pas la connexion : après environ 8 s sans message, reconnecte-toi.
 
 ```json
 {"t":"state","h":92.5,"v":88.0,"activity":"playing","held":true,"playSpeed":0.6,"sessionMinutes":10,"play":{"remaining":587}}
@@ -318,7 +318,7 @@ Recent log:
 - **Par l'accès à distance** (la requête vient de `100.64.0.0/10`, une adresse de tailnet, ou du réseau NetBird du robot), l'envoi demande aussi l'en-tête `X-Remote-Confirm: 1`, que l'interface du robot envoie après une deuxième confirmation. Sans lui : `428 {"error":"remote_confirm_required"}`, rien n'est écrit.
 - **Pendant l'écriture**, il arrête le pilotage manuel et écrit l'image dans l'emplacement OTA inactif. Seule une image complète et vérifiée est marquée comme démarrable.
 - **Succès :** `200 {"ok":true,"restart":true}`, et le robot redémarre sur le nouveau firmware environ une seconde plus tard.
-- **Échec :** `400 {"error":"update_failed","detail":"…"}`, aussi quand une autre mise à jour est en cours de réception. Une requête sans fichier reçoit `not_firmware`, et rien ne redémarre. Si l'envoi est interrompu, le robot continue avec son firmware actuel et accepte tout de suite un nouvel envoi.
+- **Échec :** `400 {"error":"update_failed","detail":"…"}`, aussi quand une autre mise à jour est en cours de réception. Une requête sans fichier reçoit `not_firmware`, et rien ne redémarre. Si l'envoi est interrompu, le robot continue avec son firmware actuel et accepte tout de suite un nouvel envoi. Un envoi qui n'envoie plus rien est abandonné au bout de 20 secondes, ou de 3 secondes si un nouvel envoi valide commence.
 
 Les réglages, la calibration, le Wi-Fi, le nom, le code PIN et le Canal de mise à jour sont en NVS et sont conservés. Une session de jeu en cours se termine au début de la mise à jour. Exemple : `curl -F firmware=@catwandconnect-esp32-ota.bin http://catwandconnect-3f9a.local/api/update`.
 

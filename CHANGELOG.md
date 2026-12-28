@@ -6,6 +6,11 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+### Fixes
+
+- **The robot's page no longer freezes after a restart.** When the robot restarted or lost its Wi-Fi, an open page kept saying *Connected* with old positions for up to a minute. It now notices within about 10 seconds and reconnects by itself.
+- **Updates over a weak Wi-Fi.** The robot dropped an update as soon as nothing arrived for 3 seconds, which happens often far from the router. It now waits up to 20 seconds for the rest. This helps from the update after this one: to install this version, move the robot closer to the router if the upload stops.
+
 ## 0.3.0-beta.3 - 2026-12-22
 
 **Play with your cat from anywhere, and at the times you choose.** The robot can now start Play sessions by itself on a Schedule. On an ESP32-S3 with PSRAM, the camera image now goes through the robot, so it shows away from home too, even with a camera that asks for a password. Remote access also works with NetBird or your own server, and the robot's page gets a computer layout and the colour you like.
