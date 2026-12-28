@@ -93,9 +93,7 @@ $('cancel').addEventListener('click', () => call('cancel'));
 
 // Stow or the joystick, from any phone or Home Assistant, end the tuning too.
 function connect() {
-  const socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onmessage = event => {
-    const state = JSON.parse(event.data);
+  Api.live({ onMessage(state) {
     if (state.t !== 'state') return;
     const next = state.activity === 'tuning_speed' && state.tuning ? state.tuning : { active: false };
     if (next.active) {
@@ -104,8 +102,7 @@ function connect() {
     }
     if (next.active !== tuning.active || next.speed !== tuning.speed || next.accel !== tuning.accel ||
         next.target !== tuning.target) render(next);
-  };
-  socket.onclose = () => setTimeout(connect, 2000);
+  } });
 }
 
 I18n.load().then(async () => {

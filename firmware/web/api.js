@@ -1,5 +1,6 @@
 // Calls the Device API (docs/api.md). Adds the settings-PIN session token and,
-// when the robot answers "pin_required", asks for the PIN and retries.
+// when the robot answers "pin_required", asks for the PIN and retries. Also
+// keeps the pages' live connection (/ws).
 const Api = (() => {
   const TOKEN_KEY = 'cwc.token';
 
@@ -110,5 +111,57 @@ const Api = (() => {
     });
   }
 
-  return { call, askPin, setToken, token };
+  // The robot sends its state at least every 2 s. A robot that restarts or loses
+  // its Wi-Fi doesn't close the connection, and the browser can take a minute to
+  // notice: silence for this long means the connection is dead.
+  const SILENCE_MS = 8000;
+  const RETRY_MS = 2000;
+
+  // Keeps a connection to /ws open. `onMessage` gets each message, parsed;
+  // `onOpen` and `onClose` are optional. Returns { send(message) }.
+  function live({ onMessage, onOpen, onClose }) {
+    let socket = null;
+    let heardAt = 0;
+
+    function connect() {
+      const mine = new WebSocket(`ws://${location.host}/ws`);
+      socket = mine;
+      heardAt = Date.now();
+      mine.onopen = () => {
+        if (socket !== mine) return;
+        heardAt = Date.now();
+        onOpen?.();
+      };
+      mine.onmessage = event => {
+        if (socket !== mine) return;
+        heardAt = Date.now();
+        onMessage(JSON.parse(event.data));
+      };
+      mine.onclose = () => lost(mine);
+    }
+
+    // Once per connection: a dead one may only report its end much later.
+    function lost(which) {
+      if (socket !== which) return;
+      socket = null;
+      onClose?.();
+      setTimeout(connect, RETRY_MS);
+    }
+
+    setInterval(() => {
+      if (!socket || Date.now() - heardAt < SILENCE_MS) return;
+      const dead = socket;
+      lost(dead);
+      dead.close();
+    }, 1000);
+    connect();
+
+    return {
+      send(message) {
+        if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+      },
+    };
+  }
+
+  return { call, askPin, setToken, token, live };
 })();

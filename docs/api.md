@@ -70,7 +70,7 @@ JSON text messages, one per frame, each with a type in `t`.
 
 ### Robot → client
 
-`state` is sent when a client connects, whenever something changes (at most every 100 ms), and every 2 s otherwise:
+`state` is sent when a client connects, whenever something changes (at most every 100 ms), and every 2 s otherwise. A robot that restarts or loses its Wi-Fi doesn't close the connection: after about 8 s without a message, reconnect.
 
 ```json
 {"t":"state","h":92.5,"v":88.0,"activity":"playing","held":true,"playSpeed":0.6,"sessionMinutes":10,"play":{"remaining":587}}

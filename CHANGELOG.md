@@ -8,6 +8,7 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ### Fixes
 
+- **The robot's page no longer freezes after a restart.** When the robot restarted or lost its Wi-Fi, an open page kept saying *Connected* with old positions for up to a minute. It now notices within about 10 seconds and reconnects by itself.
 - **Updates over a weak Wi-Fi.** The robot dropped an update as soon as nothing arrived for 3 seconds, which happens often far from the router. It now waits up to 20 seconds for the rest. This helps from the update after this one: to install this version, move the robot closer to the router if the upload stops.
 
 ## 0.3.0-beta.3 - 2026-12-22

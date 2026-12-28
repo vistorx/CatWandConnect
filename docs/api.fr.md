@@ -70,7 +70,7 @@ Messages texte JSON, un par trame, chacun avec un type dans `t`.
 
 ### Robot → client
 
-`state` est envoyé à la connexion d'un client, à chaque changement (au plus toutes les 100 ms), et toutes les 2 s sinon :
+`state` est envoyé à la connexion d'un client, à chaque changement (au plus toutes les 100 ms), et toutes les 2 s sinon. Un robot qui redémarre ou perd son Wi-Fi ne ferme pas la connexion : après environ 8 s sans message, reconnecte-toi.
 
 ```json
 {"t":"state","h":92.5,"v":88.0,"activity":"playing","held":true,"playSpeed":0.6,"sessionMinutes":10,"play":{"remaining":587}}
