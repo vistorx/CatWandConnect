@@ -27,7 +27,7 @@ Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<c
 
 ### Known issues
 
-- RTSP cameras and the camera search were only tested with simulated cameras. RTSP video has not run on a real board yet, nor on an iPhone.
+- RTSP cameras and the camera search were only tested with simulated cameras. RTSP video runs on a real ESP32-S3, for two viewers at once and through Tailscale; over UDP and on an iPhone, it has not been tested on a real board yet.
 - The Schedule starts and ends Play sessions on real boards, but it has not been tested on a built robot yet.
 - The Stop button has not been tested with a real button, and the printed parts have no hole for it yet.
 - WireGuard was tested on a real ESP32-S3 against a test peer, not with a real server yet. Headscale has not been tested yet.
