@@ -6,6 +6,10 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 ## Unreleased
 
+## 0.3.0-beta.4 - 2026-12-30
+
+**Bring your own camera, and rely on your robot far from the router.** On an ESP32-S3 with PSRAM, the robot now takes RTSP cameras, the kind most brands sell, without another computer, and every board can look for the cameras of your home network by itself. Firmware updates get through a weak Wi-Fi, and the robot's page reconnects quickly after a restart. The new camera features are experimental: tell us how yours does.
+
 ### Highlights
 
 - **RTSP cameras, without another computer (experimental).** Most brand cameras only give an `rtsp://` address. On an ESP32-S3 with PSRAM, paste it in Settings → Hardware → Camera: the robot passes the camera's H.264 video on to your phone, at home and through Remote access. It has only been tried with test servers, not with real cameras yet: whether yours works or not, please send us the Diagnostic report with its brand and model. H.265 cameras still need go2rtc. See [RTSP cameras](https://vistorx.github.io/CatWandConnect/camera/#rtsp-cameras).
@@ -16,6 +20,21 @@ Beta versions get new features first, to be tested on real robots; stable versio
 
 - **The robot's page no longer freezes after a restart.** When the robot restarted or lost its Wi-Fi, an open page kept saying *Connected* with old positions for up to a minute. It now notices within about 10 seconds and reconnects by itself.
 - **Updates over a weak Wi-Fi.** The robot dropped an update as soon as nothing arrived for 3 seconds, which happens often far from the router. It now waits up to 20 seconds for the rest. This helps from the update after this one: to install this version, move the robot closer to the router if the upload stops.
+
+### Update
+
+Tap **Update** on the robot's page (Beta channel), or install `catwandconnect-<chip>-v0.3.0-beta.4-ota.bin` from this release in Settings → Firmware update. Settings and Calibration are kept.
+
+### Known issues
+
+- RTSP cameras and the camera search were only tested with simulated cameras. RTSP video has not run on a real board yet, nor on an iPhone.
+- The Schedule starts and ends Play sessions on real boards, but it has not been tested on a built robot yet.
+- The Stop button has not been tested with a real button, and the printed parts have no hole for it yet.
+- WireGuard was tested on a real ESP32-S3 against a test peer, not with a real server yet. Headscale has not been tested yet.
+- The camera image through the robot was tested with one camera, in short streams; long viewing has not been tested yet.
+- NetBird connects on a real ESP32-S3, but opening the robot's page from a phone through it has not been tested yet.
+- The ESP32-S3 board recommended for Remote access does not fit in the Mk3 body yet.
+- The ESP32-C3 build is tested in CI, not yet on a real board.
 
 ## 0.3.0-beta.3 - 2026-12-22
 
