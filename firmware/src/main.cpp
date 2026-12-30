@@ -14,6 +14,7 @@
 #include "log.h"
 #include "mqtt_bridge.h"
 #include "network/network.h"
+#include "onvif/camera_search.h"
 #include "ota.h"
 #include "play_log.h"
 #include "remote_access/service.h"
@@ -74,6 +75,7 @@ RobotNetwork network;
 DeviceApi api(robot, storage, kChip, pin, play);
 MqttBridge mqtt;
 RemoteAccessService remote;
+CameraSearch cameraSearch;
 
 // The owner's name for the robot, set from the Device interface.
 String loadDeviceName() {
@@ -136,6 +138,10 @@ void setup() {
   robot.setPlayObserver(&play);
   robot.begin();
 
+  // Before the Device API's /api/camera, which would also match its paths.
+  cameraSearch.begin(server, pin, [] {
+    return api.withRobot([](cwc::Robot&) -> int64_t { return play.clock.isSet() ? play.clock.nowMs() / 1000 : 0; });
+  });
   api.begin(server, hardware, name, hostname, legacyHostname);
   registerOta(server, pin, kChip, [] { api.stopForUpdate(); }, [] { api.updateRunning(); },
               [] { api.restartSoon(); });

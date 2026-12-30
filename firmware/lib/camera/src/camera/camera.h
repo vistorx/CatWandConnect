@@ -40,23 +40,26 @@ struct Camera {
 const char* modeName(Mode mode);  // "stream" / "snapshot"
 bool parseMode(const std::string& name, Mode& mode);
 
-// Whether a browser can load it as an image: empty (no camera), or an
-// http:// or https:// address with a host, at most kMaxAddressLength
+// Whether it can be a camera's address: empty (no camera), or an http://,
+// https:// or rtsp:// address with a host, at most kMaxAddressLength
 // printable ASCII characters, without spaces, quotes or angle brackets.
-// RTSP is refused: browsers cannot play it (go2rtc turns it into MJPEG).
 bool validAddress(const std::string& address);
 
 // The camera's host name or IP address, without credentials, port or path,
 // for redaction. Empty when there is none.
 std::string hostOf(const std::string& address);
 
-// Whether the robot can relay it: an http:// address (the relay speaks no TLS).
+// An rtsp:// address: only the robot can show it, never the browser itself.
+bool isRtsp(const std::string& address);
+
+// Whether the robot can relay it: an http:// or rtsp:// address (the relay
+// speaks no TLS).
 bool relayable(const std::string& address);
 
 // Whether the Device interface loads the image from the robot
 // (GET /api/camera/stream) rather than from the camera: on a board that can
-// relay (with PSRAM), for an http:// camera, when the relay is on. A login
-// always turns it on.
+// relay (with PSRAM), for an http:// or rtsp:// camera, when the relay is on.
+// A login or RTSP always turns it on.
 bool relayed(const Camera& camera, bool relaySupported);
 
 // Basic auth rules: printable ASCII, at most kMaxUserLength /
@@ -64,7 +67,7 @@ bool relayed(const Camera& camera, bool relaySupported);
 bool validUser(const std::string& user);
 bool validPassword(const std::string& password);
 
-// Moves a "user:password@" out of an http(s) address into `user` and
+// Moves a "user:password@" out of an address into `user` and
 // `password` (percent-decoded). False, and nothing changed, when there is none.
 bool takeCredentials(std::string& address, std::string& user, std::string& password);
 
@@ -79,12 +82,12 @@ struct Update {
   bool forgetCredentials = false;
 };
 
-enum class UpdateError { None, InvalidAddress, InvalidUser, InvalidPassword, RelayUnsupported, RelayNeedsHttp };
+enum class UpdateError { None, InvalidAddress, InvalidUser, InvalidPassword, RelayUnsupported, RelayNeedsHttp, RtspUnsupported };
 const char* updateErrorName(UpdateError error);  // the API's error code
 
 // The camera after `update`, from `saved`. A login needs a board that can
-// relay and an http:// address, and turns the relay on. Removing the camera
-// forgets its login.
+// relay and an http:// or rtsp:// address, and turns the relay on; so does an
+// rtsp:// address, always a stream. Removing the camera forgets its login.
 UpdateError applyUpdate(const Camera& saved, const Update& update, bool relaySupported, Camera& next);
 
 // The saved camera, or none when never set or unreadable. A camera saved by

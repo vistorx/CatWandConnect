@@ -699,6 +699,7 @@ body.camera-on .camera-error { padding-right: 3.5rem; }
 }
 #camera .secondary { margin-top: .75rem; }
 .camera.failed { visibility: hidden; }
+video.camera.failed { visibility: visible; opacity: 0; }  /* a hidden video may not start */
 
 /* Settings → Schedule (schedule.js) and the main screen's next session. */
 .play-next { margin: 0; font-size: .95rem; font-weight: 600; }
@@ -716,3 +717,16 @@ body.camera-on .camera-error { padding-right: 3.5rem; }
 .slot-remove { margin-top: .5rem; }
 #schedule fieldset .hint { margin: .75rem 0 0; }
 #schedule-quiet-times .field { grid-template-columns: 1fr 9.5rem; }
+
+/* Settings → Hardware → Camera: the Camera search (camerasearch.js). */
+#camera-search { margin-bottom: 1rem; }
+#camera-search-start, #camera-search-read, #camera-search-ask { width: 100%; }
+#camera-search > .hint { margin: .5rem 0; }
+#camera-search-status { margin: .75rem 0; }
+#camera-search-status:empty { display: none; }
+#camera-search-status[data-kind="error"] { color: var(--danger); }
+#camera-search-status[data-kind="ok"] { color: var(--ok); }
+#camera-search .camera-choice { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; padding: .75rem; overflow-wrap: anywhere; }
+#camera-search .camera-choice span { font-size: .85rem; color: var(--muted); }
+#camera-search .camera-choice[aria-pressed="true"] span { color: inherit; }
+#camera-search .note { margin: .75rem 0; }

@@ -4,15 +4,24 @@
 // so it works at home and through Remote access alike) and draws each image
 // itself, so it knows when images stop coming; otherwise the browser loads it
 // straight from the camera's address. A JPEG snapshot is fetched again about
-// every second. Whether the image shows is remembered per phone.
+// every second. An RTSP camera's H.264 comes through the robot as a live MP4,
+// shown by video.js in a <video> at the same place. Whether the image shows is
+// remembered per phone.
 const Camera = (() => {
   const STORAGE_KEY = 'cwc.camera';  // 'hidden': joystick only
   const SNAPSHOT_MS = 1000;
   const RELAY_URL = '/api/camera/stream';
   const RETRY_MS = 5000;         // longest wait between two tries
-  const RETRY_LOGIN_MS = 30000;  // a refused login: don't get the robot locked out of the camera
+  const RETRY_RARELY_MS = 30000;  // for what won't change by itself (RARELY)
+  // A refused login (don't get the robot locked out of the camera), and videos
+  // that can't be shown.
+  const RARELY = ['camera_auth', 'camera_h265', 'camera_codec', 'camera_too_large', 'video_unsupported'];
   const STALE_MS = 6000;         // no new image for that long: say so
   const SILENT_MS = 12000;       // not a byte for that long (the robot gives up after 10 s): try again
+  // An RTSP camera may need another transport, then only starts at its next
+  // key image: the robot gives it more time.
+  const RTSP_FIRST_MS = 15000;
+  const RTSP_SILENT_MS = 28000;
   const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 
   let config = { address: '', mode: 'stream', relayed: false };
@@ -26,8 +35,11 @@ const Camera = (() => {
   let failures = 0;       // tries since the last image
   let frameUrl = '';      // the relayed image being decoded (object URL)
   let nextFrame = null;   // the newest one that arrived meanwhile (Blob)
+  let video = null;       // video.js's player, for an RTSP camera
+  let seen = false;       // an image showed since start()
 
   const el = id => document.getElementById(id);
+  const rtsp = () => /^rtsp:/i.test(config.address);
 
   function hiddenByOwner() {
     try {
@@ -59,7 +71,16 @@ const Camera = (() => {
     frameUrl = '';
     nextFrame = null;
     el('camera').removeAttribute('src');
+    if (video) video.close();
+    video = null;
   }
+
+  // The <img> or the <video>, at the same place; neither when `name` is ''.
+  function use(name) {
+    for (const id of ['camera', 'camera-video']) el(id).hidden = id !== name;
+  }
+
+  const markFailed = failed => ['camera', 'camera-video'].forEach(id => el(id).classList.toggle('failed', failed));
 
   // Closes every connection: some cameras serve only one image at a time, and
   // the robot relays only two.
@@ -70,16 +91,19 @@ const Camera = (() => {
     clearTimeout(retryTimer);
     clearInterval(watchTimer);
     dropFrame();
-    el('camera').classList.add('failed');  // no old image until a new one shows
+    markFailed(true);  // no old image until a new one shows
   }
 
   function start() {
     halt();
     running = true;
-    el('camera').hidden = false;
+    use('camera');
     el('camera-error').hidden = true;
     if (document.hidden) return;  // visibilitychange starts it
+    // Saved on another board: without PSRAM there is no way to show it.
+    if (rtsp() && !config.relayed) return fail(I18n.t('error.camera_rtsp_unsupported'));
     failures = 0;
+    seen = false;
     fresh = Date.now();
     watchTimer = setInterval(watch, 1000);
     if (config.relayed) relay(session);
@@ -91,7 +115,7 @@ const Camera = (() => {
   function stop() {
     halt();
     running = false;
-    el('camera').hidden = true;
+    use('');
     el('camera-error').hidden = true;
   }
 
@@ -103,7 +127,7 @@ const Camera = (() => {
   }
 
   function fail(text = I18n.t('camera.error')) {
-    el('camera').classList.add('failed');  // no broken-image icon, no old image
+    markFailed(true);  // no broken-image icon, no old image
     if (el('camera-error-text').textContent !== text) el('camera-error-text').textContent = text;
     el('camera-error').hidden = false;
   }
@@ -111,7 +135,7 @@ const Camera = (() => {
   function watch() {
     // The browser tells nothing about a direct stream after its first image.
     if (!config.relayed && config.mode === 'stream') return;
-    if (Date.now() - fresh > STALE_MS && el('camera-error').hidden) fail();
+    if (Date.now() - fresh > (rtsp() && !seen ? RTSP_FIRST_MS : STALE_MS) && el('camera-error').hidden) fail();
     if (!config.relayed && Date.now() - asked > SILENT_MS) loadDirect();
   }
 
@@ -136,7 +160,7 @@ const Camera = (() => {
         const key = `camera.error.${error.reason}`;
         dropFrame();
         fail(I18n.t(key) !== key ? I18n.t(key) : undefined);
-        pause = error.reason === 'camera_auth' ? RETRY_LOGIN_MS
+        pause = RARELY.includes(error.reason) ? RETRY_RARELY_MS
           : error.reason ? RETRY_MS : Math.min(RETRY_MS, 1000 * 2 ** failures);
         failures++;
       }
@@ -154,7 +178,7 @@ const Camera = (() => {
     let silence = null;
     const heard = () => {
       clearTimeout(silence);
-      silence = setTimeout(() => controller.abort(), SILENT_MS);
+      silence = setTimeout(() => controller.abort(), rtsp() ? RTSP_SILENT_MS : SILENT_MS);
     };
     heard();
     try {
@@ -165,6 +189,8 @@ const Camera = (() => {
         throw Object.assign(new Error('relay'), { reason });
       }
       const type = response.headers.get('Content-Type') || '';
+      if (/^video\//i.test(type)) return await readVideo(mine, type, response.body.getReader(), heard, controller);
+      use('camera');
       const stream = /^multipart\//i.test(type);
       const frames = stream ? frameReader(type) : null;
       const chunks = [];
@@ -182,6 +208,24 @@ const Camera = (() => {
     } finally {
       clearTimeout(silence);
       controller.abort();  // also frees the robot's connection after an error here
+    }
+  }
+
+  // Hands a live MP4 to the browser as it comes. Throws like readImages().
+  async function readVideo(mine, type, reader, heard, controller) {
+    if (!LiveVideo.supported(type)) throw Object.assign(new Error('codec'), { reason: 'video_unsupported' });
+    use('camera-video');
+    video = LiveVideo.open(el('camera-video'), type, {
+      shown: (width, height) => { if (mine === session) showing(width, height); },
+      blocked: yes => { if (mine === session && yes) fail(I18n.t('camera.tap')); },
+      failed: () => controller.abort(),
+    });
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (mine !== session) return;
+      if (done) throw new Error('ended');
+      heard();
+      video.push(value);
     }
   }
 
@@ -272,19 +316,25 @@ const Camera = (() => {
 
   // --- The image on the page ----------------------------------------------------
 
-  function onLoad() {
-    const image = el('camera');
-    if (!running || !image.getAttribute('src')) return;
+  // A new image is on the page.
+  function showing(width, height) {
     fresh = Date.now();
     failures = 0;
+    seen = true;
     el('camera-error').hidden = true;
-    image.classList.remove('failed');
+    markFailed(false);
     // The stage takes the camera's shape (16:9 until the first image).
-    if (image.naturalWidth && image.naturalHeight) {
-      const ratio = `${image.naturalWidth} / ${image.naturalHeight}`;
+    if (width && height) {
+      const ratio = `${width} / ${height}`;
       const style = el('stage').style;
       if (style.getPropertyValue('--camera-ratio') !== ratio) style.setProperty('--camera-ratio', ratio);
     }
+  }
+
+  function onLoad() {
+    const image = el('camera');
+    if (!running || !image.getAttribute('src')) return;
+    showing(image.naturalWidth, image.naturalHeight);
     if (config.relayed) frameDone();
     else if (config.mode === 'snapshot') later(loadDirect, SNAPSHOT_MS);
   }
@@ -359,6 +409,7 @@ const Camera = (() => {
 
   async function init() {
     el('camera').alt = I18n.t('camera.alt');
+    el('camera-video').setAttribute('aria-label', I18n.t('camera.alt'));
     el('camera').addEventListener('load', onLoad);
     el('camera').addEventListener('error', onError);
     el('camera-rotate').addEventListener('click', rotate);

@@ -125,12 +125,16 @@ The service that runs the owner's private network and that the robot's client co
 _Avoid_: Headscale as a provider of its own (it is Tailscale with another server), VPN server, relay (a relay is the provider's fallback path when no direct one works), backend
 
 **Camera address**:
-The address of the owner's IP camera image (an MJPEG stream or a JPEG snapshot), with the camera's optional login (user name and password), kept on the robot and set in Settings → Hardware → Camera with the PIN. The Device interface shows the image behind the joystick, through the Camera relay or, without it, loaded straight from the camera. Nothing is recorded and Home Assistant is not told the address. Personal data: hidden in the redacted Diagnostic report; the login is never sent back to a browser, logged or reported.
+The address of the owner's IP camera image (an MJPEG stream, a JPEG snapshot, or an RTSP stream), with the camera's optional login (user name and password), kept on the robot and set in Settings → Hardware → Camera with the PIN. The Device interface shows the image behind the joystick, through the Camera relay or, without it, loaded straight from the camera. Nothing is recorded and Home Assistant is not told the address. Personal data: hidden in the redacted Diagnostic report; the login is never sent back to a browser, logged or reported.
 _Avoid_: Camera stream (it may be a snapshot), video feed, webcam, camera URL
 
+**Camera search**:
+The robot looking for the ONVIF cameras of the home network when the owner asks (Settings → Hardware → Camera), and reading the streams of the one they pick, to fill in the Camera address. Never through Remote access, never by itself. Experimental until it has worked with real cameras. What it finds is personal data: never logged or reported.
+_Avoid_: Camera discovery (Discovery is how Home Assistant finds the robot), camera scan, ONVIF setup
+
 **Camera relay**:
-The robot fetching the camera's image on the home network, with the saved login, and passing it on to the Device interface (`/api/camera/stream`), so the image shows through Remote access too and the login never reaches a browser. Only on boards with PSRAM, for `http://` cameras, while a page shows the image, two phones at a time; the owner can turn it off (a login always relays). ADR 0016.
-_Avoid_: Camera proxy, camera route, subnet route (the plan it replaced), restream
+The robot fetching the camera's image on the home network, with the saved login, and passing it on to the Device interface (`/api/camera/stream`), so the image shows through Remote access too and the login never reaches a browser. Only on boards with PSRAM, for `http://` and `rtsp://` cameras, while a page shows the image, two phones at a time; the owner can turn it off (a login or `rtsp://` always relays). It never decodes or re-encodes: an RTSP camera's video is only repackaged. ADR 0016.
+_Avoid_: Camera proxy, camera route, subnet route (the plan it replaced), restream, transcoding
 
 ## Hardware
 

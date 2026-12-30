@@ -27,6 +27,18 @@
 // relay (GET /api/camera/stream) fetches the camera with the saved login and
 // passes the image on, at most two at once. PSRAM=0 simulates a board without
 // PSRAM: no relay, no login, the page loads the camera's address itself.
+// RTSP: any rtsp:// address shows a short H.264 film in a loop, as the robot
+// would send it; CAMERA=rtsp starts with one. In its path, "locked" asks for
+// the login above, "h265", "silent" and "off" give the robot's errors. With
+// RTSP_BRIDGE=<path of the program built from tools/rtsp_bridge.cpp>, rtsp://
+// addresses are really relayed, with the firmware's own code; tools/rtsp_camera.py
+// is a pretend camera to go with it.
+//
+// Camera search (/api/camera/search): finds three made-up ONVIF cameras, a
+// usual one (login `cat` / `whiskers`; its snapshot is the fake camera's), one
+// that only has H.265 streams (same login), and one that refuses every login.
+// ONVIF=none finds nothing; asking for 192.168.1.50 by its address still
+// finds the first one.
 //
 // The Play session journal (GET /api/journal) starts with a few made-up
 // events; POST /api/time sets the simulated Robot clock, as on the robot.
@@ -41,6 +53,7 @@
 // limits and accepts settings with only basic checks. Safety behaviour is
 // specified and tested in the Robot core, not here.
 
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, get as httpGet } from 'node:http';
@@ -92,35 +105,41 @@ if (CAMERA_PATHS[process.env.CAMERA]) {
   camera = { ...camera, address: `http://localhost:${PORT}${login ? lockedPath(path) : path}`, mode: process.env.CAMERA,
     ...(login ? CAMERA_LOGIN : {}) };
 }
-// lib/camera's relayed(): a board with PSRAM, an http:// camera, the relay on
-// (a login always turns it on).
-const cameraRelayed = () => RELAY_AVAILABLE && !!camera.address && /^http:\/\//i.test(camera.address)
-  && (camera.relay || !!camera.user);
+if (process.env.CAMERA === 'rtsp') {
+  camera = { ...camera, address: `rtsp://localhost:8554/${process.env.CAMERA_LOGIN === '1' ? 'locked' : 'live'}`,
+    ...(process.env.CAMERA_LOGIN === '1' ? CAMERA_LOGIN : {}) };
+}
+const isRtsp = address => /^rtsp:\/\//i.test(address);
+const canRelay = address => /^(http|rtsp):\/\//i.test(address);
+// lib/camera's relayed(): a board with PSRAM, an http:// or rtsp:// camera, the
+// relay on (a login or RTSP always turns it on).
+const cameraRelayed = () => RELAY_AVAILABLE && canRelay(camera.address)
+  && (camera.relay || !!camera.user || isRtsp(camera.address));
 // As GET /api/camera: never the login, only whether one is saved.
 const cameraView = () => ({ address: camera.address, mode: camera.mode, relay: camera.relay,
-  credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
+  credentials: !!camera.user, relayAvailable: RELAY_AVAILABLE, rtspAvailable: RELAY_AVAILABLE, relayed: cameraRelayed() });
 // The address's host and port as lib/camera reads them, null when it has none.
 function cameraHost(address) {
-  const authority = (/^https?:\/\/([^/?#]*)/i.exec(address) || ['', ''])[1].replace(/^.*@/, '');
+  const authority = (/^(?:https?|rtsp):\/\/([^/?#]*)/i.exec(address) || ['', ''])[1].replace(/^.*@/, '');
   const [, ipv6, name, port] = /^(?:\[([^\]]*)\]|([^:]*))(.*)$/.exec(authority);
   return ipv6 || (name && name[0] !== '[') ? { host: (ipv6 || name).toLowerCase(), port } : null;
 }
 function sameCamera(a, b) {
   const key = address => {
-    const https = /^https:/i.test(address);
+    const scheme = /^[a-z]+/i.exec(address)[0].toLowerCase();
     const { host, port } = cameraHost(address);
-    return [https, host, Number(port.slice(1)) || (https ? 443 : 80)].join();
+    return [scheme, host, Number(port.slice(1)) || { http: 80, https: 443, rtsp: 554 }[scheme]].join();
   };
   return !!a && !!b && key(a) === key(b);
 }
 // Only complete %XX are decoded, the rest stays as typed.
 const percentDecoded = text => text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-// lib/camera's rules (applyUpdate): empty, or http(s):// with a host, printable
+// lib/camera's rules (applyUpdate): empty, or http(s):// or rtsp:// with a host, printable
 // ASCII without spaces, quotes or angle brackets, at most 200 characters; a
 // login in the address moves to the login fields; an empty user name or
 // password keeps the saved one, as long as the scheme, host and port stay the
-// same; a login needs PSRAM and http:// (a typed one is refused without them,
-// a saved one is dropped).
+// same; a login needs PSRAM and http:// or rtsp:// (a typed one is refused
+// without them, a saved one is dropped); rtsp:// needs PSRAM and always relays.
 function putCamera(body) {
   let address = body.address;
   if (typeof address !== 'string' || address.length > 200
@@ -133,7 +152,11 @@ function putCamera(body) {
     user: '', password: '' };
   if (address) {
     if (body.credentials !== false && sameCamera(camera.address, address)) Object.assign(next, { user: camera.user, password: camera.password });
-    const inline = /^(https?:\/\/)([^/?#]*)@/i.exec(address);
+    if (isRtsp(address)) {
+      if (!RELAY_AVAILABLE) return [400, { error: 'camera_rtsp_unsupported' }];
+      Object.assign(next, { mode: 'stream', relay: true });
+    }
+    const inline = /^((?:https?|rtsp):\/\/)([^/?#]*)@/i.exec(address);
     if (inline) {
       const [user, ...rest] = inline[2].split(':');
       Object.assign(next, { address: inline[1] + address.slice(inline[0].length), user: percentDecoded(user),
@@ -148,17 +171,113 @@ function putCamera(body) {
       return [400, { error: 'invalid_camera_password' }];
     }
     const typed = !!(inline || body.user || body.password);
-    if (next.user && !typed && !(RELAY_AVAILABLE && /^http:\/\//i.test(next.address))) {
+    if (next.user && !typed && !(RELAY_AVAILABLE && canRelay(next.address))) {
       Object.assign(next, { user: '', password: '' });
     }
     if (next.user) {
       if (!RELAY_AVAILABLE) return [400, { error: 'camera_relay_unsupported' }];
-      if (!/^http:\/\//i.test(next.address)) return [400, { error: 'camera_relay_https' }];
+      if (!canRelay(next.address)) return [400, { error: 'camera_relay_https' }];
       next.relay = true;
     }
   }
   camera = next;
   return [200, cameraView()];
+}
+// The robot's own RTSP client (tools/rtsp_bridge.cpp) for a camera that exists.
+function bridgeRtsp(response, fail, release) {
+  const bridge = spawn(process.env.RTSP_BRIDGE, [camera.address],
+    { env: { ...process.env, RTSP_USER: camera.user, RTSP_PASSWORD: camera.password } });
+  let heard = '';
+  bridge.stderr.on('data', data => {
+    process.stderr.write(data);
+    heard += data;
+    const type = /^type: (.*)\n/m.exec(heard);
+    if (!type || response.headersSent) return;
+    response.writeHead(200, { 'Content-Type': type[1], 'Cache-Control': 'no-store' });
+    bridge.stdout.pipe(response);
+  });
+  bridge.on('error', () => {
+    release();
+    fail(502, 'camera_unreachable');
+  });
+  bridge.on('close', () => {
+    release();
+    if (!response.headersSent) fail(502, (/^error: (.*)$/m.exec(heard) || ['', 'camera_unreachable'])[1]);
+    else response.end();
+  });
+  response.on('close', () => { bridge.stdout.destroy(); });  // it ends by itself then
+}
+
+// No camera: a short film in a loop, one picture at a time, its MP4 times moved on.
+async function pretendRtsp(response, fail, release) {
+  const path = camera.address.replace(/^rtsp:\/\/[^/]*/i, '');
+  const locked = path.includes('locked') && (camera.user !== CAMERA_LOGIN.user || camera.password !== CAMERA_LOGIN.password);
+  const error = locked ? 'camera_auth' : path.includes('h265') ? 'camera_h265' : path.includes('silent') ? 'camera_silent'
+    : path.includes('off') ? 'camera_unreachable' : '';
+  if (error) {
+    release();
+    return fail(502, error);
+  }
+  const film = await readFile(new URL('samples/rtsp-camera.mp4', import.meta.url));
+  const boxes = [];
+  for (let at = 0; at < film.length; at += film.readUInt32BE(at)) boxes.push(film.subarray(at, at + film.readUInt32BE(at)));
+  const codec = film.subarray(film.indexOf('avcC') + 5, film.indexOf('avcC') + 8).toString('hex');
+  response.writeHead(200, { 'Content-Type': `video/mp4; codecs="avc1.${codec}"`, 'Cache-Control': 'no-store' });
+  response.write(Buffer.concat(boxes.slice(0, 2)));
+  const pictures = (boxes.length - 2) / 2;
+  let sent = 0;
+  let time = 0n;
+  const start = Date.now();
+  const timer = setInterval(() => {
+    if (sent > (Date.now() - start) * 15 / 1000) return;
+    const at = 2 + 2 * (sent++ % pictures);
+    const [head, data] = [Buffer.from(boxes[at]), boxes[at + 1]];
+    head.writeUInt32BE(sent, head.indexOf('mfhd') + 8);
+    head.writeBigUInt64BE(time, head.indexOf('tfdt') + 8);
+    time += BigInt(head.readUInt32BE(head.indexOf('trun') + 16));
+    response.write(head);
+    response.write(data);
+  }, 20);
+  response.on('close', () => {
+    clearInterval(timer);
+    release();
+  });
+}
+
+// The Camera search: made-up ONVIF cameras, answering like lib/onvif.
+const onvifStream = (name, codec, width, height, fps, path, snapshot, more = {}) => ({ name, codec, width, height, fps,
+  address: path ? `rtsp://192.168.1.50/${path}` : '', snapshot, snapshotLogin: true, loginInside: false,
+  playable: ['h264', 'jpeg'].includes(codec), recommended: false, ...more });
+const ONVIF_CAMERAS = [
+  { address: '192.168.1.50', name: 'Living room', hardware: 'Simulated 1', login: true, streams: [
+    onvifStream('mainStream', 'h264', 2560, 1440, 20, 'main', `http://localhost:${PORT}${lockedPath(CAMERA_PATHS.snapshot)}`),
+    onvifStream('subStream', 'h264', 640, 360, 15, 'sub', `http://localhost:${PORT}${CAMERA_PATHS.snapshot}`, { snapshotLogin: false, recommended: true })] },
+  { address: '192.168.1.51:2020', name: 'Garden <b>with a long name that wraps on a phone</b>', hardware: 'Simulated 2', login: true, streams: [
+    onvifStream('main', 'h265', 3840, 2160, 25, '', ''), onvifStream('sub', 'h265', 1280, 720, 15, '', '')] },
+  { address: '192.168.1.52:8000', name: '', hardware: 'Simulated 3', login: false, streams: [] },
+];
+let cameraSearch = { state: 'idle', error: null, cameras: [], camera: null };
+function runCameraSearch(state, ms, finish) {
+  if (['searching', 'reading'].includes(cameraSearch.state)) return [409, { error: 'camera_search_busy' }];
+  cameraSearch = { state, error: null, cameras: state === 'searching' ? [] : cameraSearch.cameras, camera: null };
+  setTimeout(() => { cameraSearch = { ...cameraSearch, state: 'done', ...finish() }; }, ms);
+  return [202, cameraSearch];
+}
+const onvifList = cameras => cameras.map(({ address, name, hardware }) => ({ address, name, hardware }));
+function searchCameras(body) {
+  if (body.address === undefined) {
+    return runCameraSearch('searching', 2000, () => ({ cameras: process.env.ONVIF === 'none' ? [] : onvifList(ONVIF_CAMERAS) }));
+  }
+  const [, host] = /^((?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?$/.exec(body.address) || [];
+  if (!host) return [400, { error: 'invalid_search_address' }];
+  if (!host.startsWith('192.168.1.')) return [400, { error: 'not_home_network' }];
+  return runCameraSearch('searching', 1500, () => ({ cameras: onvifList(ONVIF_CAMERAS.filter(c => c.address.split(':')[0] === host)) }));
+}
+function readOnvifCamera(body) {
+  if (!cameraSearch.cameras.some(c => c.address === body.address)) return [404, { error: 'camera_not_found' }];
+  const { login, streams } = ONVIF_CAMERAS.find(c => c.address === body.address);
+  const ok = login && body.user === CAMERA_LOGIN.user && body.password === CAMERA_LOGIN.password;
+  return runCameraSearch('reading', 1200, () => (ok ? { camera: { address: body.address, streams } } : { state: 'error', error: 'camera_auth' }));
 }
 // The Camera relay: the camera's answer passed on as is, at most two at once.
 let relayViewers = 0;
@@ -169,6 +288,7 @@ function relayCamera(request, response) {
   relayViewers++;
   let released = false;
   const release = () => { if (!released) { released = true; relayViewers--; } };
+  if (isRtsp(camera.address)) return (process.env.RTSP_BRIDGE ? bridgeRtsp : pretendRtsp)(response, fail, release);
   const headers = { 'User-Agent': 'CatWandConnect' };
   if (camera.user) headers.Authorization = `Basic ${Buffer.from(`${camera.user}:${camera.password}`).toString('base64')}`;
   let target;
@@ -397,7 +517,7 @@ function authorized(request) {
 }
 
 const PROTECTED = new Set(['POST /api/calibration', 'POST /api/speed-tuning', 'PUT /api/hardware', 'PUT /api/device', 'PUT /api/auth/pin',
-  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'PUT /api/schedule']);
+  'POST /api/wifi', 'PUT /api/mqtt', 'PUT /api/remote-access', 'PUT /api/camera', 'POST /api/camera/search', 'POST /api/camera/search/read', 'GET /api/camera/search', 'PUT /api/schedule']);
 let startedAt = Date.now();
 let firmwareVersion = process.env.VERSION || '0.0.0-dev (simulator)';
 let channel = null;  // the Update channel; null = never set, follows the firmware
@@ -1079,6 +1199,9 @@ const API = {
   },
   'GET /api/camera': () => [200, cameraView()],
   'PUT /api/camera': putCamera,
+  'GET /api/camera/search': () => [200, cameraSearch],
+  'POST /api/camera/search': searchCameras,
+  'POST /api/camera/search/read': readOnvifCamera,
   'GET /api/hardware': () => [200, hardware],
   'PUT /api/hardware': putHardware,
   'GET /api/calibration': () => [200, calibrationView()],

@@ -152,13 +152,13 @@ async function saveHardware(form) {
 // --- Camera: an IP camera's image on the main screen (/api/camera) ------------
 
 // The robot never sends the camera's login back, only whether one is saved.
-let cameraState = { address: '', mode: 'stream', relay: true, credentials: false, relayAvailable: false };
+let cameraState = { address: '', mode: 'stream', relay: true, credentials: false, relayAvailable: false, rtspAvailable: false };
 
 // "user:password@" typed in the address goes to the login fields: the robot
 // keeps it apart and never shows it.
 function moveLoginOutOfAddress() {
   const input = $('camera-address');
-  const match = /^(https?:\/\/)([^/?#@]*)@/i.exec(input.value.trim());
+  const match = /^((?:https?|rtsp):\/\/)([^/?#@]*)@/i.exec(input.value.trim());
   if (!match) return;
   const [user, ...rest] = match[2].split(':');
   const decode = text => { try { return decodeURIComponent(text); } catch { return text; } };
@@ -170,27 +170,36 @@ function moveLoginOutOfAddress() {
 // The saved login stays with its camera: the robot forgets it when the
 // address's scheme, host or port changes (null while there is no whole address).
 function cameraOrigin(address) {
-  try { return new URL(address).origin; } catch { return null; }
+  try {
+    const url = new URL(address);
+    // Browsers know no origin for rtsp://.
+    return url.protocol === 'rtsp:' ? `rtsp://${url.hostname.toLowerCase()}:${url.port || 554}` : url.origin;
+  } catch { return null; }
 }
 
 // The relay checkbox and the login follow the board and the address: no
-// relay without PSRAM or for https://, and a login always relays.
+// relay without PSRAM or for https://, and a login or rtsp:// always relays.
 function renderCameraRelay() {
   const address = $('camera-address').value.trim();
   const https = /^https:/i.test(address);
+  const rtsp = /^rtsp:/i.test(address);
   const moved = cameraState.credentials && !!address && cameraOrigin(address) !== cameraOrigin(cameraState.address);
   const kept = cameraState.credentials && !moved;
   $('camera-login-moved').hidden = !moved;
   $('camera-user').placeholder = $('camera-password').placeholder = kept ? I18n.t('camera.login_kept') : '';
   const login = kept || !!$('camera-user').value.trim();
   const canRelay = cameraState.relayAvailable && !https;
-  $('camera-relay').disabled = !canRelay || login;
+  $('camera-relay').disabled = !canRelay || login || rtsp;
   if (!canRelay) $('camera-relay').checked = false;
-  else if (login) $('camera-relay').checked = true;
+  else if (login || rtsp) $('camera-relay').checked = true;
+  $('camera-mode').disabled = rtsp;  // always a stream
+  if (rtsp) $('camera-mode').value = 'stream';
   $('camera-user').disabled = !canRelay;
   $('camera-password').disabled = !canRelay;
   let hint = 'camera.relay.hint';
-  if (!cameraState.relayAvailable) hint = 'camera.relay.unsupported';
+  if (rtsp && !cameraState.rtspAvailable) hint = 'error.camera_rtsp_unsupported';
+  else if (!cameraState.relayAvailable) hint = 'camera.relay.unsupported';
+  else if (rtsp) hint = 'camera.relay.rtsp';
   else if (https) hint = 'camera.relay.https';
   $('camera-relay-hint').textContent = I18n.t(hint);
 }
@@ -216,6 +225,17 @@ async function saveCamera(body) {
   report(form, 'ok', I18n.t(data.address ? 'settings.saved' : 'camera.removed'));
 }
 
+// A stream picked in the Camera search (camerasearch.js): in the fields, to
+// be saved like one typed by hand.
+function fillCamera({ address, mode, user, password }) {
+  $('camera-address').value = address;
+  $('camera-mode').value = mode;
+  $('camera-user').value = user;
+  $('camera-password').value = password;
+  $('camera-address').dispatchEvent(new Event('input'));
+  $('camera').querySelector('button.primary').focus();
+}
+
 async function cameraSection() {
   showCamera((await Api.call('GET', '/api/camera')).data);
   $('camera-address').addEventListener('input', () => { moveLoginOutOfAddress(); renderCameraRelay(); });
@@ -233,6 +253,7 @@ async function cameraSection() {
   $('camera-forget').addEventListener('click', () => saveCamera({
     address: $('camera-address').value.trim(), mode: $('camera-mode').value, credentials: false,
   }));
+  CameraSearch.init({ relayAvailable: () => cameraState.relayAvailable, rtspAvailable: () => cameraState.rtspAvailable, fill: fillCamera });
   $('camera-remove').addEventListener('click', () => saveCamera({ address: '', mode: $('camera-mode').value }));
 }
 

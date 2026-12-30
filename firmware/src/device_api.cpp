@@ -627,6 +627,7 @@ void writeCamera(JsonObject out, const camera::Camera& cam) {
   out["relay"] = cam.relay;
   out["credentials"] = cam.hasCredentials();
   out["relayAvailable"] = relaySupported;
+  out["rtspAvailable"] = CameraRelay::rtspSupported();
   out["relayed"] = camera::relayed(cam, relaySupported);
 }
 
@@ -695,12 +696,14 @@ void DeviceApi::putCamera(AsyncWebServerRequest* request, JsonVariant& body) {
   {
     std::lock_guard<std::mutex> guard(robotLock_);
     error = camera::applyUpdate(camera_, update, CameraRelay::supported(), next);
+    if (camera::isRtsp(next.address) && !CameraRelay::rtspSupported()) error = camera::UpdateError::RtspUnsupported;
     if (error == camera::UpdateError::None) {
       saved = camera::save(storage_, next);
       if (saved) camera_ = next;
     }
     writeCamera(doc.to<JsonObject>(), camera_);
   }
+  if (saved) CameraRelay::cameraSaved();
   if (error != camera::UpdateError::None) {
     char reply[64];
     snprintf(reply, sizeof reply, "{\"error\":\"%s\"}", camera::updateErrorName(error));
